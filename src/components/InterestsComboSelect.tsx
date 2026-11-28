@@ -233,7 +233,7 @@ export const InterestsComboSelect: React.FC<InterestsComboSelectProps> = ({
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="px-2.5 py-1 text-[11px] font-bold bg-slate-900 text-white rounded-lg hover:bg-slate-800 cursor-pointer"
+              className="px-2.5 py-1 text-[11px] font-bold bg-teal-600 hover:bg-teal-700 text-white rounded-lg transition-colors cursor-pointer"
             >
               {isVi ? 'Xong' : 'Done'}
             </button>

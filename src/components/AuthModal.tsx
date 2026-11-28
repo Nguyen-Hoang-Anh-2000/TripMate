@@ -205,9 +205,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 bg-gradient-to-r from-teal-700 to-emerald-700 text-white flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-teal-100">
+            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-white">
               {userProfile && authModalView !== 'profile' ? (
                 <KeyRound className="w-4 h-4" />
               ) : (
@@ -232,7 +232,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                   ? 'Đăng nhập & Đăng ký'
                   : 'Sign In & Register'}
               </h3>
-              <p className="text-[11px] text-teal-100/90">
+              <p className="text-[11px] text-teal-50/90">
                 {userProfile && authModalView !== 'profile'
                   ? isVi
                     ? 'Bảo mật tài khoản của bạn'
@@ -246,7 +246,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/10 text-teal-100 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

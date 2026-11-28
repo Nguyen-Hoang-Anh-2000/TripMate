@@ -84,24 +84,24 @@ export const RealtimeWeatherBadge: React.FC<RealtimeWeatherBadgeProps> = ({ dest
             onClick={() => setIsModalOpen(false)}
           >
             <div
-              className="bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full sm:max-w-md p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+              className="bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full sm:max-w-md max-h-[90vh] flex flex-col overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-orange-50 text-orange-600 border border-orange-200">
+              <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-white/15 text-white">
                     <CloudSun className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-1.5">
+                    <h3 className="text-base font-bold text-white flex items-center gap-1.5">
                       <span>{isVi ? 'Thời tiết Thực tế (Realtime)' : 'Realtime Weather'}</span>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">
-                        <Radio className="w-2.5 h-2.5 animate-pulse text-emerald-600" />
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-white bg-white/20 border border-white/25 px-1.5 py-0.5 rounded-full">
+                        <Radio className="w-2.5 h-2.5 animate-pulse text-white" />
                         LIVE
                       </span>
                     </h3>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-teal-50/90">
                       {data?.destination || destination}
                     </p>
                   </div>
@@ -110,13 +110,14 @@ export const RealtimeWeatherBadge: React.FC<RealtimeWeatherBadgeProps> = ({ dest
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   aria-label={isVi ? 'Đóng' : 'Close'}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* Main Weather Card */}
+              <div className="p-5 sm:p-6 overflow-y-auto flex-1">
               {data ? (
                 <div className="space-y-4">
                   <div className="bg-gradient-to-br from-amber-500/10 via-teal-500/10 to-blue-500/10 p-4 rounded-2xl border border-amber-200/50 flex items-center justify-between">
@@ -164,7 +165,7 @@ export const RealtimeWeatherBadge: React.FC<RealtimeWeatherBadgeProps> = ({ dest
                     href={accuUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full py-3 px-4 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer text-center"
+                    className="w-full py-3 px-4 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer text-center"
                   >
                     <span>{isVi ? 'Xem dự báo chi tiết' : 'Open Detailed Forecast'}</span>
                     <ExternalLink className="w-4 h-4" />
@@ -192,6 +193,7 @@ export const RealtimeWeatherBadge: React.FC<RealtimeWeatherBadgeProps> = ({ dest
                   <p className="text-xs">{isVi ? 'Đang lấy dữ liệu thời tiết thực tế...' : 'Fetching realtime weather...'}</p>
                 </div>
               )}
+              </div>
             </div>
           </div>,
           document.body

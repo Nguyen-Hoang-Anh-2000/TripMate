@@ -288,17 +288,17 @@ export const AIAssistantChat: React.FC<AIAssistantChatProps> = ({
     <div className="fixed bottom-20 left-3 right-3 sm:left-auto sm:bottom-4 sm:right-4 z-50 sm:w-96 h-[min(520px,74dvh)] sm:h-[min(540px,80dvh)] bg-white rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
       
       {/* Header */}
-      <div className="px-4 py-3 bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between border-b border-slate-700">
+      <div className="px-4 py-3 bg-teal-600 text-white flex items-center justify-between border-b border-teal-700/20">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-400 border border-teal-500/30 flex items-center justify-center">
-            <Bot className="w-4 h-4 text-teal-400" />
+          <div className="w-8 h-8 rounded-xl bg-white/15 text-white border border-white/20 flex items-center justify-center">
+            <Bot className="w-4 h-4 text-white" />
           </div>
           <div>
             <h4 className="font-display font-bold text-xs text-white">{t('aiChat.title')}</h4>
           </div>
         </div>
 
-        <button onClick={onClose} className="p-1 rounded-lg hover:bg-white/10 text-slate-300 transition-colors cursor-pointer">
+        <button onClick={onClose} className="p-1 rounded-lg hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer">
           <X className="w-4 h-4" />
         </button>
       </div>

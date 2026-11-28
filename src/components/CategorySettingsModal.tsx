@@ -151,16 +151,16 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
       <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div className="px-5 py-3.5 bg-teal-600 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <Tag className="w-4 h-4 text-teal-400" />
+            <Tag className="w-4 h-4 text-white" />
             <h3 className="font-display font-bold text-sm sm:text-base">
               {isVi ? 'Cấu hình Thể loại' : 'Category Settings'}
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/10 text-slate-300 transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -433,7 +433,7 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer"
+            className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
           >
             {isVi ? 'Đóng' : 'Close'}
           </button>

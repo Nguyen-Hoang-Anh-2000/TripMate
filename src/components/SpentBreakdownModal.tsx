@@ -88,9 +88,9 @@ export const SpentBreakdownModal: React.FC<SpentBreakdownModalProps> = ({
       <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <Receipt className="w-5 h-5 text-teal-400" />
+            <Receipt className="w-5 h-5 text-white" />
             <h3 className="font-bold text-sm sm:text-base">
               {isVi ? 'Tổng Hợp Chi Phí Đã Chi' : 'Expense Breakdown'}
             </h3>
@@ -98,7 +98,7 @@ export const SpentBreakdownModal: React.FC<SpentBreakdownModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/10 text-slate-300 transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -221,7 +221,7 @@ export const SpentBreakdownModal: React.FC<SpentBreakdownModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
           >
             {isVi ? 'Đóng' : 'Close'}
           </button>

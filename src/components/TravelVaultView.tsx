@@ -983,7 +983,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDirectApprovePending(pendingSecurityRequest)}
-                    className="py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
+                    className="py-1.5 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>{isVi ? 'Đồng ý phê duyệt' : 'Approve'}</span>
@@ -1369,16 +1369,16 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
-              <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+            <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between shrink-0">
+              <h3 className="font-bold text-white text-sm sm:text-base flex items-center gap-2">
                 {modalMode === 'add' ? (
                   <>
-                    <Plus className="w-5 h-5 text-teal-600" />
+                    <Plus className="w-5 h-5 text-white" />
                     <span>{isVi ? 'Thêm vé / giấy tờ mới' : 'Add Document / Ticket'}</span>
                   </>
                 ) : (
                   <>
-                    <Edit3 className="w-5 h-5 text-teal-600" />
+                    <Edit3 className="w-5 h-5 text-white" />
                     <span>{isVi ? 'Chỉnh sửa vé / giấy tờ' : 'Edit Document / Ticket'}</span>
                   </>
                 )}
@@ -1386,7 +1386,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
               <button
                 type="button"
                 onClick={() => setModalMode(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1866,15 +1866,15 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
       {isPinModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div
-            className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-sm p-5 sm:p-6 space-y-4 my-auto"
+            className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-sm overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between px-5 py-4 bg-teal-600 text-white">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-white/15 text-white flex items-center justify-center">
                   <KeyRound className="w-4 h-4" />
                 </div>
-                <h4 className="font-semibold text-slate-800 text-sm sm:text-base">
+                <h4 className="font-semibold text-white text-sm sm:text-base">
                   {savedPin ? (isVi ? 'Đổi hoặc gỡ mã PIN' : 'Change or Remove PIN') : (isVi ? 'Thiết lập mã PIN 4 số' : 'Setup 4-Digit PIN')}
                 </h4>
               </div>
@@ -1886,13 +1886,13 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                   setConfirmPin('');
                   setPinModalError(null);
                 }}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form noValidate onSubmit={handleSaveNewPin} className="space-y-3.5">
+            <form noValidate onSubmit={handleSaveNewPin} className="p-5 sm:p-6 space-y-3.5">
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isVi
                   ? 'Mã PIN giúp bảo vệ số hộ chiếu, mã vé máy bay và giấy tờ đặt phòng của bạn khỏi người khác nhìn trộm.'
@@ -2010,20 +2010,20 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
       {isForgotModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
           <div
-            className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-5 sm:p-6 space-y-4 my-auto overflow-hidden"
+            className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md my-auto overflow-hidden flex flex-col max-h-[92dvh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between px-5 py-4 bg-teal-600 text-white shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-200">
+                <div className="w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
                   <KeyRound className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-slate-900 text-sm sm:text-base leading-tight">
+                  <h4 className="font-bold text-white text-sm sm:text-base leading-tight">
                     {isVi ? 'Quên mã PIN & Khôi phục két vé' : 'Forgot PIN & Vault Recovery'}
                   </h4>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-teal-50/90">
                     {isCurrentUserCreator
                       ? isVi
                         ? 'Xác thực OTP để đặt lại PIN ngay.'
@@ -2037,11 +2037,13 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsForgotModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
 
             {/* Stepper progress */}
             <div className="flex items-center justify-between px-2.5 py-1.5 bg-slate-50 rounded-xl border border-slate-200 text-[11px] font-semibold text-slate-500">
@@ -2256,7 +2258,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     <button
                       type="button"
                       onClick={handleCreatorApproveForgot}
-                      className="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                      className="flex-1 py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>{isVi ? 'Đồng ý phê duyệt' : 'Approve Reset'}</span>
@@ -2355,6 +2357,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                 </div>
               </form>
             )}
+            </div>
           </div>
         </div>
       )}
@@ -2363,20 +2366,20 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
       {isRemoveModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
           <div
-            className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-5 sm:p-6 space-y-4 my-auto overflow-hidden"
+            className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md my-auto overflow-hidden flex flex-col max-h-[92dvh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between px-5 py-4 bg-teal-600 text-white shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0 border border-red-200">
+                <div className="w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
                   <KeyRound className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-slate-900 text-sm sm:text-base leading-tight">
+                  <h4 className="font-bold text-white text-sm sm:text-base leading-tight">
                     {isVi ? 'Gỡ bỏ mã PIN bảo vệ két vé' : 'Remove Vault PIN Protection'}
                   </h4>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-teal-50/90">
                     {isVi ? 'Nhập mã PIN hiện tại hoặc xác nhận qua OTP' : 'Enter current PIN or verify via OTP'}
                   </p>
                 </div>
@@ -2384,11 +2387,13 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsRemoveModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
 
             {/* Tabs: By Current PIN vs By OTP */}
             <div className="flex items-center gap-2 p-1 bg-slate-100 rounded-xl">
@@ -2669,6 +2674,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                 )}
               </div>
             )}
+            </div>
           </div>
         </div>
       )}
@@ -2677,20 +2683,20 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
       {isHistoryModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
           <div
-            className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg p-5 sm:p-6 space-y-4 my-auto overflow-hidden"
+            className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg my-auto overflow-hidden flex flex-col max-h-[92dvh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between px-5 py-4 bg-teal-600 text-white shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0 border border-teal-200">
+                <div className="w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-slate-900 text-sm sm:text-base leading-tight">
+                  <h4 className="font-bold text-white text-sm sm:text-base leading-tight">
                     {isVi ? 'Lịch sử bảo mật & Thông báo mã PIN' : 'PIN Security & Notification History'}
                   </h4>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-teal-50/90">
                     {isVi ? 'Xem toàn bộ thông báo và sự kiện bảo mật trong chuyến đi' : 'All security announcements in this trip'}
                   </p>
                 </div>
@@ -2698,14 +2704,14 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsHistoryModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* List of Security Notifications */}
-            <div className="space-y-2.5 max-h-[60vh] overflow-y-auto">
+            <div className="p-5 sm:p-6 space-y-2.5 max-h-[60vh] overflow-y-auto">
               {(!trip.notifications || trip.notifications.length === 0) ? (
                 <div className="text-center py-8 text-slate-400 space-y-1.5">
                   <Shield className="w-8 h-8 text-slate-300 mx-auto" />

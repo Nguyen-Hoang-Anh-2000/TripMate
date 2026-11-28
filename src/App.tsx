@@ -2084,7 +2084,7 @@ function AppContent() {
                   setActiveTab('expenses');
                   setExpenseQuickAction({ type: 'scan-receipt', seq: Date.now() });
                 }}
-                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-violet-600 text-white text-xs font-bold shadow-lg border border-violet-400/40 cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-lg border border-teal-400/40 transition-colors cursor-pointer"
               >
                 <Receipt className="w-4 h-4" />
                 <span>{isVi ? '+ Quét hóa đơn AI' : '+ Scan Receipt AI'}</span>
@@ -2096,9 +2096,9 @@ function AppContent() {
                   setActiveTab('expenses');
                   setExpenseQuickAction({ type: 'add-expense', seq: Date.now() });
                 }}
-                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-lg border border-slate-700 cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-lg border border-teal-400/40 transition-colors cursor-pointer"
               >
-                <CreditCard className="w-4 h-4 text-emerald-400" />
+                <CreditCard className="w-4 h-4 text-white" />
                 <span>{isVi ? '+ Thêm chi tiêu' : '+ Add Expense'}</span>
               </button>
               <button
@@ -2108,7 +2108,7 @@ function AppContent() {
                   setActiveTab('itinerary');
                   setQuickAddActivitySeq((s) => s + 1);
                 }}
-                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-teal-600 text-white text-xs font-bold shadow-lg border border-teal-400/40 cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-lg border border-teal-400/40 transition-colors cursor-pointer"
               >
                 <Calendar className="w-4 h-4" />
                 <span>{isVi ? '+ Thêm hoạt động' : '+ Add Activity'}</span>
@@ -2120,7 +2120,7 @@ function AppContent() {
             type="button"
             onClick={() => setIsQuickAddFabOpen((prev) => !prev)}
             aria-label={isVi ? 'Thao tác nhanh' : 'Quick Add'}
-            className={`w-12 h-12 rounded-full bg-slate-900 hover:bg-slate-800 text-white shadow-xl border border-white/25 flex items-center justify-center transition-transform cursor-pointer ${
+            className={`w-12 h-12 rounded-full bg-teal-600 hover:bg-teal-700 text-white shadow-xl border border-white/25 flex items-center justify-center transition-all cursor-pointer ${
               isQuickAddFabOpen ? 'rotate-45' : 'active:scale-95'
             }`}
           >

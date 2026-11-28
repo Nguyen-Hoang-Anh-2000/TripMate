@@ -246,10 +246,10 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
         className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col my-auto animate-in fade-in zoom-in-95 duration-150"
       >
         {/* Header */}
-        <div className="px-5 py-4 bg-slate-900 text-white shrink-0">
+        <div className="px-5 py-4 bg-teal-600 text-white shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-teal-600/30 flex items-center justify-center text-teal-400">
+              <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-white">
                 <Bell className="w-4 h-4" />
               </div>
               <h3 className="font-bold text-sm sm:text-base leading-tight">
@@ -259,22 +259,22 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Read / Unread Filter */}
-          <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-white/15">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setReadFilter('unread')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                   readFilter === 'unread'
-                    ? 'bg-teal-600 text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    ? 'bg-white text-teal-700 shadow-xs'
+                    : 'text-teal-50/90 hover:text-white hover:bg-white/15'
                 }`}
               >
                 <span>{isVi ? 'Chưa đọc' : 'Unread'}</span>
@@ -283,7 +283,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                     className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                       readFilter === 'unread'
                         ? 'bg-amber-400 text-slate-900'
-                        : 'bg-slate-800 text-slate-300'
+                        : 'bg-white/20 text-white'
                     }`}
                   >
                     {unreadItems.length}
@@ -296,8 +296,8 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                 onClick={() => setReadFilter('read')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                   readFilter === 'read'
-                    ? 'bg-teal-600 text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    ? 'bg-white text-teal-700 shadow-xs'
+                    : 'text-teal-50/90 hover:text-white hover:bg-white/15'
                 }`}
               >
                 <span>{isVi ? 'Đã đọc' : 'Read'}</span>
@@ -308,7 +308,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="text-[11px] font-semibold text-teal-300 hover:text-teal-200 inline-flex items-center gap-1 cursor-pointer"
+                className="text-[11px] font-semibold text-teal-50 hover:text-white inline-flex items-center gap-1 cursor-pointer"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span>{isVi ? 'Đọc tất cả' : 'Mark all read'}</span>
@@ -651,7 +651,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleApproveRequest(trip, notif)}
-                        className="flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                        className="flex-1 py-1.5 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>{isVi ? 'Đồng ý phê duyệt' : 'Approve Request'}</span>

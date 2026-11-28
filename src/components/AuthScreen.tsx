@@ -208,7 +208,7 @@ export const AuthScreen: React.FC = () => {
                 }}
                 className={`py-2.5 sm:py-2 px-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
                   mode === 'login'
-                    ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md'
+                    ? 'bg-teal-600 text-white shadow-md'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -223,11 +223,11 @@ export const AuthScreen: React.FC = () => {
                 }}
                 className={`py-2.5 sm:py-2 px-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
                   mode === 'register'
-                    ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md'
+                    ? 'bg-teal-600 text-white shadow-md'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                {isVi ? 'Đăng ký tài khoản' : 'Sign Up'}
+                {isVi ? 'Đăng ký' : 'Sign Up'}
               </button>
             </div>
           )}
@@ -259,7 +259,7 @@ export const AuthScreen: React.FC = () => {
                     setErrorMessage(res.message);
                   }
                 }}
-                disabled={isSubmitting || isLoading}
+                disabled={isSubmitting}
                 className="w-full py-2.5 px-4 bg-white/10 hover:bg-white/15 active:scale-[0.99] border border-white/15 rounded-xl font-bold text-xs text-white transition-all flex items-center justify-center gap-2.5 shadow-sm cursor-pointer disabled:opacity-50 min-h-[42px]"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -331,8 +331,9 @@ export const AuthScreen: React.FC = () => {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || isLoading}
-                  className="w-full py-3 sm:py-2.5 px-4 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 active:scale-[0.99] text-white rounded-xl font-bold text-xs shadow-lg shadow-teal-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 min-h-[42px]"
+                  disabled={isSubmitting}
+                  data-testid="login-submit-btn"
+                  className="w-full py-3 sm:py-2.5 px-4 bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white rounded-xl font-bold text-xs shadow-lg shadow-teal-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 min-h-[42px]"
                 >
                   <span>{isSubmitting ? (isVi ? 'Đang xác thực...' : 'Authenticating...') : (isVi ? 'Đăng nhập' : 'Sign In')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -360,7 +361,7 @@ export const AuthScreen: React.FC = () => {
                           key={demo.email}
                           type="button"
                           onClick={() => handleDemoLogin(demo)}
-                          disabled={isSubmitting || isLoading}
+                          disabled={isSubmitting}
                           className="p-2 text-left rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 min-w-0"
                         >
                           <img
@@ -555,7 +556,8 @@ export const AuthScreen: React.FC = () => {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || isLoading}
+                  disabled={isSubmitting}
+                  data-testid="register-submit-btn"
                   className="w-full py-3 sm:py-2.5 px-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-[0.99] text-white rounded-xl font-bold text-xs shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2 min-h-[42px]"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-emerald-200" />

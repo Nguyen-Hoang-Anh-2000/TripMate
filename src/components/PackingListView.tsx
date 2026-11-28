@@ -543,26 +543,26 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
           <div
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-4 my-auto"
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
-                <Plus className="w-4 h-4 text-teal-600" />
+            <div className="flex items-center justify-between px-5 py-3.5 bg-teal-600 text-white">
+              <h3 className="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+                <Plus className="w-4 h-4 text-white" />
                 <span>{isVi ? 'Thêm món đồ mới' : 'Add New Item'}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Form */}
-            <form noValidate onSubmit={handleSaveNewItem} className="space-y-3.5">
+            <form noValidate onSubmit={handleSaveNewItem} className="p-5 space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   {isVi ? 'Tên món đồ' : 'Item Name'} <span className="text-red-500">*</span>
@@ -651,26 +651,26 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
       {editingItem && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
           <div
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-4 my-auto"
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
-                <Edit3 className="w-4 h-4 text-teal-600" />
+            <div className="flex items-center justify-between px-5 py-3.5 bg-teal-600 text-white">
+              <h3 className="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+                <Edit3 className="w-4 h-4 text-white" />
                 <span>{isVi ? 'Sửa món đồ' : 'Edit Item'}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingItem(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Form */}
-            <form noValidate onSubmit={handleSaveEditItem} className="space-y-3.5">
+            <form noValidate onSubmit={handleSaveEditItem} className="p-5 space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   {isVi ? 'Tên món đồ' : 'Item Name'} <span className="text-red-500">*</span>

@@ -42,6 +42,7 @@ import { validateImageUploadFile } from '../src/utils/fileValidationUtils';
 import { normalizeChatCacheKey, generateSmartFallbackChatReply } from '../src/utils/chatFallbackUtils';
 import { sanitizePackingItemName, sanitizeTripLegacyTypos } from '../src/utils/packingSanitizerUtils';
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 import type { SavedPlace, Trip, TripInvitation, TripNotification } from '../src/types';
 
 const ROOT_DIR = process.cwd();
@@ -1673,8 +1674,18 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     const body413 = await res413.json();
     assert.equal(body413.success, false);
 
-    // 2. Real server.ts rate limiter test on isolated ephemeral port 3099 so live port 3000 preview isn't throttled
-    const childPort = 3099;
+    // 2. Real server.ts rate limiter test on a guaranteed-free ephemeral port so live port 3000 preview isn't throttled
+    const childPort = await new Promise<number>((resolve, reject) => {
+      const probe = net.createServer();
+      probe.unref();
+      probe.on('error', reject);
+      probe.listen(0, '127.0.0.1', () => {
+        const addr = probe.address();
+        const port = typeof addr === 'object' && addr ? addr.port : 3199;
+        probe.close(() => resolve(port));
+      });
+    });
+
     const child = spawn('npx', ['tsx', 'server.ts'], {
       cwd: ROOT_DIR,
       env: { ...process.env, NODE_ENV: 'production', PORT: String(childPort) },
@@ -1684,7 +1695,7 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     try {
       // Wait for isolated server to listen
       let ready = false;
-      for (let attempt = 0; attempt < 25; attempt++) {
+      for (let attempt = 0; attempt < 50; attempt++) {
         try {
           const ping = await fetch(`http://127.0.0.1:${childPort}/api/health`);
           if (ping.status === 200) {
@@ -1700,19 +1711,23 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
       // Already sent 1 request above; send 60 more to exceed 60 req/min
       let hit429 = false;
       let errMsg = '';
+      let errCode = '';
       for (let k = 0; k < 61; k++) {
         const r = await fetch(`http://127.0.0.1:${childPort}/api/health`);
         if (r.status === 429) {
           hit429 = true;
           const b = await r.json();
           errMsg = b.error || '';
+          errCode = b.code || '';
           break;
         }
       }
       assert.equal(hit429, true, 'Expected 429 rate-limit response after 60 requests in 1 minute');
+      assert.equal(errCode, 'ERR-API-429');
+      assert.ok(errMsg.includes('ERR-API-429'));
       assert.ok(errMsg.includes('Quá nhiều yêu cầu'));
     } finally {
-      child.kill('SIGTERM');
+      child.kill('SIGKILL');
     }
   });
 
@@ -2038,10 +2053,124 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     );
     assert.ok(appSrc.includes('sanitizeTripLegacyTypos'));
 
-    // 5. Large image upload (12MB+) memory-safe ObjectURL compression
+    // 5. Large image upload (8-12MB+) memory-safe createImageBitmap + ObjectURL compression & error rendering
     const imgUtilsSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/utils/imageUtils.ts'), 'utf8');
+    assert.ok(imgUtilsSrc.includes('createImageBitmap'));
+    assert.ok(imgUtilsSrc.includes('renderScaledToJpeg'));
     assert.ok(imgUtilsSrc.includes('URL.createObjectURL'));
     assert.ok(imgUtilsSrc.includes('URL.revokeObjectURL'));
     assert.ok(imgUtilsSrc.includes('MAX_COMPRESSED_DATAURL_CHARS'));
+
+    const receiptSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ReceiptScannerModal.tsx'), 'utf8');
+    const errIdx = receiptSrc.indexOf('{errorMessage && (');
+    const previewBranchIdx = receiptSrc.indexOf('{!imagePreview ? (');
+    assert.ok(errIdx >= 0 && previewBranchIdx > errIdx, 'ReceiptScannerModal must render errorMessage even before imagePreview exists');
+    assert.ok(receiptSrc.includes('ERR-FILE-02'));
+
+    const newTripSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/NewTripModal.tsx'), 'utf8');
+    const coverInputIdx = newTripSrc.indexOf('id="new-trip-cover-upload"');
+    const coverUploadErrIdx = newTripSrc.indexOf('{uploadError && (', coverInputIdx);
+    assert.ok(coverUploadErrIdx > coverInputIdx, 'NewTripModal must render uploadError inline under Cover Photo upload');
+    assert.ok(newTripSrc.includes('ERR-FILE-02'));
+
+    // 6. AuthScreen register submit button must never be disabled by initial isLoading or share identical tab text
+    const authScreenSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AuthScreen.tsx'), 'utf8');
+    assert.ok(authScreenSrc.includes('data-testid="register-submit-btn"'));
+    assert.ok(!authScreenSrc.includes('disabled={isSubmitting || isLoading}'));
+    assert.ok(authScreenSrc.includes("{isVi ? 'Đăng ký' : 'Sign Up'}"));
+
+    // 7. Firestore Rules VAL-BIZ-04 update validation
+    const rulesSrc = fs.readFileSync(path.join(ROOT_DIR, 'firestore.rules'), 'utf8');
+    assert.ok(rulesSrc.includes('&& isValidInvitation(incoming())'));
+    assert.ok(rulesSrc.includes("&& (!('respondedAt' in incoming())"));
+    assert.ok(rulesSrc.includes("&& (!('readAt' in incoming())"));
+  });
+
+  test('TC-UX-MINIMAL-02: AIItineraryModal Bước 2 Preview chuẩn Tối giản Mobile (1 dòng tóm tắt, Underline Tabs, Day Chips, thẻ 2 dòng 24h không badge Tự sinh)', () => {
+    const aiModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AIItineraryModal.tsx'), 'utf8');
+
+    // 1. No top green summary box or duplicate "Đổi gợi ý khác" button in Step 2 (keep single bottom button)
+    assert.ok(!aiModalSrc.includes('Từ danh sách lưu:'));
+    assert.ok(!aiModalSrc.includes('Tự sinh ★ cao:'));
+    const regenButtonMatches = aiModalSrc.match(/onClick=\{handleRegenerate\}/g) || [];
+    assert.equal(regenButtonMatches.length, 1, 'Should render only one "Đổi gợi ý khác" button at the modal footer');
+
+    // 2. Single-line summary format helper + 24h time helper
+    assert.ok(aiModalSrc.includes('formatCompactBudgetRatio'));
+    assert.ok(aiModalSrc.includes('formatTime24h'));
+    assert.ok(aiModalSrc.includes("isVi ? 'điểm' : 'spots'"));
+    assert.ok(aiModalSrc.includes("isVi ? 'Dự toán' : 'Est.'"));
+
+    const tabBarSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SwipeableTabBar.tsx'), 'utf8');
+
+    // 3. Underline tabs with concise labels (Lịch trình / Hành lý / Địa điểm / Vé)
+    assert.ok(tabBarSrc.includes('border-b-2'));
+    assert.ok(aiModalSrc.includes('variant="underline"'));
+    assert.ok(aiModalSrc.includes("previewLabelVi: 'Địa điểm'"));
+    assert.ok(aiModalSrc.includes("previewLabelVi: 'Vé'"));
+    assert.ok(aiModalSrc.includes('${shortLabel} (${countBadge})'));
+
+    // 4. Day selector chips showing 1 day at a time by default
+    assert.ok(aiModalSrc.includes('activePreviewDayNumber'));
+    assert.ok(aiModalSrc.includes('setActivePreviewDayNumber(dayNum)'));
+    assert.ok(aiModalSrc.includes('selectedDay && ('));
+    assert.ok(!aiModalSrc.includes("previewResult.days?.map((d: any) => {\n                      const displayTitle"));
+
+    // 5. Clean 2-row activity card: NO "Tự sinh" / "Auto-pick" badge, subtle Saved label, tap-to-expand notes
+    const step2Section = aiModalSrc.slice(aiModalSrc.indexOf('/* STEP 2: MINIMAL MOBILE-FIRST PREVIEW */'));
+    assert.ok(!step2Section.includes('Tự sinh'));
+    assert.ok(!step2Section.includes('Auto-pick'));
+    assert.ok(step2Section.includes('expandedActivityIds'));
+    assert.ok(step2Section.includes('toggleActivityExpand'));
+    assert.ok(step2Section.includes('isExpanded && a.notes'));
+
+    // 6. SwipeableTabBar mobile touch events, overflow handling & day selector chips
+    const cssSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/index.css'), 'utf8');
+    const itinSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ItineraryView.tsx'), 'utf8');
+    assert.ok(cssSrc.includes('.touch-scroll-x'));
+    assert.ok(tabBarSrc.includes('touch-scroll-x'));
+    assert.ok(tabBarSrc.includes('onTouchStart={handleTouchStart}'));
+    assert.ok(tabBarSrc.includes('onTouchMove={handleTouchMove}'));
+    assert.ok(tabBarSrc.includes('onTouchEnd={handleTouchEndOrCancel}'));
+    assert.ok(tabBarSrc.includes('ResizeObserver'));
+    assert.ok(tabBarSrc.includes('canScrollLeft'));
+    assert.ok(tabBarSrc.includes('canScrollRight'));
+    assert.ok(tabBarSrc.includes("variant = 'navigation'"));
+    assert.ok(tabBarSrc.includes("variant === 'chips'"));
+    assert.ok(aiModalSrc.includes('<SwipeableTabBar'));
+    assert.ok(aiModalSrc.includes('swipeTouchStartRef'));
+    assert.ok(itinSrc.includes('<SwipeableTabBar'));
+  });
+
+  test('TC-UX-THEME-01: Popup headers and primary action buttons match Add Activity bg-teal-600 color', () => {
+    const filesToCheck = [
+      'src/components/NewTripModal.tsx',
+      'src/components/EditTripModal.tsx',
+      'src/components/CategorySettingsModal.tsx',
+      'src/components/PackingCategorySettingsModal.tsx',
+      'src/components/SpentBreakdownModal.tsx',
+      'src/components/InvitationsModal.tsx',
+      'src/components/NotificationsModal.tsx',
+      'src/components/CompleteActivityModal.tsx',
+      'src/components/AIItineraryModal.tsx',
+      'src/components/AuthModal.tsx',
+      'src/components/AIAssistantChat.tsx',
+      'src/components/TravelHandbookModal.tsx',
+      'src/components/RealtimeWeatherBadge.tsx',
+      'src/components/ReceiptScannerModal.tsx',
+      'src/components/ItineraryView.tsx',
+      'src/components/ExpenseSplitterView.tsx',
+      'src/components/PackingListView.tsx',
+      'src/components/SavedPlacesView.tsx',
+      'src/components/TravelVaultView.tsx',
+    ];
+    for (const relPath of filesToCheck) {
+      const src = fs.readFileSync(path.join(process.cwd(), relPath), 'utf8');
+      assert.ok(src.includes('bg-teal-600 text-white'), `${relPath} should use bg-teal-600 text-white for popup title header`);
+    }
+    const itinSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/ItineraryView.tsx'), 'utf8');
+    assert.ok(!itinSrc.includes('bg-blue-700 text-white'), 'ItineraryView Edit modal header should not stay blue-700');
+    assert.ok(!itinSrc.includes('bg-blue-600 hover:bg-blue-700'), 'ItineraryView Edit Save button should not stay blue-600');
   });
 });
+

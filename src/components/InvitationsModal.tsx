@@ -51,16 +51,16 @@ export const InvitationsModal: React.FC<InvitationsModalProps> = ({ isOpen, onCl
         className="bg-white w-full max-w-lg rounded-3xl border border-slate-200 shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-150 flex flex-col"
       >
         {/* Header */}
-        <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-white/15 text-white flex items-center justify-center">
               <Bell className="w-4 h-4" />
             </div>
             <div>
               <h3 className="font-display font-bold text-sm sm:text-base">
                 {isVi ? 'Lời Mời Tham Gia Chuyến Đi' : 'Trip Invitations'}
               </h3>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-teal-50/90">
                 {pendingInvitations.length} {isVi ? 'lời mời đang chờ phản hồi' : 'pending invitations'}
               </p>
             </div>
@@ -68,7 +68,7 @@ export const InvitationsModal: React.FC<InvitationsModalProps> = ({ isOpen, onCl
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

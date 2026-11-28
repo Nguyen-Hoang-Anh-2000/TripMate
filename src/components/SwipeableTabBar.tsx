@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, MoreHorizontal, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -7,7 +7,7 @@ export interface TabItem {
   id: string;
   label: string;
   mobileLabel?: string;
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   badge?: string;
 }
 
@@ -16,6 +16,9 @@ interface SwipeableTabBarProps {
   activeTab: string;
   onSelectTab: (tabId: string) => void;
   mobileMoreTabIds?: string[];
+  variant?: 'navigation' | 'chips' | 'underline';
+  chipTone?: 'teal' | 'slate';
+  ariaLabel?: string;
 }
 
 export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
@@ -23,141 +26,289 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
   activeTab,
   onSelectTab,
   mobileMoreTabIds = ['vault', 'packing'],
+  variant = 'navigation',
+  chipTone = 'teal',
+  ariaLabel,
 }) => {
   const { isVi } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [startX, setStartX] = useState(0);
-  const [scrollLeftState, setScrollLeftState] = useState(0);
-  const [hasMoved, setHasMoved] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
 
+  const mouseStartXRef = useRef(0);
+  const mouseScrollLeftRef = useRef(0);
+  const touchStartXRef = useRef(0);
+  const touchStartYRef = useRef(0);
+  const touchStartScrollLeftRef = useRef(0);
+  const touchAxisRef = useRef<'x' | 'y' | null>(null);
+  const hasMovedRef = useRef(false);
+
   // Check scroll boundary
-  const updateScrollButtons = () => {
-    if (!containerRef.current) return;
-    const { scrollLeft, scrollWidth, clientWidth } = containerRef.current;
+  const updateScrollButtons = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const { scrollLeft, scrollWidth, clientWidth } = el;
     setCanScrollLeft(scrollLeft > 4);
     setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 4);
-  };
+  }, []);
 
   useEffect(() => {
     updateScrollButtons();
-    window.addEventListener('resize', updateScrollButtons);
-    return () => window.removeEventListener('resize', updateScrollButtons);
-  }, [tabs]);
+    const el = containerRef.current;
+    if (!el) return;
 
-  // Scroll active tab into view smoothly
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => updateScrollButtons());
+      ro.observe(el);
+    }
+    window.addEventListener('resize', updateScrollButtons);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateScrollButtons);
+    };
+  }, [tabs, updateScrollButtons]);
+
+  // Scroll active tab/chip into view smoothly
   useEffect(() => {
-    if (!containerRef.current) return;
-    const activeEl = containerRef.current.querySelector(`[data-tab-id="${activeTab}"]`) as HTMLElement;
+    const container = containerRef.current;
+    if (!container) return;
+    const activeEl = container.querySelector(`[data-tab-id="${activeTab}"]`) as HTMLElement | null;
     if (activeEl) {
-      const container = containerRef.current;
       const elLeft = activeEl.offsetLeft;
       const elWidth = activeEl.offsetWidth;
       const containerWidth = container.clientWidth;
 
       if (elLeft < container.scrollLeft || elLeft + elWidth > container.scrollLeft + containerWidth) {
         container.scrollTo({
-          left: elLeft - containerWidth / 2 + elWidth / 2,
+          left: Math.max(0, elLeft - containerWidth / 2 + elWidth / 2),
           behavior: 'smooth',
         });
       }
     }
-    updateScrollButtons();
-  }, [activeTab]);
+    const timer = window.setTimeout(updateScrollButtons, 220);
+    return () => window.clearTimeout(timer);
+  }, [activeTab, tabs, updateScrollButtons]);
 
   // Mouse drag-to-scroll handlers
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (!containerRef.current) return;
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = containerRef.current;
+    if (!el) return;
     setIsDragging(true);
-    setHasMoved(false);
-    setStartX(e.pageX - containerRef.current.offsetLeft);
-    setScrollLeftState(containerRef.current.scrollLeft);
+    hasMovedRef.current = false;
+    mouseStartXRef.current = e.clientX;
+    mouseScrollLeftRef.current = el.scrollLeft;
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging || !containerRef.current) return;
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = containerRef.current;
+    if (!isDragging || !el) return;
     e.preventDefault();
-    const x = e.pageX - containerRef.current.offsetLeft;
-    const walk = (x - startX) * 1.5;
+    const walk = (e.clientX - mouseStartXRef.current) * 1.25;
     if (Math.abs(walk) > 5) {
-      setHasMoved(true);
+      hasMovedRef.current = true;
     }
-    containerRef.current.scrollLeft = scrollLeftState - walk;
+    el.scrollLeft = mouseScrollLeftRef.current - walk;
     updateScrollButtons();
   };
 
   const handleMouseUp = () => {
     setIsDragging(false);
+    window.setTimeout(() => {
+      hasMovedRef.current = false;
+    }, 50);
+  };
+
+  // Mobile touch-to-scroll handlers (prevents vertical scroll hijack & ensures smooth horizontal drag)
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const el = containerRef.current;
+    if (!el || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    touchStartXRef.current = touch.clientX;
+    touchStartYRef.current = touch.clientY;
+    touchStartScrollLeftRef.current = el.scrollLeft;
+    touchAxisRef.current = null;
+    hasMovedRef.current = false;
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const el = containerRef.current;
+    if (!el || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - touchStartXRef.current;
+    const dy = touch.clientY - touchStartYRef.current;
+
+    if (!touchAxisRef.current && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
+      touchAxisRef.current = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+    }
+
+    if (touchAxisRef.current === 'x') {
+      hasMovedRef.current = true;
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+      el.scrollLeft = touchStartScrollLeftRef.current - dx;
+      updateScrollButtons();
+    }
+  };
+
+  const handleTouchEndOrCancel = () => {
+    touchAxisRef.current = null;
+    updateScrollButtons();
+    window.setTimeout(() => {
+      hasMovedRef.current = false;
+    }, 60);
   };
 
   const handleScrollClick = (direction: 'left' | 'right') => {
-    if (!containerRef.current) return;
-    const scrollAmount = 160;
-    containerRef.current.scrollBy({
+    const el = containerRef.current;
+    if (!el) return;
+    const scrollAmount = Math.max(140, Math.round(el.clientWidth * 0.6));
+    el.scrollBy({
       left: direction === 'left' ? -scrollAmount : scrollAmount,
       behavior: 'smooth',
     });
-    setTimeout(updateScrollButtons, 200);
+    window.setTimeout(updateScrollButtons, 220);
   };
 
+  const isHorizontalOnly = variant === 'chips' || variant === 'underline';
   const mobilePrimaryTabs = tabs.filter((t) => !mobileMoreTabIds.includes(t.id)).slice(0, 4);
   const mobileMoreTabs = tabs.filter((t) => mobileMoreTabIds.includes(t.id));
   const isMoreActive = mobileMoreTabs.some((t) => t.id === activeTab);
 
+  const wrapperVisibilityClass = isHorizontalOnly
+    ? `flex relative group/tabs items-center w-full min-w-0 select-none ${
+        variant === 'underline' ? 'border-b border-slate-200' : ''
+      }`
+    : 'hidden sm:flex relative group/tabs items-center w-full min-w-0 border-b border-slate-200 py-1 select-none';
+
+  const innerGapPaddingClass =
+    variant === 'underline'
+      ? `flex items-center justify-between sm:justify-start gap-4 sm:gap-6 w-full min-w-0 overflow-x-auto no-scrollbar touch-scroll-x ${
+          canScrollLeft ? 'pl-7' : ''
+        } ${canScrollRight ? 'pr-7' : ''}`
+      : variant === 'chips'
+      ? `flex items-center gap-1.5 w-full min-w-0 overflow-x-auto no-scrollbar touch-scroll-x pb-0.5 ${
+          canScrollLeft ? 'pl-7' : ''
+        } ${canScrollRight ? 'pr-7' : ''}`
+      : `flex items-center gap-2 w-full min-w-0 overflow-x-auto no-scrollbar touch-scroll-x px-1 py-1 ${
+          canScrollLeft ? 'pl-7' : ''
+        } ${canScrollRight ? 'pr-7' : ''}`;
+
   return (
     <>
-      <div className="hidden sm:flex relative group/tabs items-center border-b border-slate-200 py-1 select-none">
+      <div className={wrapperVisibilityClass}>
         {canScrollLeft && (
           <button
             type="button"
             onClick={() => handleScrollClick('left')}
-            className="absolute left-0 z-10 p-1.5 bg-white/95 backdrop-blur-xs border border-slate-200 shadow-md rounded-full text-slate-600 hover:text-slate-900 transition-all cursor-pointer -ml-2 sm:-ml-3"
+            className="absolute left-0 z-10 w-6 h-6 sm:w-7 sm:h-7 bg-white/95 backdrop-blur-xs border border-slate-200 shadow-sm rounded-full text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center justify-center"
             title={isVi ? 'Lướt sang trái' : 'Scroll left'}
             aria-label="Scroll left"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         )}
 
         <div
           ref={containerRef}
+          role="region"
+          aria-label={ariaLabel}
           onScroll={updateScrollButtons}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}
-          className={`flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth w-full px-1 py-1 cursor-grab ${
-            isDragging ? 'cursor-grabbing active:cursor-grabbing' : ''
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEndOrCancel}
+          onTouchCancel={handleTouchEndOrCancel}
+          className={`${innerGapPaddingClass} ${
+            isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-auto'
           }`}
-          style={{
-            WebkitOverflowScrolling: 'touch',
-            scrollbarWidth: 'none',
-          }}
         >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
+
+            if (variant === 'underline') {
+              return (
+                <button
+                  key={tab.id}
+                  data-tab-id={tab.id}
+                  type="button"
+                  onClick={() => {
+                    if (!hasMovedRef.current) {
+                      onSelectTab(tab.id);
+                    }
+                  }}
+                  className={`py-2 px-1 text-xs whitespace-nowrap border-b-2 transition-colors cursor-pointer shrink-0 ${
+                    isActive
+                      ? 'border-teal-600 text-teal-700 font-semibold'
+                      : 'border-transparent text-slate-500 hover:text-slate-800 font-medium'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            }
+
+            if (variant === 'chips') {
+              const activeChipClass = 'bg-teal-600 text-white shadow-2xs font-semibold';
+              const shapeClass =
+                chipTone === 'slate'
+                  ? 'px-3 py-1.5 rounded-lg min-h-[34px]'
+                  : 'px-3 py-1.5 rounded-full min-h-[34px]';
+
+              return (
+                <button
+                  key={tab.id}
+                  data-tab-id={tab.id}
+                  type="button"
+                  onClick={() => {
+                    if (!hasMovedRef.current) {
+                      onSelectTab(tab.id);
+                    }
+                  }}
+                  className={`${shapeClass} text-xs whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1 ${
+                    isActive
+                      ? activeChipClass
+                      : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-medium'
+                  }`}
+                >
+                  {tab.icon && <span className="shrink-0">{tab.icon}</span>}
+                  <span>{tab.label}</span>
+                  {tab.badge && (
+                    <span className={`text-[10px] ${isActive ? 'text-teal-100' : 'text-slate-400'}`}>
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            }
+
             return (
               <button
                 key={tab.id}
                 data-tab-id={tab.id}
                 type="button"
                 onClick={() => {
-                  if (!hasMoved) {
+                  if (!hasMovedRef.current) {
                     onSelectTab(tab.id);
                   }
                 }}
                 className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl font-bold text-xs transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] ${
                   isActive
-                    ? 'bg-slate-900 text-white shadow-xs scale-100 ring-2 ring-slate-900/10'
+                    ? 'bg-teal-600 text-white shadow-xs scale-100 ring-2 ring-teal-600/15'
                     : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/90'
                 }`}
               >
-                <span className={isActive ? 'text-teal-400' : 'text-slate-500'}>
-                  {tab.icon}
-                </span>
+                {tab.icon && (
+                  <span className={isActive ? 'text-white' : 'text-slate-500'}>
+                    {tab.icon}
+                  </span>
+                )}
                 <span>{tab.label}</span>
                 {tab.badge && (
                   <span
@@ -179,121 +330,125 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
           <button
             type="button"
             onClick={() => handleScrollClick('right')}
-            className="absolute right-0 z-10 p-1.5 bg-white/95 backdrop-blur-xs border border-slate-200 shadow-md rounded-full text-slate-600 hover:text-slate-900 transition-all cursor-pointer -mr-2 sm:-mr-3"
+            className="absolute right-0 z-10 w-6 h-6 sm:w-7 sm:h-7 bg-white/95 backdrop-blur-xs border border-slate-200 shadow-sm rounded-full text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center justify-center"
             title={isVi ? 'Lướt sang phải' : 'Scroll right'}
             aria-label="Scroll right"
           >
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         )}
       </div>
 
-      {/* Fixed Thumb-Friendly 5-Tab Mobile Bottom Navigation Bar */}
-      <nav
-        aria-label="Mobile navigation"
-        className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)] select-none"
-      >
-        <div className="grid grid-cols-5 items-stretch h-16 px-1">
-          {mobilePrimaryTabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setIsMoreOpen(false);
-                  onSelectTab(tab.id);
-                }}
-                className={`relative flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors cursor-pointer min-w-0 min-h-[44px] ${
-                  isActive ? 'text-teal-700 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
-                }`}
-              >
-                {isActive && (
-                  <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-teal-600" />
-                )}
-                <span className={`transition-transform ${isActive ? 'text-teal-600 scale-110' : 'text-slate-400'}`}>
-                  {tab.icon}
-                </span>
-                <span className="text-[10px] leading-tight truncate max-w-full">
-                  {tab.mobileLabel || tab.label}
-                </span>
-              </button>
-            );
-          })}
-
-          {mobileMoreTabs.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setIsMoreOpen((prev) => !prev)}
-              className={`relative flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors cursor-pointer min-w-0 min-h-[44px] ${
-                isMoreActive || isMoreOpen ? 'text-teal-700 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
-              }`}
-            >
-              {(isMoreActive || isMoreOpen) && (
-                <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-teal-600" />
-              )}
-              <span className={`transition-transform ${isMoreActive || isMoreOpen ? 'text-teal-600 scale-110' : 'text-slate-400'}`}>
-                <MoreHorizontal className="w-4 h-4" />
-              </span>
-              <span className="text-[10px] leading-tight truncate max-w-full">
-                {isVi ? 'Thêm' : 'More'}
-              </span>
-            </button>
-          )}
-        </div>
-      </nav>
-
-      {/* Mobile "Thêm" Bottom Sheet Drawer for Travel Vault & Packing List */}
-      {isMoreOpen && typeof document !== 'undefined' && createPortal(
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex flex-col justify-end sm:hidden animate-in fade-in duration-150"
-          onClick={() => setIsMoreOpen(false)}
-        >
-          <div
-            className="bg-white rounded-t-3xl border-t border-slate-200 shadow-2xl p-4 pb-8 space-y-2.5 animate-in slide-in-from-bottom-6 duration-200"
-            onClick={(e) => e.stopPropagation()}
+      {/* Fixed Thumb-Friendly 5-Tab Mobile Bottom Navigation Bar (only for main navigation) */}
+      {variant === 'navigation' && (
+        <>
+          <nav
+            aria-label="Mobile navigation"
+            className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)] select-none"
           >
-            <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-1" />
-            <div className="flex items-center justify-between px-1 pb-1">
-              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                {isVi ? 'Tiện ích chuyến đi' : 'Trip Utilities'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsMoreOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {mobileMoreTabs.map((tab) => {
+            <div className="grid grid-cols-5 items-stretch h-16 px-1">
+              {mobilePrimaryTabs.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => {
-                      onSelectTab(tab.id);
                       setIsMoreOpen(false);
+                      onSelectTab(tab.id);
                     }}
-                    className={`flex items-center gap-2.5 p-3.5 rounded-2xl border text-left transition-all cursor-pointer min-h-[52px] ${
-                      isActive
-                        ? 'bg-teal-50 border-teal-400 text-teal-900 font-bold'
-                        : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 font-semibold'
+                    className={`relative flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors cursor-pointer min-w-0 min-h-[44px] ${
+                      isActive ? 'text-teal-700 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
                     }`}
                   >
-                    <span className={`p-2 rounded-xl ${isActive ? 'bg-teal-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
+                    {isActive && (
+                      <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-teal-600" />
+                    )}
+                    <span className={`transition-transform ${isActive ? 'text-teal-600 scale-110' : 'text-slate-400'}`}>
                       {tab.icon}
                     </span>
-                    <span className="text-xs truncate">{tab.label}</span>
+                    <span className="text-[10px] leading-tight truncate max-w-full">
+                      {tab.mobileLabel || tab.label}
+                    </span>
                   </button>
                 );
               })}
+
+              {mobileMoreTabs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setIsMoreOpen((prev) => !prev)}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors cursor-pointer min-w-0 min-h-[44px] ${
+                    isMoreActive || isMoreOpen ? 'text-teal-700 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
+                  }`}
+                >
+                  {(isMoreActive || isMoreOpen) && (
+                    <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-teal-600" />
+                  )}
+                  <span className={`transition-transform ${isMoreActive || isMoreOpen ? 'text-teal-600 scale-110' : 'text-slate-400'}`}>
+                    <MoreHorizontal className="w-4 h-4" />
+                  </span>
+                  <span className="text-[10px] leading-tight truncate max-w-full">
+                    {isVi ? 'Thêm' : 'More'}
+                  </span>
+                </button>
+              )}
             </div>
-          </div>
-        </div>,
-        document.body
+          </nav>
+
+          {/* Mobile "Thêm" Bottom Sheet Drawer for Travel Vault & Packing List */}
+          {isMoreOpen && typeof document !== 'undefined' && createPortal(
+            <div
+              className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex flex-col justify-end sm:hidden animate-in fade-in duration-150"
+              onClick={() => setIsMoreOpen(false)}
+            >
+              <div
+                className="bg-white rounded-t-3xl border-t border-slate-200 shadow-2xl p-4 pb-8 space-y-2.5 animate-in slide-in-from-bottom-6 duration-200"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-1" />
+                <div className="flex items-center justify-between px-1 pb-1">
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    {isVi ? 'Tiện ích chuyến đi' : 'Trip Utilities'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsMoreOpen(false)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {mobileMoreTabs.map((tab) => {
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectTab(tab.id);
+                          setIsMoreOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 p-3.5 rounded-2xl border text-left transition-all cursor-pointer min-h-[52px] ${
+                          isActive
+                            ? 'bg-teal-50 border-teal-400 text-teal-900 font-bold'
+                            : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 font-semibold'
+                        }`}
+                      >
+                        <span className={`p-2 rounded-xl ${isActive ? 'bg-teal-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
+                          {tab.icon}
+                        </span>
+                        <span className="text-xs truncate">{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
+        </>
       )}
     </>
   );

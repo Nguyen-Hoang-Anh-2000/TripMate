@@ -77,10 +77,12 @@ service cloud.firestore {
       allow get: if isValidId(invitationId);
       allow list: if true;
       allow create: if isValidId(invitationId) && isValidInvitation(incoming());
-      // R4(d): updates can only modify status and respondedAt, preventing tampering with tripId/inviterId
-      allow update: if isValidId(invitationId) 
+      // R4(d): updates can only modify status and respondedAt, preventing tampering with tripId/inviterId/tripTitle
+      allow update: if isValidId(invitationId)
+        && isValidInvitation(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'respondedAt'])
-        && incoming().status in ['accepted', 'declined'];
+        && incoming().status in ['accepted', 'declined']
+        && (!('respondedAt' in incoming()) || (incoming().respondedAt is string && incoming().respondedAt.size() <= 64));
       allow delete: if isValidId(invitationId);
     }
 
@@ -111,7 +113,8 @@ service cloud.firestore {
       allow update: if isValidId(notificationId)
         && isValidUserNotification(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'readAt'])
-        && incoming().status == 'read';
+        && incoming().status == 'read'
+        && (!('readAt' in incoming()) || (incoming().readAt is string && incoming().readAt.size() <= 64));
       allow delete: if isValidId(notificationId);
     }
   }

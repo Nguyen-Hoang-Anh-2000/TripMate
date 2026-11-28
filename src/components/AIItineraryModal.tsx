@@ -18,6 +18,7 @@ import { formatMoney } from '../utils/formatCurrency';
 import { getLocalDateString } from '../utils/dateUtils';
 import { TRIP_INTEREST_OPTIONS, DEFAULT_TRIP_INTERESTS } from '../data/interestOptions';
 import { InterestsComboSelect } from './InterestsComboSelect';
+import { SwipeableTabBar } from './SwipeableTabBar';
 import {
   rankSavedPlacesForTrip,
   mergeSavedAndGeneratedIntoDays,
@@ -45,6 +46,8 @@ interface TabOption {
   key: TabGenerationKey;
   labelVi: string;
   labelEn: string;
+  previewLabelVi: string;
+  previewLabelEn: string;
   icon: React.ElementType;
 }
 
@@ -53,24 +56,32 @@ const AVAILABLE_TABS: TabOption[] = [
     key: 'itinerary',
     labelVi: 'Lịch trình',
     labelEn: 'Itinerary',
+    previewLabelVi: 'Lịch trình',
+    previewLabelEn: 'Itinerary',
     icon: Calendar,
   },
   {
     key: 'packing',
     labelVi: 'Hành lý',
     labelEn: 'Packing List',
+    previewLabelVi: 'Hành lý',
+    previewLabelEn: 'Packing',
     icon: Briefcase,
   },
   {
     key: 'places',
     labelVi: 'Địa điểm lưu',
     labelEn: 'Saved Places',
+    previewLabelVi: 'Địa điểm',
+    previewLabelEn: 'Places',
     icon: MapPin,
   },
   {
     key: 'vault',
     labelVi: 'Vé & Giấy tờ',
     labelEn: 'Travel Vault',
+    previewLabelVi: 'Vé',
+    previewLabelEn: 'Tickets',
     icon: FileText,
   },
 ];
@@ -94,6 +105,45 @@ export const formatCleanDayTitle = (rawTitle: string, dayNum: number, isVietname
     return dayPrefix;
   }
   return `${dayPrefix}: ${stripped}`;
+};
+
+export const formatTime24h = (rawTime: string): string => {
+  const cleaned = String(rawTime || '').trim();
+  if (!cleaned) return '';
+  const match = cleaned.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+  if (!match) return cleaned;
+  let hours = parseInt(match[1], 10);
+  const mins = match[2];
+  const meridiem = match[3]?.toUpperCase();
+  if (meridiem === 'AM' && hours === 12) hours = 0;
+  if (meridiem === 'PM' && hours < 12) hours += 12;
+  return `${String(hours).padStart(2, '0')}:${mins}`;
+};
+
+export const formatCompactBudgetRatio = (
+  estimated: number,
+  budget: number,
+  currency: string = 'VND',
+  lang: 'en' | 'vi' = 'vi'
+): string => {
+  const curr = (currency || 'VND').toUpperCase();
+  const estVal = Number(estimated) || 0;
+  const budVal = Number(budget) || 0;
+
+  if (curr === 'VND') {
+    const fmtVnd = (n: number): string => {
+      if (n >= 1_000_000) {
+        const m = Math.round((n / 1_000_000) * 100) / 100;
+        const s = String(m).replace(/\.0+$/, '');
+        return `${lang === 'vi' ? s.replace('.', ',') : s}${lang === 'vi' ? 'tr' : 'M'}`;
+      }
+      if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
+      return `${Math.round(n)}`;
+    };
+    return `${fmtVnd(estVal)} / ${fmtVnd(budVal)} ₫`;
+  }
+
+  return `${formatMoney(estVal, curr, lang)} / ${formatMoney(budVal, curr, lang)}`;
 };
 
 export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
@@ -148,10 +198,13 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [previewResult, setPreviewResult] = useState<any>(null);
   const [activePreviewTab, setActivePreviewTab] = useState<TabGenerationKey>('itinerary');
+  const [activePreviewDayNumber, setActivePreviewDayNumber] = useState<number>(1);
+  const [expandedActivityIds, setExpandedActivityIds] = useState<Set<string>>(new Set());
   const [errorMsg, setErrorMsg] = useState('');
   const [showAutoFillConfirm, setShowAutoFillConfirm] = useState(false);
   const [autoFillMode, setAutoFillMode] = useState<'auto' | 'saved_only'>('auto');
   const isGeneratingRef = useRef(false);
+  const swipeTouchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const requiredItinerarySlots = durationDays * 4;
   const isSavedPlacesInsufficient =
@@ -182,6 +235,8 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
       setAutoFillMode('auto');
       setVariationIndex(0);
       setActivePreviewTab('itinerary');
+      setActivePreviewDayNumber(1);
+      setExpandedActivityIds(new Set());
     }
   }, [isOpen, initialDestination, initialDurationDays, initialBudget, targetTrip?.id]);
 
@@ -617,6 +672,8 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
 
       setPreviewResult(resultPayload);
       setActivePreviewTab(selectedTabs[0] || 'itinerary');
+      setActivePreviewDayNumber(resultPayload.days?.[0]?.dayNumber || 1);
+      setExpandedActivityIds(new Set());
     } catch (err: any) {
       console.error('Error generating data:', err);
       setErrorMsg(isVi ? 'Đã xảy ra lỗi khi tạo dữ liệu. Vui lòng thử lại.' : 'An error occurred. Please try again.');
@@ -677,34 +734,38 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
       <div className="bg-white w-full max-w-2xl rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Modal Header */}
-        <div className="px-4 py-3 sm:px-6 sm:py-3.5 bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white flex items-center justify-between shrink-0">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 bg-teal-600 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-400 border border-teal-500/30 flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4 text-teal-400" />
+            <div className="w-8 h-8 rounded-xl bg-white/15 text-white border border-white/20 flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4 text-white" />
             </div>
             <div>
               <h3 className="font-display font-bold text-sm sm:text-base text-white">
                 {isVi ? 'Lịch trình AI' : 'AI Itinerary'}
               </h3>
-              <p className="text-[11px] text-teal-200/90 font-medium">
+              <p className="text-[11px] text-teal-50/90 font-medium">
                 {!previewResult
                   ? (isVi ? 'Bước 1: Chọn sở thích & ngân sách' : 'Step 1: Preferences & Budget')
                   : (isVi ? 'Bước 2: Xem trước & Áp dụng' : 'Step 2: Preview & Apply')}
-                {targetTrip?.destination ? ` • ${targetTrip.destination}` : ''}
+                {targetTrip?.destination
+                  ? ` • ${targetTrip.destination}`
+                  : previewResult?.destinationTitle
+                    ? ` • ${previewResult.destinationTitle}`
+                    : ''}
               </p>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/10 text-slate-300 transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Form Body, Auto-Generate Confirmation, or Preview Mode */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-w-0 w-full space-y-4">
           {showAutoFillConfirm && !previewResult ? (
             /* STEP 1.5: IN-APP CONFIRMATION DIALOG WHEN SAVED PLACES ARE INSUFFICIENT */
             <div className="py-3 sm:py-5 space-y-4 animate-in fade-in zoom-in-95 duration-150">
@@ -768,7 +829,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                   type="button"
                   disabled={loading}
                   onClick={handleConfirmAutoFill}
-                  className="flex-1 py-2.5 px-4 text-xs font-bold text-white bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 disabled:opacity-50 rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 py-2.5 px-4 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>{isVi ? 'Đồng ý, tự sinh & tạo lịch trình' : 'Yes, auto-generate & create'}</span>
@@ -931,7 +992,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                 <button
                   type="submit"
                   disabled={loading || selectedTabs.length === 0}
-                  className="w-full py-3 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold text-xs rounded-xl transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {loading ? (
                     <>
@@ -949,173 +1010,225 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
 
             </form>
           ) : (
-            /* STEP 2: PREVIEW WITH TAB FILTER & ĐỔI GỢI Ý KHÁC */
-            <div className="space-y-4">
-              
-              {/* Destination Overview Banner with prominent 'Đổi gợi ý khác' button */}
-              <div className="p-3.5 bg-teal-50/70 border border-teal-200 rounded-2xl space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <h4 className="font-semibold text-slate-800 text-sm sm:text-base truncate">
-                      {previewResult.destinationTitle}
-                    </h4>
-                    <span className="text-xs font-medium text-teal-700">
-                      {durationDays} {isVi ? 'ngày' : 'days'}
-                    </span>
-                  </div>
+            /* STEP 2: MINIMAL MOBILE-FIRST PREVIEW */
+            (() => {
+              const previewCurrency = previewResult.tripCurrency || targetTrip?.currency || 'USD';
+              const previewBudgetVal = previewResult.tripBudget || parseFloat(budgetAmount) || 500;
+              const previewDaysList = previewResult.days || [];
+              const totalPreviewActivities = previewDaysList.reduce(
+                (sum: number, d: any) => sum + (d.activities?.length || 0),
+                0
+              );
+              const selectedDay =
+                previewDaysList.find((d: any) => d.dayNumber === activePreviewDayNumber) ||
+                previewDaysList[0];
 
-                  {/* Nút Đổi gợi ý khác trên banner */}
-                  <button
-                    type="button"
-                    onClick={handleRegenerate}
-                    disabled={loading}
-                    className="px-3 py-1.5 text-xs font-medium text-teal-800 bg-white hover:bg-teal-100/70 border border-teal-200/80 rounded-xl shadow-2xs transition-all flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 active:scale-95"
-                    title={isVi ? 'Tạo phương án gợi ý khác' : 'Try alternative suggestion'}
-                  >
-                    <RotateCw className={`w-3.5 h-3.5 text-teal-600 ${loading ? 'animate-spin' : ''}`} />
-                    <span>{isVi ? 'Đổi gợi ý khác' : 'Try another'}</span>
-                  </button>
-                </div>
+              const toggleActivityExpand = (activityKey: string) => {
+                setExpandedActivityIds((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(activityKey)) {
+                    next.delete(activityKey);
+                  } else {
+                    next.add(activityKey);
+                  }
+                  return next;
+                });
+              };
 
-                {selectedTabs.includes('itinerary') && (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 pt-1.5 border-t border-teal-200/60">
-                    <span>
-                      {isVi ? 'Từ danh sách lưu:' : 'From saved:'}{' '}
-                      <strong className="text-emerald-700">{previewResult.usedSavedCount || 0}</strong>
-                    </span>
-                    <span>•</span>
-                    <span>
-                      {isVi ? 'Tự sinh ★ cao:' : 'Top-rated auto-added:'}{' '}
-                      <strong className="text-teal-700">{previewResult.autoGeneratedCount || 0}</strong>
-                    </span>
-                    <span>•</span>
-                    <span>
-                      {isVi ? 'Dự toán:' : 'Est. cost:'}{' '}
-                      <strong className="text-slate-800">
-                        {formatMoney(previewResult.totalEstimatedCost || 0, previewResult.tripCurrency || targetTrip?.currency || 'USD', lang)}
-                      </strong>
-                      {' / '}
-                      {formatMoney(previewResult.tripBudget || parseFloat(budgetAmount) || 500, previewResult.tripCurrency || targetTrip?.currency || 'USD', lang)}
-                    </span>
-                  </div>
-                )}
-              </div>
+              return (
+                <div className="space-y-3 min-w-0 w-full">
+                  {/* Single-line inline summary right under Header */}
+                  <p className="text-xs text-slate-600 leading-snug">
+                    {selectedTabs.includes('itinerary') ? (
+                      <>
+                        <span className="font-semibold text-slate-800">{previewDaysList.length}</span>{' '}
+                        {isVi ? 'ngày' : previewDaysList.length === 1 ? 'day' : 'days'}
+                        {' · '}
+                        <span className="font-semibold text-slate-800">{totalPreviewActivities}</span>{' '}
+                        {isVi ? 'điểm' : 'spots'}{' '}
+                        <span className="text-emerald-700 font-medium">
+                          ({previewResult.usedSavedCount || 0} {isVi ? 'đã lưu' : 'saved'})
+                        </span>
+                        {' · '}
+                        {isVi ? 'Dự toán' : 'Est.'}{' '}
+                        <span className="font-semibold text-slate-900">
+                          {formatCompactBudgetRatio(
+                            previewResult.totalEstimatedCost || 0,
+                            previewBudgetVal,
+                            previewCurrency,
+                            lang
+                          )}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-semibold text-slate-800">{previewResult.destinationTitle}</span>
+                        {' · '}
+                        {durationDays} {isVi ? 'ngày' : durationDays === 1 ? 'day' : 'days'}
+                      </>
+                    )}
+                  </p>
 
-              {/* Sub-tab navigation in Preview */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-100">
-                {selectedTabs.map((key) => {
-                  const tabMeta = AVAILABLE_TABS.find((t) => t.key === key);
-                  if (!tabMeta) return null;
-                  const Icon = tabMeta.icon;
-                  const isActive = activePreviewTab === key;
+                  {/* Clean Underline Tabs (no icons on Mobile to prevent overflow) */}
+                  <SwipeableTabBar
+                    variant="underline"
+                    activeTab={activePreviewTab}
+                    onSelectTab={(tabId) => setActivePreviewTab(tabId as TabGenerationKey)}
+                    ariaLabel={isVi ? 'Chuyển mục xem trước' : 'Preview sections'}
+                    tabs={selectedTabs
+                      .map((key) => {
+                        const tabMeta = AVAILABLE_TABS.find((t) => t.key === key);
+                        if (!tabMeta) return null;
+                        let countBadge = 0;
+                        if (key === 'itinerary') countBadge = previewDaysList.length;
+                        if (key === 'packing') countBadge = previewResult.packingItems?.length || 0;
+                        if (key === 'places') countBadge = previewResult.savedPlaces?.length || 0;
+                        if (key === 'vault') countBadge = previewResult.documents?.length || 0;
+                        const shortLabel = isVi ? tabMeta.previewLabelVi : tabMeta.previewLabelEn;
+                        return {
+                          id: key,
+                          label: `${shortLabel} (${countBadge})`,
+                        };
+                      })
+                      .filter(Boolean) as { id: string; label: string }[]}
+                  />
 
-                  let countBadge = 0;
-                  if (key === 'itinerary') countBadge = previewResult.days?.length || 0;
-                  if (key === 'packing') countBadge = previewResult.packingItems?.length || 0;
-                  if (key === 'places') countBadge = previewResult.savedPlaces?.length || 0;
-                  if (key === 'vault') countBadge = previewResult.documents?.length || 0;
+                  {/* Content of Active Preview Tab */}
+                  <div className="space-y-3 min-h-[200px] min-w-0 w-full">
+                    {/* 1. Itinerary Preview: Day selector chips + single selected day + 2-row minimal cards */}
+                    {activePreviewTab === 'itinerary' && (
+                      <div className="space-y-2.5 min-w-0 w-full">
+                        {previewDaysList.length > 0 && (
+                          <SwipeableTabBar
+                            variant="chips"
+                            chipTone="slate"
+                            ariaLabel={isVi ? 'Chọn ngày' : 'Select day'}
+                            activeTab={String(selectedDay?.dayNumber ?? activePreviewDayNumber)}
+                            onSelectTab={(tabId) => {
+                              const dayNum = parseInt(tabId, 10);
+                              if (!isNaN(dayNum)) {
+                                setActivePreviewDayNumber(dayNum);
+                              }
+                            }}
+                            tabs={previewDaysList.map((d: any) => ({
+                              id: String(d.dayNumber),
+                              label: isVi ? `Ngày ${d.dayNumber}` : `Day ${d.dayNumber}`,
+                            }))}
+                          />
+                        )}
 
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setActivePreviewTab(key)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-teal-600 text-white shadow-2xs font-semibold'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      <span>{isVi ? tabMeta.labelVi : tabMeta.labelEn}</span>
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}`}>
-                        {countBadge}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        {selectedDay && (
+                          <div
+                            className="bg-white rounded-xl border border-slate-200/80 overflow-hidden touch-pan-y"
+                            onTouchStart={(e) => {
+                              const touch = e.touches[0];
+                              if (touch) {
+                                swipeTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+                              }
+                            }}
+                            onTouchEnd={(e) => {
+                              const start = swipeTouchStartRef.current;
+                              swipeTouchStartRef.current = null;
+                              const touch = e.changedTouches[0];
+                              if (!start || !touch || previewDaysList.length <= 1) return;
+                              const dx = touch.clientX - start.x;
+                              const dy = touch.clientY - start.y;
+                              if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                                const curIdx = previewDaysList.findIndex(
+                                  (d: any) => d.dayNumber === selectedDay.dayNumber
+                                );
+                                if (dx < 0 && curIdx >= 0 && curIdx < previewDaysList.length - 1) {
+                                  setActivePreviewDayNumber(previewDaysList[curIdx + 1].dayNumber);
+                                } else if (dx > 0 && curIdx > 0) {
+                                  setActivePreviewDayNumber(previewDaysList[curIdx - 1].dayNumber);
+                                }
+                              }
+                            }}
+                          >
+                            <div className="px-3.5 py-2.5 bg-slate-50/70 border-b border-slate-100">
+                              <h5 className="font-semibold text-slate-800 text-xs sm:text-[13px] truncate">
+                                {formatCleanDayTitle(selectedDay.title, selectedDay.dayNumber, isVi)}
+                              </h5>
+                            </div>
 
-              {/* Content of Active Preview Tab */}
-              <div className="space-y-3 min-h-[200px]">
-                {/* 1. Itinerary Preview (Hiển thị giờ, tên, sao đánh giá, nguồn lưu/tự sinh và chi phí) */}
-                {activePreviewTab === 'itinerary' && (
-                  <div className="space-y-3">
-                    {previewResult.days?.map((d: any) => {
-                      const displayTitle = formatCleanDayTitle(d.title, d.dayNumber, isVi);
-                      return (
-                        <div key={d.dayNumber} className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
-                          <h5 className="font-semibold text-slate-800 text-xs sm:text-[13px] mb-2.5">
-                            {displayTitle}
-                          </h5>
-                          
-                          <ul className="space-y-2.5">
-                            {d.activities?.map((a: any, idx: number) => (
-                              <li key={idx} className="text-xs text-slate-700 flex items-start justify-between gap-2 py-0.5">
-                                <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                                  <span className="font-medium text-teal-700 shrink-0 text-[11px] bg-teal-50/80 px-2 py-0.5 rounded-md border border-teal-200/50 font-mono mt-0.5">
-                                    {a.time}
-                                  </span>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      <span className="font-medium text-slate-800 text-xs sm:text-[13px]">
-                                        {a.title}
-                                      </span>
-                                      {typeof a.rating === 'number' && (
-                                        <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/70 px-1.5 py-0.2 rounded-md shrink-0">
-                                          ★ {Number(a.rating).toFixed(1)}
+                            <ul className="divide-y divide-slate-100">
+                              {selectedDay.activities?.map((a: any, idx: number) => {
+                                const activityKey = `${selectedDay.dayNumber}-${idx}`;
+                                const isExpanded = expandedActivityIds.has(activityKey);
+                                const time24 = formatTime24h(a.time);
+
+                                return (
+                                  <li key={activityKey}>
+                                    <button
+                                      type="button"
+                                      onClick={() => a.notes && toggleActivityExpand(activityKey)}
+                                      aria-expanded={a.notes ? isExpanded : undefined}
+                                      className={`w-full text-left px-3.5 py-2.5 transition-colors ${
+                                        a.notes ? 'hover:bg-slate-50/80 active:bg-slate-100/70 cursor-pointer' : 'cursor-default'
+                                      }`}
+                                    >
+                                      {/* Row 1: Plain 24h time · rating · optional Saved label | Cost */}
+                                      <div className="flex items-center justify-between gap-2 text-[11px] leading-none">
+                                        <div className="flex items-center gap-1 text-slate-500 min-w-0 truncate">
+                                          <span className="tabular-nums font-medium">{time24}</span>
+                                          {typeof a.rating === 'number' && (
+                                            <span className="text-amber-600 font-medium">
+                                              · ★ {Number(a.rating).toFixed(1)}
+                                            </span>
+                                          )}
+                                          {a.isFromSavedPlaces && (
+                                            <span className="text-emerald-700 font-medium">
+                                              · {isVi ? 'Đã lưu' : 'Saved'}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <span className="font-semibold text-emerald-700 shrink-0 tabular-nums">
+                                          {a.estimatedCost > 0
+                                            ? formatMoney(a.estimatedCost, previewCurrency, lang)
+                                            : (isVi ? 'Miễn phí' : 'Free')}
                                         </span>
-                                      )}
-                                      <span
-                                        className={`text-[10px] font-medium px-1.5 py-0.2 rounded-md border shrink-0 ${
-                                          a.isFromSavedPlaces
-                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
-                                            : 'bg-teal-50 text-teal-700 border-teal-200/70'
-                                        }`}
-                                      >
-                                        {a.isFromSavedPlaces
-                                          ? isVi ? 'Đã lưu' : 'Saved'
-                                          : isVi ? 'Tự sinh' : 'Auto-pick'}
-                                      </span>
-                                    </div>
-                                    {a.notes && (
-                                      <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{a.notes}</p>
-                                    )}
-                                  </div>
-                                </div>
-                                <span className="text-[11px] font-semibold text-emerald-700 shrink-0 mt-0.5">
-                                  {a.estimatedCost > 0
-                                    ? formatMoney(a.estimatedCost, previewResult.tripCurrency || targetTrip?.currency || 'USD', lang)
-                                    : (isVi ? 'Miễn phí' : 'Free')}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                                      </div>
 
-                {/* 2. Packing List Preview (Đã fix dịch đúng category Tiếng Việt, không để lỗi Essentials) */}
-                {activePreviewTab === 'packing' && (
-                  <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2">
-                    <div className="text-xs font-semibold text-slate-700 flex items-center justify-between">
-                      <span>{isVi ? 'Danh mục hành lý gợi ý' : 'Suggested Packing Items'}</span>
-                      <span className="text-slate-500 font-normal">{previewResult.packingItems?.length || 0} {isVi ? 'món' : 'items'}</span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto">
-                      {previewResult.packingItems?.map((item: any, idx: number) => (
-                        <div key={idx} className="p-2 bg-white rounded-lg border border-slate-200/60 flex items-center justify-between text-xs">
-                          <span className="text-slate-700 font-normal truncate">{item.name}</span>
-                          <span className="text-[10px] bg-teal-50 text-teal-700 border border-teal-200/70 px-2 py-0.5 rounded-md font-normal shrink-0 ml-2">
-                            {getPackingCategoryDisplay(item.category, isVi)}
-                          </span>
+                                      {/* Row 2: Full-width activity title */}
+                                      <div className="mt-1 text-[13px] font-medium text-slate-900 leading-snug">
+                                        {a.title}
+                                      </div>
+
+                                      {/* Tap-to-expand description */}
+                                      {isExpanded && a.notes && (
+                                        <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
+                                          {a.notes}
+                                        </p>
+                                      )}
+                                    </button>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 2. Packing List Preview */}
+                    {activePreviewTab === 'packing' && (
+                      <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2">
+                        <div className="text-xs font-semibold text-slate-700 flex items-center justify-between">
+                          <span>{isVi ? 'Danh mục hành lý gợi ý' : 'Suggested Packing Items'}</span>
+                          <span className="text-slate-500 font-normal">{previewResult.packingItems?.length || 0} {isVi ? 'món' : 'items'}</span>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto">
+                          {previewResult.packingItems?.map((item: any, idx: number) => (
+                            <div key={idx} className="p-2 bg-white rounded-lg border border-slate-200/60 flex items-center justify-between text-xs">
+                              <span className="text-slate-700 font-normal truncate">{item.name}</span>
+                              <span className="text-[11px] text-slate-500 shrink-0 ml-2">
+                                {getPackingCategoryDisplay(item.category, isVi)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                 {/* 3. Saved Places Preview */}
                 {activePreviewTab === 'places' && (
@@ -1199,6 +1312,8 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
               </div>
 
             </div>
+              );
+            })()
           )}
         </div>
 

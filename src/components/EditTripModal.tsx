@@ -79,6 +79,14 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
       setCoverImage(compressedDataUrl);
     } catch (err) {
       console.warn('Cover compression error, falling back:', err);
+      if (file.size > 1.5 * 1024 * 1024) {
+        setUploadError(
+          isVi
+            ? 'ERR-FILE-02: Ảnh quá lớn hoặc không tương thích để nén dưới 1MB. Vui lòng chọn ảnh PNG/JPG/WEBP khác.'
+            : 'ERR-FILE-02: Image is too large or unsupported for compression. Please select another PNG/JPG/WEBP photo.'
+        );
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (event) => {
         const dataUrl = event.target?.result as string;
@@ -148,14 +156,14 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
       <div className="bg-white w-full max-w-xl rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="px-4 py-3 sm:px-6 sm:py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 bg-teal-600 text-white flex items-center justify-between shrink-0">
           <h3 className="font-display font-bold text-sm sm:text-base">
             {isVi ? 'Sửa chuyến đi' : 'Edit Trip'}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/10 text-slate-300 transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

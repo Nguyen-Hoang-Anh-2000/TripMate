@@ -25,7 +25,8 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
   if (err && (err.type === 'entity.too.large' || err.status === 413)) {
     return res.status(413).json({
       success: false,
-      error: 'Dung lượng tải lên vượt quá giới hạn (tối đa 4MB). Vui lòng chọn ảnh có kích thước nhỏ hơn.',
+      code: 'ERR-API-413',
+      error: 'ERR-API-413: Dung lượng tải lên vượt quá giới hạn (tối đa 4MB). Vui lòng chọn ảnh có kích thước nhỏ hơn.',
     });
   }
   if (err instanceof SyntaxError) {
@@ -52,7 +53,8 @@ app.use('/api', (req: express.Request, res: express.Response, next: express.Next
   if (record.count > maxRequests) {
     return res.status(429).json({
       success: false,
-      error: 'Quá nhiều yêu cầu từ thiết bị này. Vui lòng chờ 1 phút trước khi thử lại.',
+      code: 'ERR-API-429',
+      error: 'ERR-API-429: Quá nhiều yêu cầu từ thiết bị này. Vui lòng chờ 1 phút trước khi thử lại.',
     });
   }
   next();

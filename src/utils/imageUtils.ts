@@ -4,7 +4,58 @@
  * Firestore 1MiB document limits or trigger Express 413 Payload Too Large errors.
  */
 
-const MAX_COMPRESSED_DATAURL_CHARS = 750_000;
+const MAX_COMPRESSED_DATAURL_CHARS = 700_000;
+
+function renderScaledToJpeg(
+  source: CanvasImageSource,
+  srcWidth: number,
+  srcHeight: number,
+  maxDimension: number,
+  initialQuality: number
+): string {
+  let width = Math.max(1, srcWidth);
+  let height = Math.max(1, srcHeight);
+
+  if (width > maxDimension || height > maxDimension) {
+    if (width > height) {
+      height = Math.round((height * maxDimension) / width);
+      width = maxDimension;
+    } else {
+      width = Math.round((width * maxDimension) / height);
+      height = maxDimension;
+    }
+  }
+
+  let currentWidth = Math.max(1, width);
+  let currentHeight = Math.max(1, height);
+  let currentQuality = initialQuality;
+
+  for (let pass = 0; pass < 5; pass++) {
+    const canvas = document.createElement('canvas');
+    canvas.width = currentWidth;
+    canvas.height = currentHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Failed to create canvas context');
+    }
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, currentWidth, currentHeight);
+    ctx.drawImage(source, 0, 0, currentWidth, currentHeight);
+
+    let dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+    while (dataUrl.length > MAX_COMPRESSED_DATAURL_CHARS && currentQuality > 0.4) {
+      currentQuality = Math.max(0.4, currentQuality - 0.12);
+      dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+    }
+    if (dataUrl.length <= MAX_COMPRESSED_DATAURL_CHARS || pass === 4) {
+      return dataUrl;
+    }
+    currentWidth = Math.max(320, Math.round(currentWidth * 0.75));
+    currentHeight = Math.max(320, Math.round(currentHeight * 0.75));
+  }
+
+  throw new Error('Failed to compress image within size budget');
+}
 
 function loadImageElement(
   input: File | string,
@@ -65,48 +116,30 @@ export async function compressImage(
   maxDimension = 1200,
   quality = 0.75
 ): Promise<string> {
+  if (typeof input !== 'string' && typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(input, {
+        resizeWidth: Math.round(maxDimension * 1.5),
+        resizeQuality: 'high',
+      } as ImageBitmapOptions);
+      try {
+        return renderScaledToJpeg(bitmap, bitmap.width, bitmap.height, maxDimension, quality);
+      } finally {
+        if (typeof bitmap.close === 'function') bitmap.close();
+      }
+    } catch {
+      // Fallback to HTMLImageElement + ObjectURL path
+    }
+  }
+
   return new Promise((resolve, reject) => {
     loadImageElement(
       input,
       (img, cleanup) => {
         try {
-          let width = img.width;
-          let height = img.height;
-
-          // Scale down if dimensions exceed maxDimension
-          if (width > maxDimension || height > maxDimension) {
-            if (width > height) {
-              height = Math.round((height * maxDimension) / width);
-              width = maxDimension;
-            } else {
-              width = Math.round((width * maxDimension) / height);
-              height = maxDimension;
-            }
-          }
-
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, width);
-          canvas.height = Math.max(1, height);
-
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            cleanup();
-            return reject(new Error('Failed to create canvas context'));
-          }
-
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(0, 0, width, height);
-          ctx.drawImage(img, 0, 0, width, height);
-
-          let currentQuality = quality;
-          let compressedBase64 = canvas.toDataURL('image/jpeg', currentQuality);
-          while (compressedBase64.length > MAX_COMPRESSED_DATAURL_CHARS && currentQuality > 0.35) {
-            currentQuality = Math.max(0.35, currentQuality - 0.12);
-            compressedBase64 = canvas.toDataURL('image/jpeg', currentQuality);
-          }
-
+          const dataUrl = renderScaledToJpeg(img, img.width, img.height, maxDimension, quality);
           cleanup();
-          resolve(compressedBase64);
+          resolve(dataUrl);
         } catch (err) {
           cleanup();
           reject(err);
@@ -168,5 +201,6 @@ export async function compressAvatarImage(
     );
   });
 }
+
 
 

@@ -226,9 +226,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={onOpenNewTripModal}
-                className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white cursor-pointer"
+                className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition-colors cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5 text-teal-400" />
+                <Plus className="w-3.5 h-3.5 text-white" />
                 <span>{isVi ? 'Tạo chuyến' : 'New Trip'}</span>
               </button>
             )}
@@ -243,10 +243,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={onOpenNewTripModal}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition-colors cursor-pointer min-h-[36px]"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white transition-colors cursor-pointer min-h-[36px]"
                 title={isVi ? 'Tạo chuyến đi mới' : 'New Trip'}
               >
-                <Plus className="w-3.5 h-3.5 text-teal-400" />
+                <Plus className="w-3.5 h-3.5 text-white" />
                 <span>{isVi ? 'Tạo chuyến đi' : 'New Trip'}</span>
               </button>
 

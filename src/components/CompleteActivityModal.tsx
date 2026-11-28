@@ -109,14 +109,14 @@ export const CompleteActivityModal: React.FC<CompleteActivityModalProps> = ({
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
       <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="px-5 py-4 bg-teal-800 text-white flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-teal-300" />
+            <CheckCircle2 className="w-5 h-5 text-white shrink-0" />
             <div>
               <h3 className="font-bold text-sm sm:text-base">
                 {isVi ? 'Hoàn Thành Hoạt Động & Ghi Nhận Chi Tiêu' : 'Complete Activity & Log Expense'}
               </h3>
-              <p className="text-[11px] text-teal-100 truncate max-w-xs">
+              <p className="text-[11px] text-teal-50/90 truncate max-w-xs">
                 {isVi ? `Ngày ${dayNumber}: ` : `Day ${dayNumber}: `}
                 {activity.title}
               </p>
@@ -125,7 +125,7 @@ export const CompleteActivityModal: React.FC<CompleteActivityModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/10 text-white/80 transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

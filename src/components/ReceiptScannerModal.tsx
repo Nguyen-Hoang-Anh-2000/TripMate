@@ -112,10 +112,20 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
 
     try {
       setIsScanning(true);
+      setErrorMessage(null);
       const compressedDataUrl = await compressImage(file, 1200, 0.75);
       handleProcessImage(compressedDataUrl, 'image/jpeg');
     } catch (compressErr) {
       console.warn('Image compression fallback:', compressErr);
+      setIsScanning(false);
+      if (file.size > 2 * 1024 * 1024) {
+        setErrorMessage(
+          isVi
+            ? 'ERR-FILE-02: Không thể nén ảnh hóa đơn dung lượng lớn. Vui lòng chọn ảnh PNG/JPG/WEBP khác.'
+            : 'ERR-FILE-02: Failed to compress large receipt image. Please try another PNG/JPG/WEBP.'
+        );
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => {
         const result = reader.result as string;
@@ -145,16 +155,16 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
       <div className="relative w-full max-w-lg bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[88vh] my-auto overflow-hidden animate-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0 bg-white">
+        <div className="flex items-center justify-between px-5 py-4 bg-teal-600 text-white shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-slate-900 leading-tight">
+              <h3 className="text-base font-semibold text-white leading-tight">
                 {isVi ? 'Quét Hóa Đơn AI (OCR)' : 'AI Receipt Scanner (OCR)'}
               </h3>
-              <p className="text-[11px] text-slate-500 font-normal">
+              <p className="text-[11px] text-teal-50/90 font-normal">
                 {isVi ? 'Trích xuất tên quán, số tiền & danh mục.' : 'Auto-extract merchant, total & category.'}
               </p>
             </div>
@@ -162,7 +172,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -187,6 +197,13 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4 overscroll-contain">
+          {errorMessage && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
           {!imagePreview ? (
             /* Upload & Capture Options */
             <div className="space-y-4">
@@ -247,13 +264,6 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
                   </div>
                 )}
               </div>
-
-              {errorMessage && (
-                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
 
               {/* Scanned Extracted Data Card */}
               {scannedResult && (
