@@ -4,7 +4,7 @@ import {
   Receipt, ArrowUpRight, ShieldCheck, Wallet, PiggyBank, Edit2, Edit3, Check, X, 
   AlertCircle, UserPlus, Eye, RefreshCw, Calendar, Tag, FileText, ChevronRight, ChevronDown, ChevronUp,
   Search, RotateCcw, Download, Sparkles, Copy, SlidersHorizontal, Image, Camera, FileSpreadsheet, Printer,
-  Mail, Phone, UserCheck, Clock, Send, Loader2, QrCode, Percent
+  Mail, Phone, UserCheck, Clock, Send, Loader2, QrCode, Percent, ArrowLeftRight, Link2
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { collection, doc, setDoc } from 'firebase/firestore';
@@ -18,8 +18,18 @@ import { compressAvatarImage } from '../utils/imageUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
 import { buildDefaultAvatar, isMemberMatchingUser, resolveMemberAvatar } from '../utils/avatarSyncUtils';
 import { computeExpenseFundSettlements } from '../utils/tripSettlementUtils';
+import {
+  SUPPORTED_CURRENCIES,
+  FALLBACK_USD_RATES,
+  getReferenceRate,
+  convertCurrencyWithRate,
+  formatExchangeRateText,
+  fetchLatestExchangeRates,
+  normalizeCurrencyCode,
+} from '../utils/currencyExchangeUtils';
 import { calculateEvenSplits } from './ItineraryView';
 import { ReceiptScannerModal, ScannedReceiptData } from './ReceiptScannerModal';
+import { ShareTripLinkModal } from './ShareTripLinkModal';
 
 interface ExpenseSplitterViewProps {
   trip: Trip;
@@ -33,6 +43,9 @@ interface ExpenseSplitterViewProps {
     title: string;
     amount: number;
     currency?: string;
+    originalAmount?: number;
+    originalCurrency?: string;
+    exchangeRate?: number;
     category: CategoryType;
     paidBy: string;
     splitWith: string[];
@@ -46,6 +59,7 @@ interface ExpenseSplitterViewProps {
   onUpdateMember?: (memberId: string, data: Partial<TripMember>) => void;
   onDeleteMember?: (memberId: string) => void;
   onSetFundHolder?: (memberId: string) => void;
+  onUpdateTrip?: (tripId: string, updatedFields: Partial<Trip>) => void;
   externalQuickAction?: { type: 'add-expense' | 'scan-receipt'; seq: number } | null;
   onConsumeQuickAction?: () => void;
 }
@@ -56,6 +70,9 @@ export interface UnifiedExpenseItem {
   title: string;
   amount: number;
   currency: string;
+  originalAmount?: number;
+  originalCurrency?: string;
+  exchangeRate?: number;
   category: CategoryType;
   paidBy: string;
   splitWith: string[];
@@ -78,6 +95,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
   onUpdateMember,
   onDeleteMember,
   onSetFundHolder,
+  onUpdateTrip,
   externalQuickAction,
   onConsumeQuickAction,
 }) => {
@@ -161,8 +179,11 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
       try {
         const found = await searchRegisteredUser(trimmed);
         setMatchedUser(found);
-        if (found && !newMemberName.trim()) {
-          setNewMemberName(found.displayName);
+        if (found) {
+          setNewMemberContributed('0');
+          if (!newMemberName.trim()) {
+            setNewMemberName(found.displayName);
+          }
         }
       } catch (err) {
         console.warn('User search error:', err);
@@ -192,8 +213,12 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
   };
 
   // Add Expense form state
+  const tripCurrency = normalizeCurrencyCode(trip.currency || 'VND');
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
+  const [addInputAmount, setAddInputAmount] = useState('');
+  const [addInputCurrency, setAddInputCurrency] = useState<string>(tripCurrency);
+  const [addExchangeRate, setAddExchangeRate] = useState<string>('1');
   const [category, setCategory] = useState<CategoryType>('food');
   const [paidBy, setPaidBy] = useState(trip.members[0]?.id || 'm1');
   const [splitWith, setSplitWith] = useState<string[]>(trip.members.map((m) => m.id));
@@ -210,6 +235,94 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
 
   const [editSplitMode, setEditSplitMode] = useState<'amount' | 'percent'>('amount');
   const [editMemberPercents, setEditMemberPercents] = useState<{ [memberId: string]: string }>({});
+  const [editInputAmount, setEditInputAmount] = useState('');
+  const [editInputCurrency, setEditInputCurrency] = useState<string>(tripCurrency);
+  const [editExchangeRate, setEditExchangeRate] = useState<string>('1');
+
+  // Live Exchange Rates + Quick Currency Converter + Share Link modal
+  const [fxRates, setFxRates] = useState<Record<string, number>>(() => ({ ...FALLBACK_USD_RATES }));
+  const [fxSource, setFxSource] = useState<string>('reference');
+  const [isRefreshingFx, setIsRefreshingFx] = useState(false);
+  const [showQuickFxConverter, setShowQuickFxConverter] = useState(false);
+  const [convAmount, setConvAmount] = useState<string>('100');
+  const [convFromCurrency, setConvFromCurrency] = useState<string>(() =>
+    tripCurrency === 'USD' ? 'JPY' : 'USD'
+  );
+  const [convToCurrency, setConvToCurrency] = useState<string>(tripCurrency);
+  const [showShareLinkModal, setShowShareLinkModal] = useState(false);
+
+  useEffect(() => {
+    let isCancelled = false;
+    fetchLatestExchangeRates().then((res) => {
+      if (!isCancelled) {
+        setFxRates(res.rates);
+        setFxSource(res.source);
+      }
+    });
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    setConvToCurrency(tripCurrency);
+    if (convFromCurrency === tripCurrency) {
+      setConvFromCurrency(tripCurrency === 'USD' ? 'VND' : 'USD');
+    }
+  }, [tripCurrency]);
+
+  const handleRefreshExchangeRates = async () => {
+    setIsRefreshingFx(true);
+    try {
+      const res = await fetchLatestExchangeRates(true);
+      setFxRates(res.rates);
+      setFxSource(res.source);
+    } finally {
+      setIsRefreshingFx(false);
+    }
+  };
+
+  const syncAddConvertedAmount = (rawInput: string, inputCur: string, rateStr: string) => {
+    const cleanCur = normalizeCurrencyCode(inputCur);
+    const inputNum = parseFloat(rawInput) || 0;
+    const rateNum = cleanCur === tripCurrency ? 1 : parseFloat(rateStr) || 0;
+    const convertedNum =
+      cleanCur === tripCurrency
+        ? inputNum
+        : convertCurrencyWithRate(inputNum, rateNum, tripCurrency);
+    setAmount(convertedNum > 0 ? String(convertedNum) : '');
+    if (addSplitMode === 'percent') {
+      const nextSplits: { [id: string]: string } = {};
+      splitWith.forEach((id) => {
+        const pct = parseFloat(addMemberPercents[id] || '0') || 0;
+        nextSplits[id] = String(Math.round(((convertedNum * pct) / 100) * 100) / 100);
+      });
+      setAddMemberSplits(nextSplits);
+    } else {
+      setAddMemberSplits(calculateEvenSplits(convertedNum, splitWith));
+    }
+  };
+
+  const syncEditConvertedAmount = (rawInput: string, inputCur: string, rateStr: string) => {
+    const cleanCur = normalizeCurrencyCode(inputCur);
+    const inputNum = parseFloat(rawInput) || 0;
+    const rateNum = cleanCur === tripCurrency ? 1 : parseFloat(rateStr) || 0;
+    const convertedNum =
+      cleanCur === tripCurrency
+        ? inputNum
+        : convertCurrencyWithRate(inputNum, rateNum, tripCurrency);
+    setEditAmount(convertedNum > 0 ? String(convertedNum) : '');
+    if (editSplitMode === 'percent') {
+      const nextSplits: { [id: string]: string } = {};
+      editSplitWith.forEach((id) => {
+        const pct = parseFloat(editMemberPercents[id] || '0') || 0;
+        nextSplits[id] = String(Math.round(((convertedNum * pct) / 100) * 100) / 100);
+      });
+      setEditMemberSplits(nextSplits);
+    } else {
+      setEditMemberSplits(calculateEvenSplits(convertedNum, editSplitWith));
+    }
+  };
 
   // AI OCR Receipt Scanner states
   const [isReceiptScannerOpen, setIsReceiptScannerOpen] = useState(false);
@@ -252,6 +365,9 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
       const resetIds = trip.members.map((m) => m.id);
       setTitle('');
       setAmount('');
+      setAddInputAmount('');
+      setAddInputCurrency(tripCurrency);
+      setAddExchangeRate('1');
       setAttachedReceiptUrl(null);
       setPaidBy('fund');
       setSplitWith(resetIds);
@@ -285,8 +401,18 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
   };
 
   const handleApplyReceipt = (data: ScannedReceiptData) => {
+    const scannedCurrency = normalizeCurrencyCode(data.currency || tripCurrency);
+    const rate = scannedCurrency === tripCurrency ? 1 : getReferenceRate(scannedCurrency, tripCurrency, fxRates);
+    const convertedTotal =
+      scannedCurrency === tripCurrency
+        ? Number(data.totalAmount) || 0
+        : convertCurrencyWithRate(Number(data.totalAmount) || 0, rate, tripCurrency);
+
     setTitle(data.storeName);
-    setAmount(String(data.totalAmount));
+    setAddInputCurrency(scannedCurrency);
+    setAddInputAmount(String(data.totalAmount));
+    setAddExchangeRate(String(rate));
+    setAmount(String(convertedTotal));
     setCategory(data.category);
     setAttachedReceiptUrl(data.receiptImageBase64 || null);
     setAddFormError(null);
@@ -294,7 +420,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
     const resetIds = trip.members.map((m) => m.id);
     setSplitWith(resetIds);
     setAddSplitMode('amount');
-    setAddMemberSplits(calculateEvenSplits(data.totalAmount, resetIds));
+    setAddMemberSplits(calculateEvenSplits(convertedTotal, resetIds));
     setAddMemberPercents(calculateEvenPercents(resetIds));
     setShowExpenseForm(true);
   };
@@ -307,6 +433,17 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
     setSelectedExpense(item);
     setEditTitle(item.title);
     setEditAmount(String(item.amount));
+    if (item.originalCurrency && item.originalCurrency !== tripCurrency && item.originalAmount) {
+      setEditInputCurrency(normalizeCurrencyCode(item.originalCurrency));
+      setEditInputAmount(String(item.originalAmount));
+      setEditExchangeRate(
+        String(item.exchangeRate || getReferenceRate(item.originalCurrency, tripCurrency, fxRates))
+      );
+    } else {
+      setEditInputCurrency(tripCurrency);
+      setEditInputAmount(String(item.amount));
+      setEditExchangeRate('1');
+    }
     setEditCategory(item.category || 'other');
     setEditPaidBy(item.paidBy || 'fund');
     const finalSplitWith = item.splitWith && item.splitWith.length > 0 ? item.splitWith : trip.members.map((m) => m.id);
@@ -414,6 +551,9 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
     }
 
     if (onUpdateExpense) {
+      const isForeignEdit = editInputCurrency !== tripCurrency;
+      const parsedOriginalAmt = parseFloat(editInputAmount) || 0;
+      const parsedEditRate = parseFloat(editExchangeRate) || 1;
       onUpdateExpense({
         id: selectedExpense.id,
         sourceType: selectedExpense.sourceType,
@@ -421,7 +561,18 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
         expenseId: selectedExpense.expenseId,
         title: editTitle.trim(),
         amount: parsedAmount,
-        currency: selectedExpense.currency || trip.currency || 'VND',
+        currency: trip.currency || 'VND',
+        ...(isForeignEdit && parsedOriginalAmt > 0 && parsedEditRate > 0
+          ? {
+              originalAmount: parsedOriginalAmt,
+              originalCurrency: editInputCurrency,
+              exchangeRate: parsedEditRate,
+            }
+          : {
+              originalAmount: undefined,
+              originalCurrency: undefined,
+              exchangeRate: undefined,
+            }),
         category: editCategory,
         paidBy: editPaidBy,
         splitWith: editSplitWith.length > 0 ? editSplitWith : trip.members.map((m) => m.id),
@@ -499,6 +650,9 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
         title: exp.title,
         amount: Number(exp.amount) || 0,
         currency: exp.currency || trip.currency || 'VND',
+        originalAmount: exp.originalAmount,
+        originalCurrency: exp.originalCurrency,
+        exchangeRate: exp.exchangeRate,
         category: exp.category || 'other',
         paidBy: exp.paidBy || trip.fundHolderId || trip.members[0]?.id || 'm1',
         splitWith: exp.splitWith && exp.splitWith.length > 0 ? exp.splitWith : trip.members.map((m) => m.id),
@@ -1021,10 +1175,25 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
       return;
     }
 
+    const isForeignAdd = addInputCurrency !== tripCurrency;
+    const parsedOriginalAdd = parseFloat(addInputAmount) || 0;
+    const parsedRateAdd = parseFloat(addExchangeRate) || 1;
+    if (isForeignAdd && (isNaN(parsedRateAdd) || parsedRateAdd <= 0)) {
+      setAddFormError(isVi ? 'Tỷ giá quy đổi phải lớn hơn 0.' : 'Exchange rate must be greater than 0.');
+      return;
+    }
+
     onAddExpense({
       title: cleanTitle,
       amount: parsedAmount,
       currency: trip.currency || 'VND',
+      ...(isForeignAdd && parsedOriginalAdd > 0
+        ? {
+            originalAmount: parsedOriginalAdd,
+            originalCurrency: addInputCurrency,
+            exchangeRate: parsedRateAdd,
+          }
+        : {}),
       category,
       paidBy,
       splitWith: finalSplitWith,
@@ -1036,6 +1205,9 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
     const resetIds = trip.members.map((m) => m.id);
     setTitle('');
     setAmount('');
+    setAddInputAmount('');
+    setAddInputCurrency(tripCurrency);
+    setAddExchangeRate('1');
     setAttachedReceiptUrl(null);
     setSplitWith(resetIds);
     setAddSplitMode('amount');
@@ -1090,7 +1262,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             isRegistered: true,
             invitationStatus: 'pending',
             invitationId: invRef.id,
-            contributedAmount: contributed,
+            contributedAmount: 0,
           });
         }
 
@@ -1111,7 +1283,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             uid: matchedUser.id,
             isRegistered: true,
             invitationStatus: 'pending',
-            contributedAmount: contributed,
+            contributedAmount: 0,
           });
         }
         setMemberActionToast(
@@ -1377,7 +1549,21 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setShowQuickFxConverter((prev) => !prev)}
+                className={`px-3 py-2.5 border font-semibold text-xs sm:text-sm rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+                  showQuickFxConverter
+                    ? 'bg-teal-50 border-teal-300 text-teal-800'
+                    : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+                title={isVi ? 'Công cụ quy đổi ngoại tệ nhanh' : 'Quick Currency Converter'}
+              >
+                <ArrowLeftRight className="w-4 h-4 text-teal-600" />
+                <span>{isVi ? 'Quy đổi' : 'FX'}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setIsReceiptScannerOpen(true)}
@@ -1393,6 +1579,9 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   const resetIds = trip.members.map((m) => m.id);
                   setTitle('');
                   setAmount('');
+                  setAddInputAmount('');
+                  setAddInputCurrency(tripCurrency);
+                  setAddExchangeRate('1');
                   setAttachedReceiptUrl(null);
                   setPaidBy('fund');
                   setSplitWith(resetIds);
@@ -1410,6 +1599,118 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Inline Quick Multi-Currency Converter Drawer */}
+          {showQuickFxConverter && (() => {
+            const cAmt = parseFloat(convAmount) || 0;
+            const cRate = getReferenceRate(convFromCurrency, convToCurrency, fxRates);
+            const cOut = convertCurrencyWithRate(cAmt, cRate, convToCurrency);
+            return (
+              <div className="bg-white p-4 rounded-2xl border border-teal-200 shadow-xs space-y-3 animate-in fade-in duration-150">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                    <ArrowLeftRight className="w-4 h-4 text-teal-600" />
+                    <span>{isVi ? 'Quy đổi ngoại tệ tự động' : 'Auto Multi-Currency Converter'}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      {formatExchangeRateText(convFromCurrency, convToCurrency, cRate, lang)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleRefreshExchangeRates}
+                      disabled={isRefreshingFx}
+                      className="p-1 text-teal-700 hover:bg-teal-50 rounded-lg cursor-pointer transition-colors"
+                      title={isVi ? 'Cập nhật tỷ giá' : 'Refresh rates'}
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingFx ? 'animate-spin' : ''}`} />
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={convAmount}
+                      onChange={(e) => setConvAmount(e.target.value)}
+                      className="flex-1 text-xs p-2 rounded-xl border border-slate-200 font-bold text-slate-900 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
+                    />
+                    <select
+                      value={convFromCurrency}
+                      onChange={(e) => setConvFromCurrency(e.target.value)}
+                      className="text-xs p-2 rounded-xl border border-slate-200 font-bold bg-slate-50 cursor-pointer focus:outline-hidden"
+                    >
+                      {SUPPORTED_CURRENCIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prevFrom = convFromCurrency;
+                      setConvFromCurrency(convToCurrency);
+                      setConvToCurrency(prevFrom);
+                    }}
+                    className="p-2 mx-auto rounded-xl bg-slate-100 hover:bg-teal-50 text-slate-600 hover:text-teal-700 cursor-pointer transition-colors"
+                    title={isVi ? 'Đảo chiều tiền tệ' : 'Swap currencies'}
+                  >
+                    <ArrowLeftRight className="w-3.5 h-3.5" />
+                  </button>
+                  <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-teal-50/70 border border-teal-200">
+                    <span className="text-sm font-extrabold text-teal-900 truncate">
+                      {formatMoney(cOut, convToCurrency, lang)}
+                    </span>
+                    <select
+                      value={convToCurrency}
+                      onChange={(e) => setConvToCurrency(e.target.value)}
+                      className="text-xs p-1 rounded-lg border border-teal-200 font-bold bg-white cursor-pointer focus:outline-hidden"
+                    >
+                      {SUPPORTED_CURRENCIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>
+                    {isVi ? 'Nguồn tỷ giá: ' : 'Rate source: '}
+                    <strong className="text-slate-700">{fxSource}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rate = getReferenceRate(convFromCurrency, tripCurrency, fxRates);
+                      const converted =
+                        convFromCurrency === tripCurrency
+                          ? cAmt
+                          : convertCurrencyWithRate(cAmt, rate, tripCurrency);
+                      const resetIds = trip.members.map((m) => m.id);
+                      setTitle('');
+                      setAddInputCurrency(convFromCurrency);
+                      setAddInputAmount(String(cAmt || ''));
+                      setAddExchangeRate(String(rate));
+                      setAmount(converted > 0 ? String(converted) : '');
+                      setSplitWith(resetIds);
+                      setAddMemberSplits(calculateEvenSplits(converted, resetIds));
+                      setAddMemberPercents(calculateEvenPercents(resetIds));
+                      setAddFormError(null);
+                      setShowExpenseForm(true);
+                    }}
+                    className="text-teal-700 hover:text-teal-900 font-bold cursor-pointer hover:underline"
+                  >
+                    {isVi ? '+ Tạo khoản chi từ số tiền này' : '+ Create expense from amount'}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Block 2: Expenses History */}
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
@@ -1514,6 +1815,13 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                           <span className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-teal-700 transition-colors mt-1">
                             {formatMoney(item.amount, item.currency || trip.currency, lang)}
                           </span>
+                          {item.originalCurrency &&
+                            item.originalCurrency !== (item.currency || trip.currency) &&
+                            item.originalAmount && (
+                              <span className="text-[10px] font-medium text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded mt-0.5">
+                                {formatMoney(item.originalAmount, item.originalCurrency, lang)}
+                              </span>
+                            )}
                         </div>
 
                         <button
@@ -1629,16 +1937,28 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 <span>{isVi ? 'Thành viên & Quỹ đóng góp' : 'Members & Contribution Funds'}</span>
               </h3>
 
-              {onAddMember && (
-                <button
-                  type="button"
-                  onClick={() => setShowAddMemberModal(true)}
-                  className="py-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
-                >
-                  <UserPlus className="w-3.5 h-3.5 text-teal-600" />
-                  <span>{isVi ? 'Thêm thành viên' : 'Add Member'}</span>
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {onUpdateTrip && (
+                  <button
+                    type="button"
+                    onClick={() => setShowShareLinkModal(true)}
+                    className="py-1.5 px-3 bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Link2 className="w-3.5 h-3.5 text-teal-600" />
+                    <span>{isVi ? 'Link mời' : 'Share Link'}</span>
+                  </button>
+                )}
+                {onAddMember && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddMemberModal(true)}
+                    className="py-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-teal-600" />
+                    <span>{isVi ? 'Thêm thành viên' : 'Add Member'}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {memberStats.length === 0 ? (
@@ -2124,48 +2444,63 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-1">
+                  <div className="sm:col-span-3">
                     <label className="block text-xs font-bold text-slate-700 mb-1">
                       {isVi ? 'Tên chi tiêu *' : 'Description *'}
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder={isVi ? 'Ví dụ: Ăn trưa lẩu gà' : 'e.g. Lunch'}
+                      placeholder={isVi ? 'Ví dụ: Ăn trưa lẩu gà hoặc Vé tàu Shinkansen' : 'e.g. Lunch or Train Ticket'}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden"
                     />
                   </div>
 
-                  <div>
+                  <div className="sm:col-span-2">
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {t('expenses.fieldAmount', { currency: trip.currency })}
+                      {isVi ? 'Số tiền & Loại tiền' : 'Amount & Currency'}
                     </label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      required
-                      placeholder="100000"
-                      value={amount}
-                      onChange={(e) => {
-                        setAmount(e.target.value);
-                        const num = parseFloat(e.target.value) || 0;
-                        if (addSplitMode === 'percent') {
-                          const nextSplits: { [id: string]: string } = {};
-                          splitWith.forEach((id) => {
-                            const pct = parseFloat(addMemberPercents[id] || '0') || 0;
-                            nextSplits[id] = String(Math.round(((num * pct) / 100) * 100) / 100);
-                          });
-                          setAddMemberSplits(nextSplits);
-                        } else {
-                          setAddMemberSplits(calculateEvenSplits(num, splitWith));
-                        }
-                        setAddFormError(null);
-                      }}
-                      className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden font-bold text-slate-900"
-                    />
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        required
+                        placeholder={addInputCurrency === 'VND' ? '100000' : '50'}
+                        value={addInputAmount}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setAddInputAmount(val);
+                          syncAddConvertedAmount(val, addInputCurrency, addExchangeRate);
+                          setAddFormError(null);
+                        }}
+                        className="flex-1 text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden font-bold text-slate-900 min-w-0"
+                      />
+                      <select
+                        aria-label={isVi ? 'Loại tiền tệ khoản chi' : 'Expense currency'}
+                        value={addInputCurrency}
+                        onChange={(e) => {
+                          const nextCur = normalizeCurrencyCode(e.target.value);
+                          const nextRate =
+                            nextCur === tripCurrency
+                              ? '1'
+                              : String(getReferenceRate(nextCur, tripCurrency, fxRates));
+                          setAddInputCurrency(nextCur);
+                          setAddExchangeRate(nextRate);
+                          syncAddConvertedAmount(addInputAmount, nextCur, nextRate);
+                          setAddFormError(null);
+                        }}
+                        className="w-24 text-xs p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 cursor-pointer focus:ring-2 focus:ring-teal-500 focus:outline-hidden shrink-0"
+                      >
+                        {SUPPORTED_CURRENCIES.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.code}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
                   <div>
@@ -2187,6 +2522,51 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                     </select>
                   </div>
                 </div>
+
+                {/* Multi-Currency Exchange Rate Conversion Bar */}
+                {addInputCurrency !== tripCurrency && (
+                  <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 space-y-2 animate-in fade-in duration-150">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-teal-900 flex items-center gap-1.5">
+                        <ArrowLeftRight className="w-3.5 h-3.5 text-teal-600" />
+                        <span>
+                          {isVi ? 'Quy đổi sang quỹ nhóm' : 'Converted to trip currency'} ({tripCurrency})
+                        </span>
+                      </span>
+                      <span className="font-extrabold text-teal-800">
+                        = {formatMoney(parseFloat(amount) || 0, tripCurrency, lang)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className="text-slate-600 font-medium">1 {addInputCurrency} =</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={addExchangeRate}
+                        onChange={(e) => {
+                          const nextRate = e.target.value;
+                          setAddExchangeRate(nextRate);
+                          syncAddConvertedAmount(addInputAmount, addInputCurrency, nextRate);
+                          setAddFormError(null);
+                        }}
+                        className="w-28 text-xs font-bold px-2 py-1 rounded-lg border border-teal-300 bg-white text-slate-900 focus:ring-1 focus:ring-teal-500 focus:outline-hidden"
+                      />
+                      <span className="text-slate-600 font-semibold">{tripCurrency}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const refRate = String(getReferenceRate(addInputCurrency, tripCurrency, fxRates));
+                          setAddExchangeRate(refRate);
+                          syncAddConvertedAmount(addInputAmount, addInputCurrency, refRate);
+                        }}
+                        className="ml-auto text-[11px] font-semibold text-teal-700 hover:underline cursor-pointer"
+                      >
+                        {isVi ? 'Dùng tỷ giá tham khảo' : 'Reset rate'}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -2599,6 +2979,8 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   setMatchedUser(null);
                   setNewMemberName('');
                   setNewMemberAvatar('');
+                  setNewMemberContributed('0');
+                  setAddMemberError(null);
                 }}
                 className="text-white/85 hover:text-white p-1.5 rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
@@ -2607,6 +2989,30 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             </div>
 
             <form noValidate onSubmit={handleSaveAddMember} className="p-5 space-y-4">
+              {onUpdateTrip && (
+                <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-teal-900">
+                      {isVi ? 'Mời nhanh bằng đường link chia sẻ' : 'Quick invite via Share Link'}
+                    </div>
+                    <p className="text-[11px] text-teal-800/85 truncate">
+                      {isVi ? 'Gửi link để bạn bè tự tham gia ngay' : 'Send link so friends join with 1 click'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddMemberModal(false);
+                      setShowShareLinkModal(true);
+                    }}
+                    className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <Link2 className="w-3.5 h-3.5" />
+                    <span>{isVi ? 'Lấy Link' : 'Get Link'}</span>
+                  </button>
+                </div>
+              )}
+
               {addMemberError && (
                 <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -2770,23 +3176,31 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
               </div>
 
               {/* Input: Đóng góp quỹ */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  {isVi ? `Số tiền đã góp vào quỹ (${trip.currency || 'VND'})` : `Initial Contribution (${trip.currency || 'VND'})`}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  placeholder="2000000"
-                  value={newMemberContributed}
-                  onChange={(e) => setNewMemberContributed(e.target.value)}
-                  className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden font-bold text-slate-800"
-                />
-                <p className="text-[11px] text-slate-400 mt-1">
-                  {isVi ? 'Số tiền người này đã chuyển/góp vào quỹ chung của nhóm.' : 'Amount this member already contributed to the group pool.'}
-                </p>
-              </div>
+              {!matchedUser ? (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isVi ? `Số tiền đã góp vào quỹ (${trip.currency || 'VND'})` : `Initial Contribution (${trip.currency || 'VND'})`}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="0"
+                    value={newMemberContributed}
+                    onChange={(e) => setNewMemberContributed(e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden font-bold text-slate-800"
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    {isVi ? 'Số tiền người này đã chuyển/góp vào quỹ chung của nhóm.' : 'Amount this member already contributed to the group pool.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-[11px] text-slate-600">
+                  {isVi
+                    ? 'Tiền đã góp ban đầu khi tham gia sẽ mặc định là 0đ. Bạn có thể cập nhật sau khi thành viên đồng ý tham gia.'
+                    : 'Initial contribution defaults to 0 when joining. You can update it after they accept the invitation.'}
+                </div>
+              )}
 
               {/* Footer Buttons */}
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -2798,6 +3212,8 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                     setMatchedUser(null);
                     setNewMemberName('');
                     setNewMemberAvatar('');
+                    setNewMemberContributed('0');
+                    setAddMemberError(null);
                   }}
                   className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer transition-colors"
                 >
@@ -2960,7 +3376,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
 
               {/* Title & Amount Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-3">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     {isVi ? 'Tên chi tiêu / Hoạt động' : 'Expense / Activity Title'} <span className="text-rose-500">*</span>
                   </label>
@@ -2974,35 +3390,79 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   />
                 </div>
 
-                <div>
+                <div className="sm:col-span-3">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    {isVi ? `Tổng tiền đã chi (${trip.currency || 'VND'})` : `Total Spent (${trip.currency || 'VND'})`} <span className="text-rose-500">*</span>
+                    {isVi ? 'Số tiền & Loại tiền' : 'Amount & Currency'} <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    required
-                    value={editAmount}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setEditAmount(val);
-                      const num = parseFloat(val) || 0;
-                      if (editSplitMode === 'percent') {
-                        const nextSplits: { [id: string]: string } = {};
-                        editSplitWith.forEach((id) => {
-                          const pct = parseFloat(editMemberPercents[id] || '0') || 0;
-                          nextSplits[id] = String(Math.round(((num * pct) / 100) * 100) / 100);
-                        });
-                        setEditMemberSplits(nextSplits);
-                      } else {
-                        setEditMemberSplits(calculateEvenSplits(num, editSplitWith));
-                      }
-                      setEditFormError(null);
-                    }}
-                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden font-bold text-slate-900"
-                    placeholder="100000"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      required
+                      value={editInputAmount}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEditInputAmount(val);
+                        syncEditConvertedAmount(val, editInputCurrency, editExchangeRate);
+                        setEditFormError(null);
+                      }}
+                      className="flex-1 text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden font-bold text-slate-900"
+                      placeholder="100000"
+                    />
+                    <select
+                      aria-label={isVi ? 'Loại tiền tệ sửa chi tiêu' : 'Edit expense currency'}
+                      value={editInputCurrency}
+                      onChange={(e) => {
+                        const nextCur = normalizeCurrencyCode(e.target.value);
+                        const nextRate =
+                          nextCur === tripCurrency
+                            ? '1'
+                            : String(getReferenceRate(nextCur, tripCurrency, fxRates));
+                        setEditInputCurrency(nextCur);
+                        setEditExchangeRate(nextRate);
+                        syncEditConvertedAmount(editInputAmount, nextCur, nextRate);
+                        setEditFormError(null);
+                      }}
+                      className="w-24 text-xs p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 cursor-pointer focus:ring-2 focus:ring-teal-500 focus:outline-hidden shrink-0"
+                    >
+                      {SUPPORTED_CURRENCIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {editInputCurrency !== tripCurrency && (
+                    <div className="mt-2 p-2.5 rounded-xl bg-teal-50/70 border border-teal-200 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-teal-900">
+                          {isVi ? `Quy đổi (${tripCurrency}):` : `Converted (${tripCurrency}):`}
+                        </span>
+                        <span className="font-extrabold text-teal-800">
+                          {formatMoney(parseFloat(editAmount) || 0, tripCurrency, lang)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <span className="text-slate-600">1 {editInputCurrency} =</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={editExchangeRate}
+                          onChange={(e) => {
+                            const nextRate = e.target.value;
+                            setEditExchangeRate(nextRate);
+                            syncEditConvertedAmount(editInputAmount, editInputCurrency, nextRate);
+                            setEditFormError(null);
+                          }}
+                          className="w-24 text-xs font-bold px-2 py-1 rounded-lg border border-teal-300 bg-white text-slate-900"
+                        />
+                        <span className="text-slate-600 font-semibold">{tripCurrency}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -4142,6 +4602,15 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {onUpdateTrip && (
+        <ShareTripLinkModal
+          isOpen={showShareLinkModal}
+          onClose={() => setShowShareLinkModal(false)}
+          trip={trip}
+          onUpdateTrip={onUpdateTrip}
+        />
       )}
 
     </div>

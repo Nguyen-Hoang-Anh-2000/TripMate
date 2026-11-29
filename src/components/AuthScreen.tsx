@@ -8,6 +8,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { ForgotPasswordFlow } from './ForgotPasswordFlow';
 import { compressAvatarImage } from '../utils/imageUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
+import { validateOptionalPhoneNumber } from '../utils/phoneUtils';
 
 const DEMO_ACCOUNTS = [
   { name: 'Perry Nguyễn', email: 'perrynguyen10@gmail.com', phone: '0901234567', roleVi: 'Trưởng đoàn', roleEn: 'Trip Leader', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Perry' },
@@ -37,9 +38,18 @@ export const AuthScreen: React.FC = () => {
   const [isCompressingAvatar, setIsCompressingAvatar] = useState(false);
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDemoAccounts, setShowDemoAccounts] = useState(false);
+
+  const hasPendingShareLink = React.useMemo(() => {
+    try {
+      return Boolean(sessionStorage.getItem('tripmate_pending_share_join'));
+    } catch {
+      return false;
+    }
+  }, []);
 
   const toggleLanguage = () => {
     setLang(lang === 'en' ? 'vi' : 'en');
@@ -75,6 +85,7 @@ export const AuthScreen: React.FC = () => {
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setPhoneError(null);
     setSuccessMessage(null);
 
     const cleanName = registerName.trim();
@@ -94,8 +105,11 @@ export const AuthScreen: React.FC = () => {
       setErrorMessage(isVi ? 'Vui lòng nhập địa chỉ Email hợp lệ (ví dụ: name@domain.com).' : 'Please enter a valid email address (e.g. name@domain.com).');
       return;
     }
-    if (cleanPhone.length > 30) {
-      setErrorMessage(isVi ? 'Số điện thoại không được vượt quá 30 ký tự.' : 'Phone number cannot exceed 30 characters.');
+    const phoneValidation = validateOptionalPhoneNumber(cleanPhone);
+    if (!phoneValidation.valid) {
+      const msg = isVi ? phoneValidation.errorVi! : phoneValidation.errorEn!;
+      setPhoneError(msg);
+      setErrorMessage(msg);
       return;
     }
     if (!cleanPassword || cleanPassword.length < 6) {
@@ -104,7 +118,7 @@ export const AuthScreen: React.FC = () => {
     }
 
     setIsSubmitting(true);
-    const res = await loginWithEmailAndPhone(cleanEmail, cleanName, cleanPhone, true, cleanPassword, registerAvatar || undefined);
+    const res = await loginWithEmailAndPhone(cleanEmail, cleanName, phoneValidation.normalized, true, cleanPassword, registerAvatar || undefined);
     setIsSubmitting(false);
 
     if (!res.success && res.message) {
@@ -204,6 +218,7 @@ export const AuthScreen: React.FC = () => {
                 onClick={() => {
                   setMode('login');
                   setErrorMessage(null);
+                  setPhoneError(null);
                   setSuccessMessage(null);
                 }}
                 className={`py-2.5 sm:py-2 px-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
@@ -219,6 +234,7 @@ export const AuthScreen: React.FC = () => {
                 onClick={() => {
                   setMode('register');
                   setErrorMessage(null);
+                  setPhoneError(null);
                   setSuccessMessage(null);
                 }}
                 className={`py-2.5 sm:py-2 px-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
@@ -229,6 +245,15 @@ export const AuthScreen: React.FC = () => {
               >
                 {isVi ? 'Đăng ký' : 'Sign Up'}
               </button>
+            </div>
+          )}
+
+          {/* Pending Share Link invitation banner */}
+          {hasPendingShareLink && (
+            <div className="mb-4 p-3 bg-teal-500/15 border border-teal-400/30 rounded-xl text-teal-200 text-xs leading-relaxed">
+              {isVi
+                ? 'Bạn đã mở đường link mời tham gia chuyến đi. Hãy đăng nhập hoặc đăng ký tài khoản để vào nhóm ngay!'
+                : 'You opened a trip invite link. Sign in or create an account to join the trip right away!'}
             </div>
           )}
 
@@ -522,10 +547,27 @@ export const AuthScreen: React.FC = () => {
                       maxLength={30}
                       placeholder={isVi ? 'Ví dụ: 0912345678' : 'e.g. 0912345678'}
                       value={registerPhone}
-                      onChange={(e) => setRegisterPhone(e.target.value)}
-                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
+                      onChange={(e) => {
+                        setRegisterPhone(e.target.value);
+                        if (phoneError) setPhoneError(null);
+                      }}
+                      onBlur={() => {
+                        const res = validateOptionalPhoneNumber(registerPhone);
+                        setPhoneError(res.valid ? null : (isVi ? res.errorVi! : res.errorEn!));
+                      }}
+                      className={`w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border text-white placeholder-slate-500 focus:outline-hidden focus:ring-1 transition-colors min-h-[42px] ${
+                        phoneError
+                          ? 'border-rose-400 focus:border-rose-400 focus:ring-rose-400'
+                          : 'border-white/10 focus:border-teal-400 focus:ring-teal-400'
+                      }`}
                     />
                   </div>
+                  {phoneError && (
+                    <p role="alert" data-testid="register-phone-error" className="mt-1 text-[11px] font-medium text-rose-300 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
+                      <span>{phoneError}</span>
+                    </p>
+                  )}
                 </div>
 
                 <div>

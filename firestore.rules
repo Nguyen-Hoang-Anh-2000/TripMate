@@ -27,6 +27,7 @@ service cloud.firestore {
         && data.email is string 
         && data.email.size() <= 200
         && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('normalizedPhone' in data) || (data.normalizedPhone is string && data.normalizedPhone.size() <= 30))
         && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 60000))
         && (!('passwordHash' in data) || (data.passwordHash is string && data.passwordHash.size() <= 128));
     }
@@ -48,7 +49,8 @@ service cloud.firestore {
         && data.creatorId is string 
         && data.creatorId.size() <= 128
         && (!('country' in data) || (data.country is string && data.country.size() <= 100))
-        && (!('currency' in data) || (data.currency is string && data.currency.size() <= 10));
+        && (!('currency' in data) || (data.currency is string && data.currency.size() <= 10))
+        && (!('shareCode' in data) || (data.shareCode is string && data.shareCode.size() <= 64));
     }
 
     match /trips/{tripId} {

@@ -77,16 +77,14 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   }, [storageKey]);
 
   const markAsRead = (keysToMark: string[]) => {
-    setReadKeys((prev) => {
-      const next = Array.from(new Set([...prev, ...keysToMark]));
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(next));
-        window.dispatchEvent(new CustomEvent('tripmate_notifs_read_updated'));
-      } catch (e) {
-        console.warn('Failed saving read notification state:', e);
-      }
-      return next;
-    });
+    const next = Array.from(new Set([...readKeys, ...keysToMark]));
+    setReadKeys(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent('tripmate_notifs_read_updated'));
+    } catch (e) {
+      console.warn('Failed saving read notification state:', e);
+    }
     const remoteIds = keysToMark
       .filter((k) => k.startsWith('unotif_'))
       .map((k) => k.slice('unotif_'.length));

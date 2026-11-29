@@ -13,6 +13,11 @@ import {
   normalizeChatCacheKey,
   generateSmartFallbackChatReply,
 } from './src/utils/chatFallbackUtils.ts';
+import { FALLBACK_USD_RATES } from './src/utils/currencyExchangeUtils.ts';
+import {
+  detectAgentActionIntent,
+  parseAgentActionsFallback,
+} from './src/utils/aiAgentParser.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -1362,6 +1367,394 @@ app.post('/api/gemini/chat', async (req, res) => {
       setCachedGeminiResponse(chatCacheKey, fallbackPayload, 5 * 60 * 1000);
     }
     return res.json(fallbackPayload);
+  }
+});
+
+// 4b. Multi-Currency Exchange Rates Endpoint (Live Open Exchange Rates + Cached Reference Fallback)
+let fxRatesCache: { rates: Record<string, number>; source: string; updatedAt: string; expiresAt: number } | null = null;
+const FX_CACHE_DURATION_MS = 60 * 60 * 1000;
+
+app.get('/api/exchange-rates', async (req, res) => {
+  const now = Date.now();
+  if (fxRatesCache && fxRatesCache.expiresAt > now) {
+    return res.json({
+      success: true,
+      base: 'USD',
+      rates: fxRatesCache.rates,
+      source: fxRatesCache.source,
+      updatedAt: fxRatesCache.updatedAt,
+      cached: true,
+    });
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const upstreamRes = await fetch('https://open.er-api.com/v6/latest/USD', {
+      method: 'GET',
+      headers: { 'User-Agent': 'TripMate-App' },
+      signal: controller.signal,
+    });
+    if (upstreamRes.ok) {
+      const json = await upstreamRes.json();
+      if (json && json.rates && typeof json.rates === 'object') {
+        const cleanRates: Record<string, number> = { ...FALLBACK_USD_RATES };
+        for (const [code, val] of Object.entries(json.rates)) {
+          if (typeof val === 'number' && Number.isFinite(val) && val > 0 && /^[A-Z]{3}$/.test(code)) {
+            cleanRates[code] = val;
+          }
+        }
+        const updatedAt = new Date().toISOString();
+        fxRatesCache = {
+          rates: cleanRates,
+          source: 'open.er-api.com',
+          updatedAt,
+          expiresAt: now + FX_CACHE_DURATION_MS,
+        };
+        return res.json({
+          success: true,
+          base: 'USD',
+          rates: cleanRates,
+          source: 'open.er-api.com',
+          updatedAt,
+          cached: false,
+        });
+      }
+    }
+  } catch (err) {
+    console.info('[FX] Serving offline reference exchange rates:', (err as any)?.message || err);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const fallbackUpdatedAt = new Date().toISOString();
+  fxRatesCache = {
+    rates: { ...FALLBACK_USD_RATES },
+    source: 'offline-reference',
+    updatedAt: fallbackUpdatedAt,
+    expiresAt: now + 5 * 60 * 1000,
+  };
+  return res.json({
+    success: true,
+    base: 'USD',
+    rates: fxRatesCache.rates,
+    source: 'offline-reference',
+    updatedAt: fallbackUpdatedAt,
+    cached: false,
+  });
+});
+
+// 4c. Actionable AI Travel Agent Endpoint (Supports Natural Language Actions + Image/PDF Ticket Extraction)
+const ALLOWED_AGENT_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+const VALID_AGENT_DOC_TYPES = new Set([
+  'Flight Ticket',
+  'Hotel Voucher',
+  'Bus Ticket',
+  'Insurance',
+  'Passport/Visa',
+  'Other',
+]);
+const VALID_AGENT_CATEGORIES = new Set([
+  'sightseeing',
+  'food',
+  'stay',
+  'transport',
+  'activity',
+  'shopping',
+  'flight',
+  'other',
+]);
+
+app.post('/api/gemini/agent', async (req, res) => {
+  const { message, tripContext, attachment, language } = req.body || {};
+  const lang = language === 'vi' ? 'vi' : 'en';
+  const cleanMsg = String(message || '').slice(0, 1200).trim();
+
+  let cleanAttachment: { base64: string; mimeType: string; fileName: string } | undefined;
+  if (attachment && (attachment.base64 || attachment.mimeType)) {
+    const mimeType = String(attachment.mimeType || '').trim().toLowerCase();
+    if (!ALLOWED_AGENT_MIMES.has(mimeType)) {
+      return res.status(400).json({
+        success: false,
+        code: 'ERR-FILE-01',
+        error:
+          lang === 'vi'
+            ? 'ERR-FILE-01: Chỉ hỗ trợ tệp ảnh (JPG, PNG, WEBP) hoặc PDF.'
+            : 'ERR-FILE-01: Only JPG, PNG, WEBP images or PDF files are supported.',
+      });
+    }
+    const rawBase64 = String(attachment.base64 || '').replace(/^data:[^;]+;base64,/, '');
+    if (!rawBase64) {
+      return res.status(400).json({
+        success: false,
+        error: lang === 'vi' ? 'Thiếu dữ liệu tệp đính kèm.' : 'Attachment data is required.',
+      });
+    }
+    const approxDecodedBytes = Math.floor((rawBase64.length * 3) / 4);
+    if (approxDecodedBytes > 2.6 * 1024 * 1024) {
+      return res.status(400).json({
+        success: false,
+        code: 'ERR-FILE-02',
+        error:
+          lang === 'vi'
+            ? 'ERR-FILE-02: Tệp đính kèm vượt quá 2.5MB.'
+            : 'ERR-FILE-02: Attachment exceeds 2.5MB.',
+      });
+    }
+    cleanAttachment = {
+      base64: rawBase64,
+      mimeType,
+      fileName: String(attachment.fileName || 'ticket').slice(0, 120),
+    };
+  }
+
+  if (!cleanMsg && !cleanAttachment) {
+    return res.status(400).json({
+      success: false,
+      error: lang === 'vi' ? 'Vui lòng nhập yêu cầu hoặc đính kèm vé.' : 'Message or attachment is required.',
+    });
+  }
+
+  const maxDays = Array.isArray(tripContext?.days) && tripContext.days.length > 0 ? tripContext.days.length : 14;
+  const isActionRequest = detectAgentActionIntent(cleanMsg, Boolean(cleanAttachment));
+
+  if (!isActionRequest) {
+    const chatCacheKey = normalizeChatCacheKey(cleanMsg, tripContext?.destination, lang);
+    const cachedChat = getCachedGeminiResponse<any>(chatCacheKey);
+    if (cachedChat) {
+      return res.json({
+        reply: cachedChat.reply,
+        proposedActions: [],
+        cached: true,
+      });
+    }
+  }
+
+  try {
+    const ai = getAiClient();
+    const daysSummary = Array.isArray(tripContext?.days)
+      ? tripContext.days
+          .slice(0, 14)
+          .map((d: any) => `Day ${d.dayNumber} (${d.date || ''}): ${d.title || ''}`)
+          .join('; ')
+      : `Day 1 (${tripContext?.startDate || ''})`;
+
+    const systemInstruction = `You are TripMate AI Agent — an actionable travel assistant that answers questions AND extracts structured actions for the user to confirm.
+Trip Context:
+- Destination: ${tripContext?.destination || 'Global'} (${tripContext?.country || ''})
+- Dates: ${tripContext?.startDate || ''} to ${tripContext?.endDate || ''}
+- Currency: ${tripContext?.currency || 'VND'}
+- Days: ${daysSummary}
+
+INSTRUCTIONS:
+1. If the user asks to add a place/restaurant/activity to the itinerary (e.g. "Thêm quán Lẩu gà lá é vào tối Ngày 1"), populate "proposedActivities" with dayNumber (1..${maxDays}), time (e.g. "07:00 PM"), title, locationName, category ('sightseeing'|'food'|'stay'|'transport'|'activity'|'shopping'|'flight'|'other'), estimatedCost (in ${tripContext?.currency || 'VND'}), notes.
+2. If the user attaches an image or PDF of a flight ticket, hotel voucher, or bus/train ticket, extract the booking details into "proposedDocuments" (title, docType: 'Flight Ticket'|'Hotel Voucher'|'Bus Ticket'|'Insurance'|'Passport/Visa'|'Other', codeOrNumber, date YYYY-MM-DD, cost in ${tripContext?.currency || 'VND'} if shown, notes, urlOrFilename) AND also propose a matching entry in "proposedActivities" on the appropriate trip day!
+3. If the user only asks a general question, leave proposedActivities/proposedDocuments/proposedExpenses empty arrays [] and put the helpful answer in "reply".
+4. Write "reply" in ${lang === 'vi' ? 'natural Vietnamese (Tiếng Việt)' : 'natural English'}, concise and friendly.`;
+
+    const userParts: any[] = [];
+    if (cleanAttachment) {
+      userParts.push({
+        inlineData: {
+          mimeType: cleanAttachment.mimeType,
+          data: cleanAttachment.base64,
+        },
+      });
+    }
+    userParts.push({
+      text:
+        cleanMsg ||
+        (lang === 'vi'
+          ? `Hãy đọc tệp "${cleanAttachment?.fileName}" và tạo mục Két vé cùng Lịch trình tương ứng.`
+          : `Analyze "${cleanAttachment?.fileName}" and create matching Travel Vault and Itinerary items.`),
+    });
+
+    const { response } = await generateWithModelFallback(ai, {
+      contents: [{ role: 'user', parts: userParts }],
+      allowThinking: false,
+      timeoutMs: cleanAttachment ? 18000 : 9000,
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            reply: { type: Type.STRING },
+            proposedActivities: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  dayNumber: { type: Type.INTEGER },
+                  time: { type: Type.STRING },
+                  title: { type: Type.STRING },
+                  locationName: { type: Type.STRING },
+                  category: { type: Type.STRING },
+                  estimatedCost: { type: Type.NUMBER },
+                  notes: { type: Type.STRING },
+                },
+                required: ['dayNumber', 'time', 'title', 'category'],
+              },
+            },
+            proposedDocuments: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  docType: { type: Type.STRING },
+                  codeOrNumber: { type: Type.STRING },
+                  date: { type: Type.STRING },
+                  cost: { type: Type.NUMBER },
+                  notes: { type: Type.STRING },
+                },
+                required: ['title', 'docType'],
+              },
+            },
+            proposedExpenses: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  amount: { type: Type.NUMBER },
+                  currency: { type: Type.STRING },
+                  category: { type: Type.STRING },
+                  date: { type: Type.STRING },
+                  notes: { type: Type.STRING },
+                },
+                required: ['title', 'amount', 'category'],
+              },
+            },
+          },
+          required: ['reply'],
+        },
+      },
+    });
+
+    const parsed = JSON.parse(response.text || '{}');
+    const proposedActions: any[] = [];
+    const ts = Date.now();
+
+    if (Array.isArray(parsed.proposedDocuments)) {
+      parsed.proposedDocuments.slice(0, 5).forEach((d: any, idx: number) => {
+        if (!d?.title) return;
+        const docType = VALID_AGENT_DOC_TYPES.has(d.docType) ? d.docType : 'Other';
+        proposedActions.push({
+          id: `doc-${ts}-${idx}`,
+          type: 'add_document',
+          label: lang === 'vi' ? `Lưu vào Két vé: ${d.title}` : `Save to Travel Vault: ${d.title}`,
+          document: {
+            title: String(d.title).slice(0, 140),
+            docType,
+            codeOrNumber: d.codeOrNumber ? String(d.codeOrNumber).slice(0, 60) : '',
+            date: d.date ? String(d.date).slice(0, 30) : tripContext?.startDate || '',
+            cost: typeof d.cost === 'number' && d.cost > 0 ? d.cost : 0,
+            notes: d.notes ? String(d.notes).slice(0, 300) : '',
+            urlOrFilename: cleanAttachment?.fileName || '',
+          },
+        });
+      });
+    }
+
+    if (Array.isArray(parsed.proposedActivities)) {
+      parsed.proposedActivities.slice(0, 6).forEach((a: any, idx: number) => {
+        if (!a?.title) return;
+        const dayNum = Math.min(maxDays, Math.max(1, parseInt(String(a.dayNumber), 10) || 1));
+        const category = VALID_AGENT_CATEGORIES.has(a.category) ? a.category : 'activity';
+        proposedActions.push({
+          id: `act-${ts}-${idx}`,
+          type: 'add_activity',
+          label:
+            lang === 'vi'
+              ? `Thêm vào Lịch trình Ngày ${dayNum}: ${a.title}`
+              : `Add to Day ${dayNum}: ${a.title}`,
+          activity: {
+            dayNumber: dayNum,
+            time: String(a.time || '10:00 AM').slice(0, 20),
+            title: String(a.title).slice(0, 140),
+            locationName: String(a.locationName || tripContext?.destination || '').slice(0, 200),
+            category,
+            estimatedCost: typeof a.estimatedCost === 'number' && a.estimatedCost >= 0 ? a.estimatedCost : 0,
+            notes: a.notes ? String(a.notes).slice(0, 300) : '',
+          },
+        });
+      });
+    }
+
+    if (Array.isArray(parsed.proposedExpenses)) {
+      parsed.proposedExpenses.slice(0, 4).forEach((e: any, idx: number) => {
+        if (!e?.title || !(Number(e.amount) > 0)) return;
+        const category = VALID_AGENT_CATEGORIES.has(e.category) ? e.category : 'other';
+        proposedActions.push({
+          id: `exp-${ts}-${idx}`,
+          type: 'add_expense',
+          label: lang === 'vi' ? `Ghi chi tiêu: ${e.title}` : `Record expense: ${e.title}`,
+          expense: {
+            title: String(e.title).slice(0, 140),
+            amount: Number(e.amount),
+            currency: String(e.currency || tripContext?.currency || 'VND').slice(0, 10).toUpperCase(),
+            category,
+            date: e.date ? String(e.date).slice(0, 30) : undefined,
+            notes: e.notes ? String(e.notes).slice(0, 300) : '',
+          },
+        });
+      });
+    }
+
+    if (isActionRequest && proposedActions.length === 0) {
+      const fb = parseAgentActionsFallback({
+        message: cleanMsg,
+        tripContext,
+        attachment: cleanAttachment,
+        language: lang,
+      });
+      return res.json({
+        reply: parsed.reply || fb.reply,
+        proposedActions: fb.proposedActions,
+        usedFallback: true,
+      });
+    }
+
+    const replyText =
+      parsed.reply ||
+      (lang === 'vi'
+        ? 'Tôi đã xử lý yêu cầu của bạn.'
+        : 'I have processed your request.');
+
+    if (!isActionRequest && cleanMsg) {
+      const chatCacheKey = normalizeChatCacheKey(cleanMsg, tripContext?.destination, lang);
+      setCachedGeminiResponse(chatCacheKey, { reply: replyText }, 5 * 60 * 1000);
+    }
+
+    return res.json({
+      reply: replyText,
+      proposedActions,
+      usedFallback: false,
+    });
+  } catch (error: any) {
+    const isQuota = Boolean(error?.isQuotaExceeded || isQuotaOrRateLimitError(error));
+    console.info(`[Gemini Agent] Serving smart fallback (${isQuota ? 'quota cooldown' : 'upstream unavailable'}).`);
+
+    if (isActionRequest) {
+      const fb = parseAgentActionsFallback({
+        message: cleanMsg,
+        tripContext,
+        attachment: cleanAttachment,
+        language: lang,
+      });
+      return res.json({
+        reply: fb.reply,
+        proposedActions: fb.proposedActions,
+        usedFallback: true,
+      });
+    }
+
+    return res.json({
+      reply: generateFallbackChatReply(cleanMsg, tripContext, lang),
+      proposedActions: [],
+      usedFallback: true,
+    });
   }
 });
 

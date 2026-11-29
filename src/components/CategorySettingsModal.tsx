@@ -58,6 +58,11 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
   const [editNameEn, setEditNameEn] = useState('');
   const [editIcon, setEditIcon] = useState('');
 
+  // Inline confirmation & warning state
+  const [modalWarning, setModalWarning] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
   if (!isOpen) return null;
 
   const handleStartAdd = () => {
@@ -108,10 +113,6 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
     onUpdateCategories(updated);
     setEditingId(null);
   };
-
-  const [modalWarning, setModalWarning] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const handleDelete = (catId: string) => {
     setModalWarning(null);

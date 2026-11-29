@@ -23,18 +23,27 @@ import { NotificationsModal } from './components/NotificationsModal';
 import { AuthScreen } from './components/AuthScreen';
 import { formatMoney } from './utils/formatCurrency';
 import { getLocalDateString } from './utils/dateUtils';
-import { collection, doc, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
+import { collection, doc, setDoc, deleteDoc, onSnapshot, getDoc } from 'firebase/firestore';
 import { db, stripUndefinedDeep, handleFirestoreError, OperationType } from './firebase';
 import { computeTripDeletionSummary, buildTripDeletionNotifications } from './utils/tripSettlementUtils';
 import { buildDefaultAvatar, syncUserAvatarIntoTrips } from './utils/avatarSyncUtils';
-import { filterTripsForUser, getUserTripsCacheKey } from './utils/tripAccessUtils';
+import {
+  filterTripsForUser,
+  getUserTripsCacheKey,
+  applyAcceptedInvitationToMembers,
+  generateTripShareCode,
+  parseTripShareParams,
+  canJoinTripWithShareCode,
+} from './utils/tripAccessUtils';
 import { sanitizeTripLegacyTypos } from './utils/packingSanitizerUtils';
+import { ShareTripLinkModal } from './components/ShareTripLinkModal';
+import { JoinTripByLinkModal } from './components/JoinTripByLinkModal';
 
 import { 
   Calendar, MapPin, DollarSign, CloudSun, Users, Compass, 
   Map as MapIcon, BookmarkCheck, CreditCard, CheckSquare, ShieldCheck, Sparkles, Plus, Share2,
   Edit3, Trash2, Camera, Printer, Wifi, WifiOff, MoreHorizontal, ChevronRight, X,
-  Wallet, Receipt
+  Wallet, Receipt, Link2
 } from 'lucide-react';
 import { RealtimeWeatherBadge } from './components/RealtimeWeatherBadge';
 
@@ -147,10 +156,218 @@ function AppContent() {
   const [isQuickAddFabOpen, setIsQuickAddFabOpen] = useState(false);
   const [quickAddActivitySeq, setQuickAddActivitySeq] = useState(0);
   const [expenseQuickAction, setExpenseQuickAction] = useState<{ type: 'add-expense' | 'scan-receipt'; seq: number } | null>(null);
+  const [isShareLinkModalOpen, setIsShareLinkModalOpen] = useState(false);
+  const [joinLinkState, setJoinLinkState] = useState<{
+    isOpen: boolean;
+    trip: Trip | null;
+    code: string;
+    error: string | null;
+    isJoining: boolean;
+  }>({
+    isOpen: false,
+    trip: null,
+    code: '',
+    error: null,
+    isJoining: false,
+  });
 
   const showAppNotice = (msg: string) => {
     setAppNotice(msg);
     setTimeout(() => setAppNotice(null), 4000);
+  };
+
+  // Capture ?joinTrip=...&code=... URL params immediately (persisting across login if unauthenticated)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const parsed = parseTripShareParams(window.location.search);
+    if (parsed) {
+      try {
+        sessionStorage.setItem('tripmate_pending_share_join', JSON.stringify(parsed));
+      } catch {}
+    }
+  }, []);
+
+  // Resolve pending Share Link invitation once userProfile is signed in
+  useEffect(() => {
+    if (!userProfile?.id || typeof window === 'undefined') return;
+
+    const cleanShareUrl = () => {
+      try {
+        sessionStorage.removeItem('tripmate_pending_share_join');
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('joinTrip') || url.searchParams.has('code')) {
+          url.searchParams.delete('joinTrip');
+          url.searchParams.delete('code');
+          window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+        }
+      } catch {}
+    };
+
+    let pending: { tripId: string; code: string } | null = parseTripShareParams(window.location.search);
+    if (!pending) {
+      try {
+        const raw = sessionStorage.getItem('tripmate_pending_share_join');
+        if (raw) pending = JSON.parse(raw);
+      } catch {}
+    }
+    if (!pending?.tripId || !pending?.code) return;
+
+    let isCancelled = false;
+    setJoinLinkState({
+      isOpen: true,
+      trip: null,
+      code: pending.code,
+      error: null,
+      isJoining: false,
+    });
+
+    getDoc(doc(db, 'trips', pending.tripId))
+      .then((snap) => {
+        if (isCancelled) return;
+        if (!snap.exists()) {
+          cleanShareUrl();
+          setJoinLinkState({
+            isOpen: true,
+            trip: null,
+            code: '',
+            error: isVi
+              ? 'Chuyến đi này không còn tồn tại hoặc đã bị xóa.'
+              : 'This trip no longer exists or has been deleted.',
+            isJoining: false,
+          });
+          return;
+        }
+        const remoteTrip = { id: snap.id, ...(snap.data() as Omit<Trip, 'id'>) } as Trip;
+        if (!canJoinTripWithShareCode(remoteTrip, pending!.code)) {
+          cleanShareUrl();
+          setJoinLinkState({
+            isOpen: true,
+            trip: null,
+            code: '',
+            error: isVi
+              ? 'Liên kết mời đã hết hạn hoặc mã chia sẻ không hợp lệ.'
+              : 'Invite link is invalid or has been rotated by the trip organizer.',
+            isJoining: false,
+          });
+          return;
+        }
+
+        // If user is already an accepted member or creator, open the trip directly
+        const alreadyAccepted =
+          remoteTrip.creatorId === userProfile.id ||
+          (Array.isArray(remoteTrip.members) &&
+            remoteTrip.members.some(
+              (m) =>
+                (m.uid === userProfile.id ||
+                  (m.email && m.email.toLowerCase() === userProfile.email.toLowerCase())) &&
+                m.invitationStatus !== 'pending' &&
+                m.invitationStatus !== 'declined'
+            ));
+
+        if (alreadyAccepted) {
+          cleanShareUrl();
+          setTrips((prev) => {
+            const exists = prev.some((t) => t.id === remoteTrip.id);
+            const next = exists ? prev : [remoteTrip, ...prev];
+            saveCachedTripsForUser(userProfile.id, next);
+            return next;
+          });
+          setActiveTripId(remoteTrip.id);
+          setJoinLinkState({ isOpen: false, trip: null, code: '', error: null, isJoining: false });
+          showAppNotice(
+            isVi ? `Đã mở chuyến đi "${remoteTrip.title}".` : `Opened trip "${remoteTrip.title}".`
+          );
+          return;
+        }
+
+        setJoinLinkState({
+          isOpen: true,
+          trip: remoteTrip,
+          code: pending!.code,
+          error: null,
+          isJoining: false,
+        });
+      })
+      .catch(() => {
+        if (isCancelled) return;
+        setJoinLinkState({
+          isOpen: true,
+          trip: null,
+          code: '',
+          error: isVi
+            ? 'Không thể kiểm tra liên kết mời lúc này. Vui lòng thử lại.'
+            : 'Unable to verify invite link right now. Please try again.',
+          isJoining: false,
+        });
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [userProfile?.id]);
+
+  const handleConfirmJoinByShareLink = async () => {
+    const targetTrip = joinLinkState.trip;
+    if (!targetTrip || !userProfile || joinLinkState.isJoining) return;
+
+    setJoinLinkState((prev) => ({ ...prev, isJoining: true }));
+    try {
+      const updatedMembers = applyAcceptedInvitationToMembers(targetTrip.members, userProfile);
+      const nextMemberUids = Array.from(new Set([...(targetTrip.memberUids || []), userProfile.id]));
+      const updatedTrip: Trip = stripUndefinedDeep({
+        ...targetTrip,
+        members: updatedMembers,
+        memberUids: nextMemberUids,
+      });
+
+      await setDoc(doc(db, 'trips', updatedTrip.id), updatedTrip, { merge: true });
+
+      setTrips((prev) => {
+        const filtered = prev.filter((t) => t.id !== updatedTrip.id);
+        const next = [updatedTrip, ...filtered];
+        saveCachedTripsForUser(userProfile.id, next);
+        return next;
+      });
+      setActiveTripId(updatedTrip.id);
+
+      try {
+        sessionStorage.removeItem('tripmate_pending_share_join');
+        const url = new URL(window.location.href);
+        url.searchParams.delete('joinTrip');
+        url.searchParams.delete('code');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      } catch {}
+
+      setJoinLinkState({ isOpen: false, trip: null, code: '', error: null, isJoining: false });
+      setInvitationToast(
+        isVi
+          ? `🎉 Bạn đã tham gia "${updatedTrip.title}" qua link chia sẻ! Tiền góp ban đầu là 0đ.`
+          : `🎉 Joined "${updatedTrip.title}" via Share Link! Initial contribution is 0.`
+      );
+      setTimeout(() => setInvitationToast(null), 5000);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `trips/${targetTrip.id}`);
+      setJoinLinkState((prev) => ({
+        ...prev,
+        isJoining: false,
+        error: isVi
+          ? 'Không thể tham gia chuyến đi lúc này. Vui lòng thử lại.'
+          : 'Failed to join trip right now. Please try again.',
+      }));
+    }
+  };
+
+  const handleCloseJoinLinkModal = () => {
+    try {
+      sessionStorage.removeItem('tripmate_pending_share_join');
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('joinTrip') || url.searchParams.has('code')) {
+        url.searchParams.delete('joinTrip');
+        url.searchParams.delete('code');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      }
+    } catch {}
+    setJoinLinkState({ isOpen: false, trip: null, code: '', error: null, isJoining: false });
   };
 
   // Clear & re-hydrate per-user trips immediately when authenticated user switches accounts
@@ -274,39 +491,11 @@ function AppContent() {
           if (existsInPrev) {
             nextTrips = prevTrips.map((t) => {
               if (t.id === tripId) {
-                const existingIdx = t.members.findIndex(
-                  (m) =>
-                    (invitationId && m.invitationId === invitationId) ||
-                    (m.uid && m.uid === responderProfile.id) ||
-                    (m.email && m.email.toLowerCase() === responderProfile.email.toLowerCase()) ||
-                    (responderProfile.phone && m.phone === responderProfile.phone)
+                const updatedMembers = applyAcceptedInvitationToMembers(
+                  t.members,
+                  responderProfile,
+                  invitationId
                 );
-
-                let updatedMembers = [...t.members];
-                if (existingIdx >= 0) {
-                  updatedMembers[existingIdx] = {
-                    ...updatedMembers[existingIdx],
-                    uid: responderProfile.id,
-                    name: responderProfile.displayName,
-                    avatar: responderProfile.avatar || updatedMembers[existingIdx].avatar,
-                    email: responderProfile.email,
-                    phone: responderProfile.phone,
-                    isRegistered: true,
-                    invitationStatus: 'accepted',
-                  };
-                } else {
-                  updatedMembers.push({
-                    id: `m-${responderProfile.id}`,
-                    name: responderProfile.displayName,
-                    avatar: responderProfile.avatar,
-                    email: responderProfile.email,
-                    phone: responderProfile.phone,
-                    uid: responderProfile.id,
-                    isRegistered: true,
-                    invitationStatus: 'accepted',
-                    contributedAmount: 0,
-                  });
-                }
 
                 const memberUids = Array.from(new Set([...(t.memberUids || []), responderProfile.id]));
                 const updatedTrip = {
@@ -803,6 +992,9 @@ function AppContent() {
     title: string;
     amount: number;
     currency?: string;
+    originalAmount?: number;
+    originalCurrency?: string;
+    exchangeRate?: number;
     category: CategoryType;
     paidBy: string;
     splitWith: string[];
@@ -859,6 +1051,9 @@ function AppContent() {
         title: item.title,
         amount: item.amount,
         currency: item.currency || trip.currency || 'VND',
+        originalAmount: item.originalAmount,
+        originalCurrency: item.originalCurrency,
+        exchangeRate: item.exchangeRate,
         category: item.category,
         paidBy: item.paidBy,
         splitWith: item.splitWith && item.splitWith.length > 0 ? item.splitWith : trip.members.map((m) => m.id),
@@ -890,11 +1085,13 @@ function AppContent() {
     updateActiveTrip((trip) => {
       const memberId = `m-${Date.now()}`;
       const defaultAvatar = buildDefaultAvatar(newMember.name || memberId);
+      const isPendingOrDeclined =
+        newMember.invitationStatus === 'pending' || newMember.invitationStatus === 'declined';
       const member: TripMember = {
         ...newMember,
         id: memberId,
         avatar: newMember.avatar || defaultAvatar,
-        contributedAmount: Number(newMember.contributedAmount) || 0,
+        contributedAmount: isPendingOrDeclined ? 0 : (Number(newMember.contributedAmount) || 0),
       };
       const shouldAddUid =
         Boolean(newMember.uid) &&
@@ -1381,6 +1578,7 @@ function AppContent() {
   const handleCreateTrip = (newTrip: Trip, openAiArchitect: boolean = false) => {
     const tripToSave: Trip = stripUndefinedDeep({
       ...newTrip,
+      shareCode: newTrip.shareCode || generateTripShareCode(),
       creatorId: userProfile?.id || newTrip.creatorId || 'guest',
       ...(userProfile?.displayName || newTrip.creatorName
         ? { creatorName: userProfile?.displayName || newTrip.creatorName }
@@ -1908,7 +2106,18 @@ function AppContent() {
                 </button>
 
                 {isDesktopTripMenuOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 w-48 bg-white rounded-2xl border border-slate-200 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-2xl border border-slate-200 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsDesktopTripMenuOpen(false);
+                        setIsShareLinkModalOpen(true);
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-semibold text-teal-700 hover:bg-teal-50 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Link2 className="w-3.5 h-3.5 text-teal-600" />
+                      <span>{isVi ? 'Mời bạn qua Link' : 'Invite via Share Link'}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -2041,6 +2250,7 @@ function AppContent() {
               onDeleteMember={handleDeleteMember}
               onSetFundHolder={handleSetFundHolder}
               onUpdateExpense={handleUpdateExpense}
+              onUpdateTrip={handleUpdateTrip}
               externalQuickAction={expenseQuickAction}
               onConsumeQuickAction={() => setExpenseQuickAction(null)}
             />
@@ -2153,8 +2363,32 @@ function AppContent() {
           isOpen={isAiChatOpen}
           onClose={() => setIsAiChatOpen(false)}
           trip={activeTrip}
+          onAddActivity={handleAddActivity}
+          onAddDocument={handleAddDocument}
+          onAddExpense={handleAddExpense}
+          onNavigateToTab={(tab) => setActiveTab(tab)}
         />
       )}
+
+      {/* Share Link Modal */}
+      {activeTrip && (
+        <ShareTripLinkModal
+          isOpen={isShareLinkModalOpen}
+          onClose={() => setIsShareLinkModalOpen(false)}
+          trip={activeTrip}
+          onUpdateTrip={handleUpdateTrip}
+        />
+      )}
+
+      {/* Join Trip via Share Link Modal */}
+      <JoinTripByLinkModal
+        isOpen={joinLinkState.isOpen}
+        trip={joinLinkState.trip}
+        error={joinLinkState.error}
+        isJoining={joinLinkState.isJoining}
+        onConfirmJoin={handleConfirmJoinByShareLink}
+        onClose={handleCloseJoinLinkModal}
+      />
 
       {/* New Trip Modal */}
       <NewTripModal
@@ -2242,6 +2476,26 @@ function AppContent() {
 
             {/* Actions list - secondary trip actions tucked inside ⋯ menu (AI Itinerary is primary on Banner) */}
             <div className="space-y-2">
+              {/* Invite via Share Link */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsShareLinkModalOpen(true);
+                  setIsTripActionMenuOpen(false);
+                }}
+                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-teal-50/70 hover:bg-teal-100/70 active:scale-[0.99] border border-teal-200/80 transition-all text-left cursor-pointer min-h-[48px]"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+                    <Link2 className="w-5 h-5" />
+                  </div>
+                  <div className="text-sm font-bold text-teal-950">
+                    {isVi ? 'Mời bạn qua Link chia sẻ' : 'Invite via Share Link'}
+                  </div>
+                </div>
+                <ChevronRight className="w-5 h-5 text-teal-600 shrink-0" />
+              </button>
+
               {/* Export Travel Handbook PDF */}
               <button
                 type="button"

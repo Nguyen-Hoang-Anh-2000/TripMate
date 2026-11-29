@@ -46,6 +46,9 @@ export interface Expense {
   title: string;
   amount: number;
   currency: string;
+  originalAmount?: number;
+  originalCurrency?: string;
+  exchangeRate?: number;
   category: CategoryType;
   paidBy: string; // member id or name
   splitWith: string[]; // member ids or names
@@ -75,6 +78,7 @@ export interface UserProfile {
   displayName: string;
   email: string;
   phone?: string;
+  normalizedPhone?: string;
   avatar: string;
   createdAt: string;
   passwordHash?: string;
@@ -193,6 +197,7 @@ export interface Trip {
   creatorId?: string; // UID of user who created the trip
   creatorName?: string;
   memberUids?: string[]; // UIDs of members who accepted the invitation
+  shareCode?: string; // Secret code for 1-click Share Link joining
   interests?: string[];
   vaultPin?: VaultPinSecurity;
   notifications?: TripNotification[];
@@ -222,3 +227,59 @@ export interface AIItineraryPrompt {
   groupType: 'Solo' | 'Couple' | 'Friends' | 'Family';
   budgetAmount?: number;
 }
+
+export interface AgentProposedActivityPayload {
+  dayNumber: number;
+  time: string;
+  title: string;
+  locationName: string;
+  category: StandardCategoryType;
+  estimatedCost?: number;
+  notes?: string;
+}
+
+export interface AgentProposedDocumentPayload {
+  title: string;
+  docType: TravelDocument['docType'];
+  codeOrNumber?: string;
+  date?: string;
+  cost?: number;
+  notes?: string;
+  urlOrFilename?: string;
+}
+
+export interface AgentProposedExpensePayload {
+  title: string;
+  amount: number;
+  currency: string;
+  category: StandardCategoryType;
+  date?: string;
+  notes?: string;
+}
+
+export type AgentProposedAction =
+  | {
+      id: string;
+      type: 'add_activity';
+      label: string;
+      activity: AgentProposedActivityPayload;
+    }
+  | {
+      id: string;
+      type: 'add_document';
+      label: string;
+      document: AgentProposedDocumentPayload;
+    }
+  | {
+      id: string;
+      type: 'add_expense';
+      label: string;
+      expense: AgentProposedExpensePayload;
+    };
+
+export interface AgentActionResponse {
+  reply: string;
+  proposedActions: AgentProposedAction[];
+  usedFallback?: boolean;
+}
+

@@ -9,6 +9,7 @@
         "displayName": { "type": "string", "maxLength": 150 },
         "email": { "type": "string", "maxLength": 200 },
         "phone": { "type": "string", "maxLength": 30 },
+        "normalizedPhone": { "type": "string", "maxLength": 30 },
         "avatar": { "type": "string", "maxLength": 60000 },
         "passwordHash": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "maxLength": 50 }
@@ -30,6 +31,7 @@
         "endDate": { "type": "string", "maxLength": 50 },
         "currency": { "type": "string", "maxLength": 10 },
         "memberUids": { "type": "array" },
+        "shareCode": { "type": "string", "maxLength": 64 },
         "members": { "type": "array" },
         "days": { "type": "array" },
         "expenses": { "type": "array" },

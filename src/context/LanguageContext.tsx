@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 
 export type Language = 'en' | 'vi';
 
@@ -490,12 +490,12 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return (saved === 'vi' || saved === 'en') ? saved : 'vi';
   });
 
-  const setLang = (newLang: Language) => {
-    setLangState(newLang);
+  const setLang = useCallback((newLang: Language) => {
     localStorage.setItem('tripmate_lang', newLang);
-  };
+    setLangState(newLang);
+  }, []);
 
-  const t = (key: string, params?: Record<string, string | number>): string => {
+  const t = useCallback((key: string, params?: Record<string, string | number>): string => {
     let str = translations[lang]?.[key] || translations['en']?.[key] || key;
     if (params) {
       Object.entries(params).forEach(([pKey, pVal]) => {
@@ -503,12 +503,17 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
     }
     return str;
-  };
+  }, [lang]);
 
   const isVi = lang === 'vi';
 
+  const contextValue = useMemo(
+    () => ({ lang, setLang, t, isVi }),
+    [lang, setLang, t, isVi]
+  );
+
   return (
-    <LanguageContext.Provider value={{ lang, setLang, t, isVi }}>
+    <LanguageContext.Provider value={contextValue}>
       {children}
     </LanguageContext.Provider>
   );

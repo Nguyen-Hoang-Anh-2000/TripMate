@@ -1,8 +1,5 @@
 import type { Trip, TripMember, UserProfile } from '../types';
-
-function normalizePhone(phone?: string): string {
-  return (phone || '').replace(/[\s\-().]/g, '').trim();
-}
+import { normalizePhoneNumber } from './phoneUtils';
 
 export function isIdentityMatchingMember(
   member: Pick<TripMember, 'uid' | 'email' | 'phone'>,
@@ -15,11 +12,62 @@ export function isIdentityMatchingMember(
   const userEmail = (user.email || '').trim().toLowerCase();
   if (memberEmail && userEmail && memberEmail === userEmail) return true;
 
-  const memberPhone = normalizePhone(member.phone);
-  const userPhone = normalizePhone(user.phone);
+  const memberPhone = normalizePhoneNumber(member.phone || '');
+  const userPhone = normalizePhoneNumber(user.phone || '');
   if (memberPhone && userPhone && memberPhone === userPhone) return true;
 
   return false;
+}
+
+export function applyAcceptedInvitationToMembers(
+  existingMembers: TripMember[],
+  userProfile: Pick<UserProfile, 'id' | 'displayName' | 'avatar' | 'email' | 'phone'>,
+  invitationId?: string
+): TripMember[] {
+  const members = Array.isArray(existingMembers) ? existingMembers : [];
+  const normalizedUserEmail = (userProfile.email || '').trim().toLowerCase();
+  const normalizedUserPhone = normalizePhoneNumber(userProfile.phone || '');
+
+  const idx = members.findIndex((m) => {
+    if (invitationId && m.invitationId === invitationId) return true;
+    if (m.uid && m.uid === userProfile.id) return true;
+    const memberEmail = (m.email || '').trim().toLowerCase();
+    if (memberEmail && normalizedUserEmail && memberEmail === normalizedUserEmail) return true;
+    const memberPhone = normalizePhoneNumber(m.phone || '');
+    if (memberPhone && normalizedUserPhone && memberPhone === normalizedUserPhone) return true;
+    return false;
+  });
+
+  const updatedMembers = [...members];
+  if (idx >= 0) {
+    const existing = updatedMembers[idx];
+    const wasAlreadyAccepted = existing.invitationStatus === 'accepted';
+    updatedMembers[idx] = {
+      ...existing,
+      uid: userProfile.id,
+      name: userProfile.displayName,
+      avatar: userProfile.avatar || existing.avatar,
+      email: userProfile.email,
+      phone: userProfile.phone,
+      isRegistered: true,
+      invitationStatus: 'accepted',
+      // Newly joined users must always start with 0 contribution on acceptance
+      contributedAmount: wasAlreadyAccepted ? Number(existing.contributedAmount) || 0 : 0,
+    };
+  } else {
+    updatedMembers.push({
+      id: `m-${userProfile.id}`,
+      name: userProfile.displayName,
+      avatar: userProfile.avatar || '',
+      email: userProfile.email,
+      phone: userProfile.phone,
+      uid: userProfile.id,
+      isRegistered: true,
+      invitationStatus: 'accepted',
+      contributedAmount: 0,
+    });
+  }
+  return updatedMembers;
 }
 
 export function isMemberParticipatingForUser(
@@ -72,3 +120,53 @@ export function filterTripsForUser<T extends Pick<Trip, 'creatorId' | 'memberUid
 export function getUserTripsCacheKey(userId?: string | null): string | null {
   return userId ? `tripmate_trips_${userId}` : null;
 }
+
+export function generateTripShareCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let result = '';
+  try {
+    const bytes = new Uint8Array(10);
+    if (typeof globalThis !== 'undefined' && globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
+      globalThis.crypto.getRandomValues(bytes);
+      for (let i = 0; i < bytes.length; i += 1) {
+        result += alphabet[bytes[i] % alphabet.length];
+      }
+      return result;
+    }
+  } catch {
+    // Fallback if crypto unavailable
+  }
+  for (let i = 0; i < 10; i += 1) {
+    result += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return result;
+}
+
+export function buildTripShareUrl(origin: string, tripId: string, shareCode: string): string {
+  const cleanOrigin = (origin || '').replace(/\/+$/, '');
+  return `${cleanOrigin}/?joinTrip=${encodeURIComponent(tripId)}&code=${encodeURIComponent(shareCode)}`;
+}
+
+export function parseTripShareParams(search: string): { tripId: string; code: string } | null {
+  if (!search) return null;
+  try {
+    const params = new URLSearchParams(search.startsWith('?') ? search : `?${search}`);
+    const tripId = (params.get('joinTrip') || '').trim();
+    const code = (params.get('code') || '').trim();
+    if (!tripId || !code) return null;
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(tripId)) return null;
+    if (!/^[a-zA-Z0-9_-]{4,64}$/.test(code)) return null;
+    return { tripId, code };
+  } catch {
+    return null;
+  }
+}
+
+export function canJoinTripWithShareCode(
+  trip: Pick<Trip, 'id' | 'shareCode'> | null | undefined,
+  code: string
+): boolean {
+  if (!trip || !trip.shareCode || !code) return false;
+  return String(trip.shareCode).trim() === String(code).trim();
+}
+

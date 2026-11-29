@@ -32,15 +32,26 @@ import {
   filterTripsForUser,
   isMemberParticipatingForUser,
   getUserTripsCacheKey,
+  applyAcceptedInvitationToMembers,
+  generateTripShareCode,
+  buildTripShareUrl,
+  parseTripShareParams,
+  canJoinTripWithShareCode,
 } from '../src/utils/tripAccessUtils';
 import {
   detectInstallPlatform,
   getInstallGuideContent,
 } from '../src/utils/pwaInstallUtils';
-import { normalizePhoneNumber } from '../src/utils/phoneUtils';
-import { validateImageUploadFile } from '../src/utils/fileValidationUtils';
+import { normalizePhoneNumber, validateOptionalPhoneNumber } from '../src/utils/phoneUtils';
+import { validateImageUploadFile, validateAgentDocumentUploadFile } from '../src/utils/fileValidationUtils';
 import { normalizeChatCacheKey, generateSmartFallbackChatReply } from '../src/utils/chatFallbackUtils';
 import { sanitizePackingItemName, sanitizeTripLegacyTypos } from '../src/utils/packingSanitizerUtils';
+import { detectAgentActionIntent, parseAgentActionsFallback } from '../src/utils/aiAgentParser';
+import {
+  getReferenceRate,
+  convertCurrencyWithRate,
+  formatExchangeRateText,
+} from '../src/utils/currencyExchangeUtils';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import type { SavedPlace, Trip, TripInvitation, TripNotification } from '../src/types';
@@ -2163,6 +2174,8 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
       'src/components/PackingListView.tsx',
       'src/components/SavedPlacesView.tsx',
       'src/components/TravelVaultView.tsx',
+      'src/components/ShareTripLinkModal.tsx',
+      'src/components/JoinTripByLinkModal.tsx',
     ];
     for (const relPath of filesToCheck) {
       const src = fs.readFileSync(path.join(process.cwd(), relPath), 'utf8');
@@ -2172,5 +2185,352 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(!itinSrc.includes('bg-blue-700 text-white'), 'ItineraryView Edit modal header should not stay blue-700');
     assert.ok(!itinSrc.includes('bg-blue-600 hover:bg-blue-700'), 'ItineraryView Edit Save button should not stay blue-600');
   });
+
+  test('TC-HOOKS-01: Modal components do not call React hooks after if (!isOpen) return null', () => {
+    const componentsDir = path.join(process.cwd(), 'src/components');
+    const tsxFiles = fs.readdirSync(componentsDir).filter((f) => f.endsWith('.tsx'));
+    for (const file of tsxFiles) {
+      const src = fs.readFileSync(path.join(componentsDir, file), 'utf8');
+      const earlyIdx = src.search(/\bif\s*\(\s*!isOpen\s*\)\s*return\s+null\s*;/);
+      if (earlyIdx !== -1) {
+        const tail = src.slice(earlyIdx);
+        assert.ok(
+          !/\buse(State|Effect|Memo|Callback|Ref|Context)\s*\(/.test(tail),
+          `${file} calls a React hook after "if (!isOpen) return null;"`
+        );
+      }
+    }
+  });
+
+  test('TC-AUTH-FIXES-01 (TC-018/020/032/035/043/048/069/083/090): Validate SĐT 8–15 số không chữ cái, chuẩn hóa +84/0084/84, lưu normalizedPhone, tách tab Đăng ký và bỏ UI lag nút VI/EN', () => {
+    // 1. Phone normalization (+84, 0084, 84, punctuation)
+    assert.equal(normalizePhoneNumber('0901-234-568'), '0901234568');
+    assert.equal(normalizePhoneNumber('+84 901-234-568'), '0901234568');
+    assert.equal(normalizePhoneNumber('0084 (901) 234.568'), '0901234568');
+    assert.equal(normalizePhoneNumber('84901234568'), '0901234568');
+
+    // 2. Client-side optional phone validation (8-15 digits, no letters)
+    assert.equal(validateOptionalPhoneNumber('').valid, true);
+    assert.equal(validateOptionalPhoneNumber('0901234').valid, false); // 7 digits
+    assert.equal(validateOptionalPhoneNumber('0901234567890123').valid, false); // 16 digits
+    assert.equal(validateOptionalPhoneNumber('09012abc45').valid, false); // letters
+    assert.equal(validateOptionalPhoneNumber('abcdefgh').valid, false); // letters only
+    assert.equal(validateOptionalPhoneNumber('09012345').valid, true); // 8 digits boundary
+    assert.equal(validateOptionalPhoneNumber('123456789012345').valid, true); // 15 digits boundary
+    const validFormatted = validateOptionalPhoneNumber('0084 901-234-568');
+    assert.equal(validFormatted.valid, true);
+    assert.equal(validFormatted.normalized, '0901234568');
+
+    const authScreenSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AuthScreen.tsx'), 'utf8');
+    const authModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AuthModal.tsx'), 'utf8');
+    const authCtxSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/context/AuthContext.tsx'), 'utf8');
+    const navbarSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/Navbar.tsx'), 'utf8');
+    const rulesSrc = fs.readFileSync(path.join(ROOT_DIR, 'firestore.rules'), 'utf8');
+    const blueprintSrc = fs.readFileSync(path.join(ROOT_DIR, 'firebase-blueprint.json'), 'utf8');
+
+    // Client validation wired into AuthScreen, AuthModal, AuthContext before Firestore queries
+    assert.ok(authScreenSrc.includes('validateOptionalPhoneNumber'));
+    assert.ok(authScreenSrc.includes('register-phone-error'));
+    assert.ok(authModalSrc.includes('validateOptionalPhoneNumber'));
+    assert.ok(authModalSrc.includes('modal-register-phone-error'));
+    assert.ok(authCtxSrc.includes('validateOptionalPhoneNumber(rawPhone)'));
+
+    // 3. Separate tab "Đăng ký" vs submit button "Đăng ký tài khoản"
+    assert.ok(authScreenSrc.includes("{isVi ? 'Đăng ký' : 'Sign Up'}"));
+    assert.ok(authScreenSrc.includes("(isVi ? 'Đăng ký tài khoản' : 'Create Account')"));
+    assert.ok(authModalSrc.includes("{isVi ? 'Đăng ký' : 'Sign Up'}"));
+    assert.ok(authModalSrc.includes("'Đăng ký tài khoản'"));
+    assert.ok(!authModalSrc.includes("'Đăng ký tài khoản mới'"));
+    assert.ok(!authCtxSrc.includes('tab Đăng ký tài khoản mới'));
+
+    // 4. normalizedPhone persisted & queried concurrently in Firestore + Blueprint + Rules
+    assert.ok(authCtxSrc.includes('normalizedPhone: normalizedCleanPhone'));
+    assert.ok(authCtxSrc.includes("where('normalizedPhone', '==', normalizedCleanPhone)"));
+    assert.ok(rulesSrc.includes("'normalizedPhone' in data"));
+    assert.ok(blueprintSrc.includes('"normalizedPhone"'));
+
+    // 5. Instant zero-lag language switcher pill bound directly to lang === 'vi' / 'en'
+    assert.ok(authModalSrc.includes("data-testid=\"modal-lang-vi\""));
+    assert.ok(authModalSrc.includes("lang === 'vi' ? 'bg-white text-teal-800 shadow-2xs'"));
+    assert.ok(authModalSrc.includes('transition-none'));
+    assert.ok(navbarSrc.includes("aria-pressed={lang === 'vi'}"));
+    assert.ok(navbarSrc.includes('transition-none'));
+  });
+
+  test('TC-HOOKS-02: NotificationsModal does not dispatch events inside setReadKeys state updater', () => {
+    const notifSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/NotificationsModal.tsx'), 'utf8');
+    assert.ok(!/setReadKeys\s*\(\s*\(?prev/.test(notifSrc), 'setReadKeys must not run side-effects inside a functional updater');
+    assert.ok(notifSrc.includes('const next = Array.from(new Set([...readKeys, ...keysToMark]));'));
+  });
+
+  test('TC-INVITE-01: User vừa đồng ý tham gia chuyến đi luôn có tiền đã góp = 0đ (kể cả khi slot pending/mời trước đó có 200.000đ)', () => {
+    const joiningUser = {
+      id: 'u-guest-200k',
+      displayName: 'Linh Chi',
+      avatar: 'https://example.com/linh.jpg',
+      email: 'linhchi@tripmate.app',
+      phone: '+84 909-888-777',
+    };
+
+    // Case 1: Pending member slot mistakenly stored 200000 -> on acceptance, contributedAmount MUST reset to 0
+    const updatedFromPending = applyAcceptedInvitationToMembers(
+      [
+        {
+          id: 'm1',
+          uid: 'u-leader',
+          name: 'Perry',
+          avatar: '',
+          invitationStatus: 'accepted',
+          contributedAmount: 1000000,
+        },
+        {
+          id: 'm2',
+          uid: 'u-guest-200k',
+          email: 'linhchi@tripmate.app',
+          phone: '0909888777',
+          name: 'Linh Chi',
+          avatar: '',
+          invitationStatus: 'pending',
+          invitationId: 'inv-200k',
+          contributedAmount: 200000,
+        },
+      ],
+      joiningUser,
+      'inv-200k'
+    );
+    assert.equal(updatedFromPending.length, 2);
+    assert.equal(updatedFromPending[0].contributedAmount, 1000000);
+    assert.equal(updatedFromPending[1].invitationStatus, 'accepted');
+    assert.equal(updatedFromPending[1].contributedAmount, 0);
+
+    // Case 2: Matched via normalized phone with no prior pending uid -> contributedAmount MUST be 0
+    const updatedFromPhone = applyAcceptedInvitationToMembers(
+      [
+        {
+          id: 'm-phone',
+          phone: '0909 888 777',
+          name: 'Chị Chi',
+          avatar: '',
+          invitationStatus: 'offline',
+          contributedAmount: 200000,
+        },
+      ],
+      joiningUser
+    );
+    assert.equal(updatedFromPhone[0].invitationStatus, 'accepted');
+    assert.equal(updatedFromPhone[0].contributedAmount, 0);
+
+    // Case 3: User not in members array yet -> added with contributedAmount: 0
+    const updatedNewJoiner = applyAcceptedInvitationToMembers([], joiningUser);
+    assert.equal(updatedNewJoiner.length, 1);
+    assert.equal(updatedNewJoiner[0].invitationStatus, 'accepted');
+    assert.equal(updatedNewJoiner[0].contributedAmount, 0);
+
+    // Case 4: Already-accepted member preserves subsequent contributions
+    const updatedAlreadyAccepted = applyAcceptedInvitationToMembers(
+      [
+        {
+          id: 'm2',
+          uid: 'u-guest-200k',
+          name: 'Linh Chi',
+          avatar: '',
+          invitationStatus: 'accepted',
+          contributedAmount: 500000,
+        },
+      ],
+      joiningUser
+    );
+    assert.equal(updatedAlreadyAccepted[0].contributedAmount, 500000);
+
+    // Verify wiring across AuthContext, App, and ExpenseSplitterView
+    const authCtxSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/context/AuthContext.tsx'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const expenseSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ExpenseSplitterView.tsx'), 'utf8');
+
+    assert.ok(authCtxSrc.includes('applyAcceptedInvitationToMembers('));
+    assert.ok(appSrc.includes('applyAcceptedInvitationToMembers('));
+    assert.ok(appSrc.includes('isPendingOrDeclined ? 0'));
+    assert.ok(!expenseSrc.includes('invitationStatus: \'pending\',\n            contributedAmount: contributed'));
+  });
+
+  test('TC-AGENT-01: AI Agent nhận diện lệnh ngôn ngữ tự nhiên & tệp ảnh/PDF vé để đề xuất hành động có xác nhận', () => {
+    // 1. Intent detection
+    assert.equal(detectAgentActionIntent('Thêm quán Lẩu gà lá é vào tối Ngày 1', false), true);
+    assert.equal(detectAgentActionIntent('Add Highland Coffee to Day 2 morning', false), true);
+    assert.equal(detectAgentActionIntent('Thời tiết Đà Lạt tháng 11 thế nào?', false), false);
+    assert.equal(detectAgentActionIntent('Kiểm tra vé này giúp mình', true), true);
+
+    // 2. Natural-language parsing fallback
+    const cmdResult = parseAgentActionsFallback({
+      message: 'Thêm quán Lẩu gà lá é vào tối Ngày 1',
+      tripContext: { destination: 'Đà Lạt', days: [{ dayNumber: 1 }, { dayNumber: 2 }] },
+      language: 'vi',
+    });
+    assert.equal(cmdResult.proposedActions.length, 1);
+    const cmdAct = cmdResult.proposedActions[0];
+    assert.equal(cmdAct.type, 'add_activity');
+    assert.equal(cmdAct.activity?.dayNumber, 1);
+    assert.equal(cmdAct.activity?.time, '07:00 PM');
+    assert.equal(cmdAct.activity?.category, 'food');
+    assert.ok(cmdAct.activity?.title.includes('Lẩu gà lá é'));
+
+    // 3. Attachment fallback (PDF flight ticket -> both add_document & add_activity)
+    const docResult = parseAgentActionsFallback({
+      message: 'Vé máy bay VJ123 ngày 1',
+      tripContext: { destination: 'Phú Quốc', startDate: '2026-08-10', days: [{ dayNumber: 1, date: '2026-08-10' }] },
+      attachment: { fileName: 'boarding-pass-VJ123.pdf', mimeType: 'application/pdf' },
+      language: 'vi',
+    });
+    assert.equal(docResult.proposedActions.length, 2);
+    assert.equal(docResult.proposedActions[0].type, 'add_document');
+    assert.equal(docResult.proposedActions[0].document?.docType, 'Flight Ticket');
+    assert.equal(docResult.proposedActions[1].type, 'add_activity');
+    assert.equal(docResult.proposedActions[1].activity?.category, 'transport');
+
+    // 4. File upload validation (accept JPG/PNG/WEBP/PDF <=2.5MB, reject SVG/EXE/oversize)
+    assert.equal(validateAgentDocumentUploadFile({ name: 'ticket.pdf', type: 'application/pdf', size: 100_000 }).valid, true);
+    assert.equal(validateAgentDocumentUploadFile({ name: 'voucher.jpg', type: 'image/jpeg', size: 500_000 }).valid, true);
+    assert.equal(validateAgentDocumentUploadFile({ name: 'bad.svg', type: 'image/svg+xml', size: 1000 }).valid, false);
+    assert.equal(validateAgentDocumentUploadFile({ name: 'malware.exe', type: 'application/x-msdownload', size: 1000 }).valid, false);
+    const tooLarge = validateAgentDocumentUploadFile({ name: 'huge.pdf', type: 'application/pdf', size: 3 * 1024 * 1024 });
+    assert.equal(tooLarge.valid, false);
+    assert.ok(tooLarge.errorVi?.includes('ERR-FILE-02'));
+
+    // 5. Verify confirmation UI & server endpoint wiring
+    const chatSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AIAssistantChat.tsx'), 'utf8');
+    const serverSrc = fs.readFileSync(path.join(ROOT_DIR, 'server.ts'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    assert.ok(chatSrc.includes('/api/gemini/agent'));
+    assert.ok(chatSrc.includes('validateAgentDocumentUploadFile'));
+    assert.ok(chatSrc.includes('Xác nhận thêm'));
+    assert.ok(chatSrc.includes("actionStatus: 'confirmed'"));
+    assert.ok(chatSrc.includes('handleConfirmProposedActions'));
+    assert.ok(appSrc.includes('onAddActivity={handleAddActivity}'));
+    assert.ok(appSrc.includes('onAddDocument={handleAddDocument}'));
+    assert.ok(serverSrc.includes("app.post('/api/gemini/agent'"));
+  });
+
+  test('TC-SHARE-01: Tạo Share Link, parse query an toàn, xác thực shareCode & tham gia với quỹ góp 0đ', () => {
+    const code = generateTripShareCode();
+    assert.equal(code.length, 10);
+    assert.ok(/^[A-Z0-9]+$/.test(code));
+
+    const url = buildTripShareUrl('https://tripmate.app/', 'trip-dl-1', code);
+    assert.equal(url, `https://tripmate.app/?joinTrip=trip-dl-1&code=${code}`);
+
+    const parsed = parseTripShareParams(`?joinTrip=trip-dl-1&code=${code}`);
+    assert.deepEqual(parsed, { tripId: 'trip-dl-1', code });
+
+    // Reject malformed IDs / XSS params
+    assert.equal(parseTripShareParams('?joinTrip=../evil&code=ABCD1234'), null);
+    assert.equal(parseTripShareParams('?joinTrip=trip-1&code=12'), null);
+
+    // Verify code matching (and rejection after code rotation)
+    assert.equal(canJoinTripWithShareCode({ id: 'trip-dl-1', shareCode: code }, code), true);
+    assert.equal(canJoinTripWithShareCode({ id: 'trip-dl-1', shareCode: code }, 'WRONG12345'), false);
+    const rotated = generateTripShareCode();
+    assert.equal(canJoinTripWithShareCode({ id: 'trip-dl-1', shareCode: rotated }, code), false);
+
+    // Join via share link adds user with contributedAmount: 0
+    const joinedMembers = applyAcceptedInvitationToMembers(
+      [{ id: 'm1', uid: 'u-leader', name: 'Perry', avatar: '', invitationStatus: 'accepted', contributedAmount: 500000 }],
+      { id: 'u-friend', displayName: 'Minh Quân', avatar: '', email: 'quan@tripmate.app', phone: '0908111222' }
+    );
+    assert.equal(joinedMembers.length, 2);
+    assert.equal(joinedMembers[1].invitationStatus, 'accepted');
+    assert.equal(joinedMembers[1].contributedAmount, 0);
+
+    // Verify Share/Join modals, AuthScreen banner, Firestore Rules, and App wiring
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const authSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AuthScreen.tsx'), 'utf8');
+    const shareModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ShareTripLinkModal.tsx'), 'utf8');
+    const joinModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/JoinTripByLinkModal.tsx'), 'utf8');
+    const rulesSrc = fs.readFileSync(path.join(ROOT_DIR, 'firestore.rules'), 'utf8');
+    const blueprintSrc = fs.readFileSync(path.join(ROOT_DIR, 'firebase-blueprint.json'), 'utf8');
+
+    assert.ok(appSrc.includes('parseTripShareParams'));
+    assert.ok(appSrc.includes('canJoinTripWithShareCode'));
+    assert.ok(appSrc.includes('ShareTripLinkModal'));
+    assert.ok(appSrc.includes('JoinTripByLinkModal'));
+    assert.ok(authSrc.includes('tripmate_pending_share_join'));
+    assert.ok(shareModalSrc.includes('buildTripShareUrl'));
+    assert.ok(joinModalSrc.includes('Tham gia chuyến đi'));
+    assert.ok(rulesSrc.includes("'shareCode' in data"));
+    assert.ok(blueprintSrc.includes('"shareCode"'));
+  });
+
+  test('TC-FX-01: Chia tiền đa tiền tệ tự quy đổi tỷ giá về tiền tệ chuyến đi & giữ nguyên dữ liệu gốc', () => {
+    // 1. JPY -> VND conversion and rounding
+    const jpyToVndRate = getReferenceRate('JPY', 'VND');
+    assert.ok(jpyToVndRate > 150 && jpyToVndRate < 200, `Unexpected JPY->VND rate: ${jpyToVndRate}`);
+    const convertedVnd = convertCurrencyWithRate(1000, jpyToVndRate, 'VND');
+    assert.equal(convertedVnd, Math.round(1000 * jpyToVndRate));
+
+    // 2. USD -> VND and VND -> USD decimals
+    const usdToVndRate = getReferenceRate('USD', 'VND');
+    assert.equal(convertCurrencyWithRate(10, usdToVndRate, 'VND'), Math.round(10 * usdToVndRate));
+    const vndToUsdRate = getReferenceRate('VND', 'USD');
+    const convertedUsd = convertCurrencyWithRate(509000, vndToUsdRate, 'USD');
+    assert.ok(convertedUsd > 19 && convertedUsd < 21);
+
+    // 3. Display format helper
+    assert.equal(formatExchangeRateText('USD', 'VND', 25450, 'vi'), '1 USD = 25.450 VND');
+    assert.equal(formatExchangeRateText('USD', 'VND', 25450, 'en'), '1 USD = 25,450 VND');
+
+    // 4. Settlement remains 100% accurate using converted trip.currency amount
+    const fxTrip: Trip = {
+      id: 'trip-fx-tokyo',
+      title: 'Tokyo Foodie',
+      destination: 'Tokyo',
+      country: 'Nhật Bản',
+      startDate: '2026-11-01',
+      endDate: '2026-11-05',
+      budgetTotal: 30000000,
+      currency: 'VND',
+      creatorId: 'm1',
+      fundHolderId: 'm1',
+      members: [
+        { id: 'm1', name: 'Perry', avatar: '', contributedAmount: 0 },
+        { id: 'm2', name: 'Linh', avatar: '', contributedAmount: 0 },
+      ],
+      days: [],
+      expenses: [
+        {
+          id: 'exp-ramen',
+          title: 'Ichiran Ramen',
+          amount: 500000, // ~3,000 JPY converted to VND
+          originalAmount: 3000,
+          originalCurrency: 'JPY',
+          exchangeRate: 166.67,
+          category: 'food',
+          paidBy: 'm1',
+          splitWith: ['m1', 'm2'],
+          memberSplits: { m1: 250000, m2: 250000 },
+          date: '2026-11-02',
+        },
+      ],
+      packingList: [],
+      documents: [],
+    };
+    const settlement = computeExpenseFundSettlements(fxTrip);
+    assert.equal(settlement.totalSpent, 500000);
+    assert.equal(settlement.simplifiedSettlements.length, 1);
+    assert.equal(settlement.simplifiedSettlements[0].fromId, 'm2');
+    assert.equal(settlement.simplifiedSettlements[0].toId, 'm1');
+    assert.equal(settlement.simplifiedSettlements[0].amount, 250000);
+
+    // 5. Verify UI & API endpoint wiring
+    const expenseSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ExpenseSplitterView.tsx'), 'utf8');
+    const serverSrc = fs.readFileSync(path.join(ROOT_DIR, 'server.ts'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    assert.ok(serverSrc.includes("app.get('/api/exchange-rates'"));
+    assert.ok(expenseSrc.includes('fetchLatestExchangeRates'));
+    assert.ok(expenseSrc.includes('SUPPORTED_CURRENCIES'));
+    assert.ok(expenseSrc.includes('originalCurrency'));
+    assert.ok(expenseSrc.includes('exchangeRate'));
+    assert.ok(expenseSrc.includes('showQuickFxConverter'));
+    assert.ok(appSrc.includes('originalAmount: item.originalAmount'));
+  });
 });
+
 

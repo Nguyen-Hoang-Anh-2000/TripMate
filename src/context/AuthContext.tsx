@@ -19,7 +19,8 @@ import {
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import { UserProfile, TripInvitation, UserTripNotification } from '../types';
 import { hashStringSHA256 } from '../utils/cryptoUtils';
-import { normalizePhoneNumber } from '../utils/phoneUtils';
+import { normalizePhoneNumber, validateOptionalPhoneNumber } from '../utils/phoneUtils';
+import { applyAcceptedInvitationToMembers } from '../utils/tripAccessUtils';
 
 export const RFC_EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
@@ -82,27 +83,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let profile: UserProfile;
       if (userSnap.exists()) {
         const data = userSnap.data() as UserProfile;
+        const resolvedPhone = customPhone || data.phone || '';
+        const resolvedNormPhone = normalizePhoneNumber(resolvedPhone);
         profile = {
           ...data,
           displayName: customName || data.displayName || displayName,
-          phone: customPhone || data.phone || '',
+          phone: resolvedPhone,
+          normalizedPhone: resolvedNormPhone || data.normalizedPhone || '',
           avatar: data.avatar || avatar,
         };
         await updateDoc(userRef, {
           displayName: profile.displayName,
           phone: profile.phone || '',
+          normalizedPhone: profile.normalizedPhone || '',
           avatar: profile.avatar,
         });
       } else {
+        const resolvedPhone = customPhone || '';
+        const resolvedNormPhone = normalizePhoneNumber(resolvedPhone);
         profile = {
           id: user.uid,
           displayName,
           email,
-          phone: customPhone || '',
+          phone: resolvedPhone,
+          normalizedPhone: resolvedNormPhone,
           avatar,
           createdAt: new Date().toISOString(),
         };
         await setDoc(userRef, profile);
+      }
+      if (profile.normalizedPhone) {
+        rememberRegisteredPhone(profile.normalizedPhone);
       }
       setUserProfile(profile);
       // Cache local storage
@@ -379,12 +390,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           };
         }
 
-        if (rawPhone.length > 30) {
+        const phoneValidation = validateOptionalPhoneNumber(rawPhone);
+        if (!phoneValidation.valid) {
           return {
             success: false,
-            message: vi
-              ? 'Số điện thoại không được vượt quá 30 ký tự.'
-              : 'Phone number cannot exceed 30 characters.',
+            message: vi ? phoneValidation.errorVi : phoneValidation.errorEn,
           };
         }
 
@@ -396,6 +406,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               : 'Password must be at least 6 characters.',
           };
         }
+
+        const normalizedCleanPhone = phoneValidation.normalized;
 
         // 1. Kiểm tra trùng Email
         const qEmail = query(usersRef, where('email', '==', cleanEmail));
@@ -409,22 +421,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           };
         }
 
-        // 2. Kiểm tra trùng Số điện thoại đã chuẩn hóa (Firestore + Demo accounts + Local known phones)
-        if (cleanPhone) {
-          let phoneExists = getKnownRegisteredPhones().has(cleanPhone);
+        // 2. Kiểm tra trùng Số điện thoại đã chuẩn hóa (đồng thời trên Firestore normalizedPhone/phone, danh sách mẫu và cache)
+        if (normalizedCleanPhone) {
+          let phoneExists = getKnownRegisteredPhones().has(normalizedCleanPhone);
           if (!phoneExists) {
-            const qPhone = query(usersRef, where('phone', '==', cleanPhone));
-            const snapPhone = await getDocs(qPhone);
-            phoneExists = !snapPhone.empty;
-          }
-          if (!phoneExists) {
-            const allUsersSnap = await getDocs(usersRef);
-            phoneExists = allUsersSnap.docs.some((docSnap) => {
-              const storedPhone = (docSnap.data() as any)?.phone;
-              const normalized = storedPhone ? normalizePhoneNumber(String(storedPhone)) : '';
-              if (normalized) rememberRegisteredPhone(normalized);
-              return normalized === cleanPhone;
+            const [snapNorm, snapPhone, snapAll] = await Promise.all([
+              getDocs(query(usersRef, where('normalizedPhone', '==', normalizedCleanPhone))),
+              getDocs(query(usersRef, where('phone', '==', normalizedCleanPhone))),
+              getDocs(usersRef),
+            ]);
+            const matchedInDocs = [...snapNorm.docs, ...snapPhone.docs, ...snapAll.docs].some((docSnap) => {
+              const docData = docSnap.data() as any;
+              const storedNorm = normalizePhoneNumber(String(docData?.normalizedPhone || docData?.phone || ''));
+              if (storedNorm) rememberRegisteredPhone(storedNorm);
+              return storedNorm === normalizedCleanPhone;
             });
+            phoneExists = !snapNorm.empty || !snapPhone.empty || matchedInDocs;
           }
           if (phoneExists) {
             return {
@@ -448,14 +460,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           id: targetUid,
           displayName: finalName,
           email: cleanEmail,
-          phone: cleanPhone,
+          phone: normalizedCleanPhone,
+          normalizedPhone: normalizedCleanPhone,
           avatar: finalAvatar,
           passwordHash,
           createdAt: new Date().toISOString(),
         };
 
         await setDoc(doc(db, 'users', targetUid), profile);
-        if (cleanPhone) rememberRegisteredPhone(cleanPhone);
+        if (normalizedCleanPhone) rememberRegisteredPhone(normalizedCleanPhone);
         setUserProfile(profile);
         localStorage.setItem('tripmate_user_profile', JSON.stringify(profile));
         setIsAuthModalOpen(false);
@@ -478,15 +491,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       // Tìm theo Số điện thoại nếu chưa tìm thấy bằng Email
       if (!existingUserDoc && fallbackPhone) {
-        const qPhone = query(usersRef, where('phone', '==', fallbackPhone));
-        const snapPhone = await getDocs(qPhone);
-        if (!snapPhone.empty) {
+        const [snapNorm, snapPhone] = await Promise.all([
+          getDocs(query(usersRef, where('normalizedPhone', '==', fallbackPhone))),
+          getDocs(query(usersRef, where('phone', '==', fallbackPhone))),
+        ]);
+        if (!snapNorm.empty) {
+          existingUserDoc = snapNorm.docs[0];
+        } else if (!snapPhone.empty) {
           existingUserDoc = snapPhone.docs[0];
         } else {
           const allUsersSnap = await getDocs(usersRef);
           existingUserDoc =
             allUsersSnap.docs.find((docSnap) => {
-              const storedPhone = (docSnap.data() as any)?.phone;
+              const docData = docSnap.data() as any;
+              const storedPhone = docData?.normalizedPhone || docData?.phone;
               return storedPhone ? normalizePhoneNumber(String(storedPhone)) === fallbackPhone : false;
             }) || null;
         }
@@ -499,17 +517,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const finalAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(finalName)}`;
         const demoPwdHash = await hashStringSHA256('123456', 'tripmate_auth_pwd');
         const resolvedDemoPhone = cleanPhone || DEMO_PHONES_BY_EMAIL[cleanEmail] || '';
+        const normalizedDemoPhone = normalizePhoneNumber(resolvedDemoPhone);
         const demoProfile: UserProfile = {
           id: targetUid,
           displayName: finalName,
           email: cleanEmail,
-          phone: resolvedDemoPhone,
+          phone: normalizedDemoPhone || resolvedDemoPhone,
+          normalizedPhone: normalizedDemoPhone,
           avatar: finalAvatar,
           passwordHash: demoPwdHash,
           createdAt: new Date().toISOString(),
         };
         await setDoc(doc(db, 'users', targetUid), demoProfile);
-        if (resolvedDemoPhone) rememberRegisteredPhone(resolvedDemoPhone);
+        if (normalizedDemoPhone) rememberRegisteredPhone(normalizedDemoPhone);
         setUserProfile(demoProfile);
         localStorage.setItem('tripmate_user_profile', JSON.stringify(demoProfile));
         setIsAuthModalOpen(false);
@@ -521,7 +541,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return {
           success: false,
           message: vi
-            ? 'Tài khoản không tồn tại trong hệ thống. Vui lòng kiểm tra lại Email / Số điện thoại hoặc chuyển sang tab Đăng ký tài khoản mới.'
+            ? 'Tài khoản không tồn tại trong hệ thống. Vui lòng kiểm tra lại Email / Số điện thoại hoặc chuyển sang tab Đăng ký.'
             : 'Account does not exist in the system. Please check your Email / Phone or switch to Sign Up.',
         };
       }
@@ -623,15 +643,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } else {
         const compactPhone = normalizePhoneNumber(rawTrimmed);
-        const qPhone = query(usersRef, where('phone', '==', compactPhone || rawTrimmed));
-        const snapPhone = await getDocs(qPhone);
-        if (!snapPhone.empty) {
+        const [snapNorm, snapPhone] = await Promise.all([
+          getDocs(query(usersRef, where('normalizedPhone', '==', compactPhone || rawTrimmed))),
+          getDocs(query(usersRef, where('phone', '==', compactPhone || rawTrimmed))),
+        ]);
+        if (!snapNorm.empty) {
+          foundDoc = snapNorm.docs[0];
+        } else if (!snapPhone.empty) {
           foundDoc = snapPhone.docs[0];
         } else if (compactPhone) {
           const allUsersSnap = await getDocs(usersRef);
           foundDoc =
             allUsersSnap.docs.find((docSnap) => {
-              const storedPhone = (docSnap.data() as any)?.phone;
+              const docData = docSnap.data() as any;
+              const storedPhone = docData?.normalizedPhone || docData?.phone;
               return storedPhone ? normalizePhoneNumber(String(storedPhone)) === compactPhone : false;
             }) || null;
         }
@@ -914,9 +939,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { id: d.id, ...(d.data() as Omit<UserProfile, 'id'>) };
       }
 
-      // 2. Search by phone
-      const qPhone = query(usersRef, where('phone', '==', val));
-      const snapPhone = await getDocs(qPhone);
+      // 2. Search by normalizedPhone / phone
+      const normalizedSearchPhone = normalizePhoneNumber(val);
+      const [snapNorm, snapPhone] = await Promise.all([
+        getDocs(query(usersRef, where('normalizedPhone', '==', normalizedSearchPhone || val))),
+        getDocs(query(usersRef, where('phone', '==', normalizedSearchPhone || val))),
+      ]);
+      if (!snapNorm.empty) {
+        const d = snapNorm.docs[0];
+        return { id: d.id, ...(d.data() as Omit<UserProfile, 'id'>) };
+      }
       if (!snapPhone.empty) {
         const d = snapPhone.docs[0];
         return { id: d.id, ...(d.data() as Omit<UserProfile, 'id'>) };
@@ -951,38 +983,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (tripSnap.exists()) {
             const tripData = tripSnap.data() as any;
             const existingMembers: any[] = Array.isArray(tripData.members) ? tripData.members : [];
-            const idx = existingMembers.findIndex(
-              (m) =>
-                (invitationId && m.invitationId === invitationId) ||
-                (m.uid && m.uid === userProfile.id) ||
-                (m.email && m.email.toLowerCase() === userProfile.email.toLowerCase()) ||
-                (userProfile.phone && m.phone === userProfile.phone)
-            );
-            const updatedMembers = [...existingMembers];
-            if (idx >= 0) {
-              updatedMembers[idx] = {
-                ...updatedMembers[idx],
-                uid: userProfile.id,
-                name: userProfile.displayName,
-                avatar: userProfile.avatar || updatedMembers[idx].avatar,
-                email: userProfile.email,
-                phone: userProfile.phone,
-                isRegistered: true,
-                invitationStatus: 'accepted',
-              };
-            } else {
-              updatedMembers.push({
-                id: `m-${userProfile.id}`,
-                name: userProfile.displayName,
-                avatar: userProfile.avatar,
-                email: userProfile.email,
-                phone: userProfile.phone,
-                uid: userProfile.id,
-                isRegistered: true,
-                invitationStatus: 'accepted',
-                contributedAmount: 0,
-              });
-            }
+            const updatedMembers = applyAcceptedInvitationToMembers(existingMembers, userProfile, invitationId);
             const memberUids = Array.from(new Set([...(tripData.memberUids || []), userProfile.id]));
             await updateDoc(tripRef, {
               members: updatedMembers,

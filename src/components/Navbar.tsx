@@ -535,22 +535,26 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl shrink-0">
                     <button
                       type="button"
+                      aria-pressed={lang === 'vi'}
+                      data-active={lang === 'vi'}
                       onClick={() => setLang('vi')}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                        isVi
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-none cursor-pointer whitespace-nowrap ${
+                        lang === 'vi'
                           ? 'bg-white text-teal-800 shadow-2xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          : 'bg-transparent text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       Tiếng Việt
                     </button>
                     <button
                       type="button"
+                      aria-pressed={lang === 'en'}
+                      data-active={lang === 'en'}
                       onClick={() => setLang('en')}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                        !isVi
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-none cursor-pointer whitespace-nowrap ${
+                        lang === 'en'
                           ? 'bg-white text-teal-800 shadow-2xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          : 'bg-transparent text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       English

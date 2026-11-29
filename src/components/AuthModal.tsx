@@ -10,6 +10,7 @@ import { ForgotPasswordFlow } from './ForgotPasswordFlow';
 import { PWAInstallButton } from './PWAInstallButton';
 import { compressAvatarImage } from '../utils/imageUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
+import { validateOptionalPhoneNumber } from '../utils/phoneUtils';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -34,7 +35,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     authModalView,
     setAuthModalView,
   } = useAuth();
-  const { isVi, setLang } = useLanguage();
+  const { lang, isVi, setLang } = useLanguage();
 
   // Logged-out auth states
   const [guestMode, setGuestMode] = useState<'login' | 'register' | 'forgot'>('login');
@@ -54,6 +55,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const [showConfirmPwd, setShowConfirmPwd] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
@@ -63,6 +65,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   useEffect(() => {
     if (!isOpen) {
       setErrorMsg(null);
+      setPhoneError(null);
       setSuccessMsg(null);
       setCurrentPassword('');
       setNewPassword('');
@@ -79,6 +82,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const handleGuestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setPhoneError(null);
     setSuccessMsg(null);
 
     const cleanIdentifier = email.trim();
@@ -93,12 +97,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         setErrorMsg(isVi ? 'Định dạng Email không hợp lệ.' : 'Invalid email address.');
         return;
       }
+      const phoneValidation = validateOptionalPhoneNumber(phone);
+      if (!phoneValidation.valid) {
+        const msg = isVi ? phoneValidation.errorVi! : phoneValidation.errorEn!;
+        setPhoneError(msg);
+        setErrorMsg(msg);
+        return;
+      }
       if (cleanPwd.length < 6) {
         setErrorMsg(isVi ? 'Mật khẩu tối thiểu 6 ký tự.' : 'Password must be at least 6 characters.');
         return;
       }
       setIsSubmitting(true);
-      const res = await loginWithEmailAndPhone(cleanIdentifier, displayName, phone, true, cleanPwd, registerAvatar || undefined);
+      const res = await loginWithEmailAndPhone(cleanIdentifier, displayName, phoneValidation.normalized, true, cleanPwd, registerAvatar || undefined);
       setIsSubmitting(false);
       if (!res.success && res.message) setErrorMsg(res.message);
     } else {
@@ -333,18 +344,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                     <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl shrink-0">
                       <button
                         type="button"
+                        aria-pressed={lang === 'vi'}
+                        data-active={lang === 'vi'}
+                        data-testid="modal-lang-vi"
                         onClick={() => setLang('vi')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                          isVi ? 'bg-white text-teal-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-none cursor-pointer ${
+                          lang === 'vi' ? 'bg-white text-teal-800 shadow-2xs' : 'bg-transparent text-slate-600 hover:text-slate-900'
                         }`}
                       >
                         Tiếng Việt
                       </button>
                       <button
                         type="button"
+                        aria-pressed={lang === 'en'}
+                        data-active={lang === 'en'}
+                        data-testid="modal-lang-en"
                         onClick={() => setLang('en')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                          !isVi ? 'bg-white text-teal-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-none cursor-pointer ${
+                          lang === 'en' ? 'bg-white text-teal-800 shadow-2xs' : 'bg-transparent text-slate-600 hover:text-slate-900'
                         }`}
                       >
                         English
@@ -598,8 +615,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                       onClick={() => {
                         setGuestMode('login');
                         setErrorMsg(null);
+                        setPhoneError(null);
                       }}
-                      className={`py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                      className={`py-1.5 text-xs font-bold rounded-lg transition-none cursor-pointer ${
                         guestMode === 'login'
                           ? 'bg-white text-teal-800 shadow-2xs'
                           : 'text-slate-500 hover:text-slate-800'
@@ -612,14 +630,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                       onClick={() => {
                         setGuestMode('register');
                         setErrorMsg(null);
+                        setPhoneError(null);
                       }}
-                      className={`py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                      className={`py-1.5 text-xs font-bold rounded-lg transition-none cursor-pointer ${
                         guestMode === 'register'
                           ? 'bg-white text-teal-800 shadow-2xs'
                           : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      {isVi ? 'Đăng ký' : 'Register'}
+                      {isVi ? 'Đăng ký' : 'Sign Up'}
                     </button>
                   </div>
 
@@ -748,11 +767,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                             type="tel"
                             maxLength={30}
                             value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
+                            onChange={(e) => {
+                              setPhone(e.target.value);
+                              if (phoneError) setPhoneError(null);
+                            }}
+                            onBlur={() => {
+                              const res = validateOptionalPhoneNumber(phone);
+                              setPhoneError(res.valid ? null : (isVi ? res.errorVi! : res.errorEn!));
+                            }}
                             placeholder="0901234567"
-                            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
+                            className={`w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-hidden focus:ring-2 ${
+                              phoneError
+                                ? 'border-rose-400 focus:ring-rose-400'
+                                : 'border-slate-200 focus:ring-teal-500'
+                            }`}
                           />
                         </div>
+                        {phoneError && (
+                          <p role="alert" data-testid="modal-register-phone-error" className="mt-1 text-[11px] font-medium text-rose-600 flex items-center gap-1">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500" />
+                            <span>{phoneError}</span>
+                          </p>
+                        )}
                       </div>
                     )}
 
@@ -810,7 +846,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                             : 'Processing...'
                           : guestMode === 'register'
                           ? isVi
-                            ? 'Đăng ký tài khoản mới'
+                            ? 'Đăng ký tài khoản'
                             : 'Create Account'
                           : isVi
                           ? 'Đăng nhập'
