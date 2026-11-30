@@ -1964,7 +1964,7 @@ function AppContent() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
+    <div className="min-h-dvh bg-slate-50 text-slate-900">
       
       {/* Top Header Navbar */}
       <Navbar
@@ -1994,7 +1994,7 @@ function AppContent() {
       )}
 
       {/* Main Container - Mobile Optimized */}
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6 pb-24 sm:pb-8 space-y-4 sm:space-y-5">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-8 space-y-4 sm:space-y-5">
         {!activeTrip ? (
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-8 sm:p-12 text-center max-w-xl mx-auto my-8 space-y-4">
             <div className="w-16 h-16 rounded-2xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center mx-auto shadow-2xs">
@@ -2284,7 +2284,7 @@ function AppContent() {
 
       {/* Mobile Floating '+' Quick-Add FAB */}
       {activeTrip && (
-        <div className="sm:hidden fixed bottom-20 right-4 z-40 flex flex-col items-end gap-2">
+        <div className="sm:hidden fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col items-end gap-2">
           {isQuickAddFabOpen && (
             <div className="flex flex-col items-end gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
               <button

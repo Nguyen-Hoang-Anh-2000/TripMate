@@ -298,8 +298,8 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={isVi ? 'Tìm quán, địa chỉ, ghi chú...' : 'Search name, address, notes...'}
-              className="w-full text-xs pl-8 pr-7 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
+              aria-label={isVi ? 'Tìm địa điểm' : 'Search places'}
+              className="w-full text-xs pl-8 pr-7 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
             />
             {searchQuery && (
               <button
@@ -398,7 +398,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                         type="text"
                         value={citySearchInput}
                         onChange={(e) => setCitySearchInput(e.target.value)}
-                        placeholder={isVi ? 'Tìm thành phố...' : 'Search city...'}
+                        aria-label={isVi ? 'Tìm thành phố' : 'Search city'}
                         className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
                       />
                       <button
@@ -685,7 +685,6 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                     required
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    placeholder={isVi ? 'VD: Cà phê Hoàng Hôn Chiều, Bánh khọt...' : 'e.g. Sunset Cafe, Shibuya Sky...'}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500 bg-white"
                   />
                 </div>
@@ -723,7 +722,6 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                         required
                         value={formNewCity}
                         onChange={(e) => setFormNewCity(e.target.value)}
-                        placeholder={isVi ? 'VD: Nha Trang, Phú Quốc...' : 'e.g. Kyoto, London...'}
                         className="w-full text-xs p-2.5 rounded-xl border border-teal-400 bg-teal-50/30 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
                       />
                     </div>
@@ -757,7 +755,6 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                     type="text"
                     value={formAddress}
                     onChange={(e) => setFormAddress(e.target.value)}
-                    placeholder={isVi ? 'VD: Dốc số 9, Trại Mát, Đà Lạt...' : 'Street address, district...'}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500 bg-white"
                   />
                 </div>
@@ -774,7 +771,6 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                       step="any"
                       value={formCost}
                       onChange={(e) => setFormCost(e.target.value)}
-                      placeholder="VD: 50000"
                       className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500 bg-white"
                     />
                   </div>
@@ -827,7 +823,6 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                     type="text"
                     value={formSource}
                     onChange={(e) => setFormSource(e.target.value)}
-                    placeholder={isVi ? 'VD: Bạn bè mách, TikTok, Bác A...' : 'e.g. Friend, TikTok, Local guide...'}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500 bg-white"
                   />
                 </div>
@@ -841,7 +836,6 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                     rows={2}
                     value={formNotes}
                     onChange={(e) => setFormNotes(e.target.value)}
-                    placeholder={isVi ? 'VD: Đi lúc 16h30 ngắm hoàng hôn, nhớ thử bánh tráng...' : 'e.g. Best sunset view at 4:30 PM...'}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500 bg-white"
                   />
                 </div>
@@ -958,7 +952,6 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                     type="text"
                     value={scheduleTime}
                     onChange={(e) => setScheduleTime(e.target.value)}
-                    placeholder="VD: 09:00 AM, 16:30 PM..."
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
                   />
                 </div>

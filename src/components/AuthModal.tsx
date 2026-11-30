@@ -445,7 +445,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                           required
                           value={currentPassword}
                           onChange={(e) => setCurrentPassword(e.target.value)}
-                          placeholder={isVi ? 'Nhập mật khẩu hiện tại' : 'Enter current password'}
                           className="w-full pl-9 pr-9 py-2.5 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
                           autoFocus
                         />
@@ -492,7 +491,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                         maxLength={64}
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder={isVi ? 'Tối thiểu 6 ký tự' : 'Minimum 6 characters'}
                         className="w-full pl-9 pr-9 py-2.5 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
                       />
                       <button
@@ -518,7 +516,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                         maxLength={64}
                         value={confirmNewPassword}
                         onChange={(e) => setConfirmNewPassword(e.target.value)}
-                        placeholder={isVi ? 'Nhập lại mật khẩu mới' : 'Re-enter new password'}
                         className="w-full pl-9 pr-9 py-2.5 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
                       />
                       <button
@@ -724,7 +721,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                               maxLength={150}
                               value={displayName}
                               onChange={(e) => setDisplayName(e.target.value)}
-                              placeholder={isVi ? 'Ví dụ: Nguyễn Văn An' : 'e.g. John Doe'}
                               className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
                             />
                           </div>
@@ -749,7 +745,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                           required
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          placeholder={guestMode === 'register' ? 'ban@example.com' : 'perrynguyen10@gmail.com'}
                           className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
                         />
                       </div>
@@ -775,7 +770,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                               const res = validateOptionalPhoneNumber(phone);
                               setPhoneError(res.valid ? null : (isVi ? res.errorVi! : res.errorEn!));
                             }}
-                            placeholder="0901234567"
                             className={`w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-hidden focus:ring-2 ${
                               phoneError
                                 ? 'border-rose-400 focus:ring-rose-400'
@@ -820,7 +814,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                           maxLength={64}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          placeholder={isVi ? 'Nhập mật khẩu' : 'Enter password'}
                           className="w-full pl-9 pr-9 py-2 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
                         />
                         <button

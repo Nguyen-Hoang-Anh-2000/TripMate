@@ -300,7 +300,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                       autoFocus
                       value={categorySearchQuery}
                       onChange={(e) => setCategorySearchQuery(e.target.value)}
-                      placeholder={isVi ? 'Tìm phân loại...' : 'Search categories...'}
+                      aria-label={isVi ? 'Tìm phân loại' : 'Search categories'}
                       className="w-full text-xs pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
                     />
                   </div>
@@ -570,11 +570,6 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                 <input
                   type="text"
                   autoFocus
-                  placeholder={
-                    isVi
-                      ? 'Ví dụ: Sạc dự phòng, Áo khoác ấm, Hộ chiếu, Kem chống nắng...'
-                      : 'e.g. Power bank, Warm jacket, Passport, Sunscreen...'
-                  }
                   value={newItemName}
                   onChange={(e) => {
                     setNewItemName(e.target.value);

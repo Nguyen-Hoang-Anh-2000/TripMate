@@ -647,7 +647,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                         required
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
-                        placeholder={isVi ? 'Nhập mật khẩu hiện tại' : 'Enter current password'}
                         className="w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
                       />
                       <button
@@ -693,7 +692,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                       maxLength={64}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder={isVi ? 'Tối thiểu 6 ký tự' : 'Minimum 6 characters'}
                       className="w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
                     />
                     <button
@@ -719,7 +717,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                       maxLength={64}
                       value={confirmNewPassword}
                       onChange={(e) => setConfirmNewPassword(e.target.value)}
-                      placeholder={isVi ? 'Nhập lại mật khẩu mới' : 'Re-enter new password'}
                       className="w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
                     />
                     <button

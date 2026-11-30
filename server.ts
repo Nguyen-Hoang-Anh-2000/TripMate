@@ -3,6 +3,8 @@ import path from 'path';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 import {
   mergeSavedAndGeneratedIntoDays,
+  normalizeAndEnforceAiDays,
+  buildFullDayCandidatePool,
   convertCurrencyApprox,
   computePraiseScore,
   rankSavedPlacesForTrip,
@@ -144,6 +146,7 @@ async function generateWithModelFallback(
     config?: Record<string, any>;
     timeoutMs?: number;
     allowThinking?: boolean;
+    thinkingLevel?: ThinkingLevel;
   }
 ) {
   const totalBudgetMs = Math.max(1500, params.timeoutMs ?? 9000);
@@ -168,13 +171,16 @@ async function generateWithModelFallback(
 
     const perModelBudgetMs =
       i === 0 && GEMINI_MODEL_CHAIN.length > 1
-        ? Math.min(remainingMs, Math.max(3000, Math.floor(totalBudgetMs * 0.65)))
+        ? Math.min(remainingMs, Math.max(3000, Math.floor(totalBudgetMs * 0.7)))
         : remainingMs;
 
     const baseConfig = params.config ? { ...params.config } : {};
     if (params.allowThinking) {
       baseConfig.thinkingConfig = {
-        thinkingLevel: model === 'gemini-4-hydrogen' ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL,
+        thinkingLevel:
+          model === 'gemini-4-hydrogen'
+            ? (params.thinkingLevel ?? ThinkingLevel.LOW)
+            : ThinkingLevel.MINIMAL,
       };
     } else {
       delete baseConfig.thinkingConfig;
@@ -609,10 +615,18 @@ function buildCuratedCandidatesForFallback(
   destination: string,
   currency: string,
   language: string,
-  variation: number = 0
+  variation: number = 0,
+  durationDays: number = 3
 ): RankedPlaceCandidate[] {
   const isVi = language === 'vi';
   const matched = matchDestinationProfile(destination);
+  const fullDayPool = buildFullDayCandidatePool({
+    destination,
+    durationDays,
+    currency,
+    language,
+    variation,
+  });
 
   if (matched) {
     const items = matched.highlights.map((h, idx) => {
@@ -631,12 +645,12 @@ function buildCuratedCandidatesForFallback(
         isFromSavedPlaces: false,
       } satisfies RankedPlaceCandidate;
     });
-    // Rotate secondary ties lightly on variation while keeping rating-desc order dominant
-    if (variation > 0 && items.length > 2) {
-      const shift = variation % items.length;
-      return [...items.slice(shift), ...items.slice(0, shift)];
-    }
-    return items;
+    // Rotate secondary ties lightly on variation while keeping curated highlights + fullDayPool depth
+    const rotated =
+      variation > 0 && items.length > 2
+        ? [...items.slice(variation % items.length), ...items.slice(0, variation % items.length)]
+        : items;
+    return [...rotated, ...fullDayPool];
   }
 
   // Rich generic high-rated candidate pool covering all interest categories for any global destination
@@ -756,11 +770,11 @@ function buildCuratedCandidatesForFallback(
     } satisfies RankedPlaceCandidate;
   });
 
-  if (variation > 0 && pool.length > 2) {
-    const shift = (variation * 2) % pool.length;
-    return [...pool.slice(shift), ...pool.slice(0, shift)];
-  }
-  return pool;
+  const rotatedPool =
+    variation > 0 && pool.length > 2
+      ? [...pool.slice((variation * 2) % pool.length), ...pool.slice(0, (variation * 2) % pool.length)]
+      : pool;
+  return [...rotatedPool, ...fullDayPool];
 }
 
 function generateFallbackItinerary(
@@ -796,7 +810,7 @@ function generateFallbackItinerary(
       ? budgetAmount
       : convertCurrencyApprox(daysCount * 80, 'USD', currency);
 
-  const extraCandidates = buildCuratedCandidatesForFallback(destination, currency, language, variation);
+  const extraCandidates = buildCuratedCandidatesForFallback(destination, currency, language, variation, daysCount);
 
   const merged = mergeSavedAndGeneratedIntoDays({
     destination,
@@ -1019,7 +1033,7 @@ app.post('/api/gemini/generate-itinerary', async (req, res) => {
             .join('\n')
         : 'None';
 
-    const prompt = `Create a realistic, well-paced ${cleanDuration}-day travel itinerary for "${cleanDestination}" (4 activities per day).
+    const prompt = `Design a smart, geographically cohesive, full-day ${cleanDuration}-day travel itinerary for "${cleanDestination}".
 Traveler Profile:
 - Travel Style: ${cleanTravelStyle}
 - Group Type: ${cleanGroupType}
@@ -1031,19 +1045,25 @@ Traveler Profile:
 User's Existing Saved Places for "${cleanDestination}" (already sorted by highest stars & praise):
 ${savedSummaryText}
 
-STRICT PLANNING RULES:
-1. First prioritize and schedule the User's Saved Places above into appropriate daily time slots (morning/lunch/afternoon/evening) with isFromSavedPlaces=true.
-2. Whenever Saved Places are NOT enough to fill all ${cleanDuration * 4} slots, automatically generate real, authentic, non-duplicate places in "${cleanDestination}" that are NOT in the Saved Places list (isFromSavedPlaces=false).
-3. CRITICAL RANKING FOR AUTO-GENERATED PLACES: Choose ONLY real places with the HIGHEST star ratings & most-praised traveler reviews, ordered/prioritized from highest rating (e.g. 5.0★ -> 4.9★ -> 4.8★ -> 4.7★) downward! Mention why travelers praise each place in "notes".
-4. Match the traveler's Selected Interests (${cleanInterests.join(', ') || 'all highlights'}) and Travel Style (${cleanTravelStyle}).
-5. BUDGET COMPLIANCE: Keep the sum of all estimatedCost across all days strictly within ${cleanBudget ? `${cleanBudget} ${cleanCurrency}` : 'a reasonable budget'}. Use ${cleanCurrency} numbers for estimatedCost.`;
+CRITICAL SMART PLANNING & FULL-DAY COVERAGE RULES:
+1. STRICT MINIMUM ACTIVITIES PER DAY: EVERY SINGLE DAY from Day 1 to Day ${cleanDuration} MUST contain 3 to 4 distinct activities (NEVER fewer than 3 activities on any day!) spanning the FULL DAY:
+   - Morning (e.g., 08:00 AM - 10:30 AM): sightseeing, sunrise spot, or local breakfast + coffee
+   - Midday / Lunch (e.g., 12:00 PM - 01:30 PM): authentic local specialty meal suited to ${cleanGroupType}
+   - Afternoon (e.g., 02:30 PM - 05:00 PM): cultural attraction, nature, museum, scenic cafe, or hands-on activity
+   - Evening (e.g., 06:30 PM - 09:00 PM): sunset dinner, night market, waterfront stroll, or evening experience
+2. SMART GEOGRAPHIC CLUSTERING & PACING: Group nearby spots in the same district/route on the same day to avoid backtracking. Alternate energetic activities with relaxed dining/cafe breaks tailored to "${cleanTravelStyle}" and "${cleanGroupType}". Never repeat the same venue or two heavy meals back-to-back.
+3. SAVED PLACES PRIORITY: First schedule the User's Saved Places above into fitting time slots with isFromSavedPlaces=true.
+4. HIGHEST-RATED AUTO-FILL: Fill remaining slots up to 3–4 activities per day (total ${cleanDuration * 3} to ${cleanDuration * 4} activities) with REAL, authentic, non-duplicate places in "${cleanDestination}" ordered from highest traveler ratings (5.0★ -> 4.9★ -> 4.8★ -> 4.7★).
+5. ACTIONABLE INSIDER NOTES & MEANINGFUL DAY TITLES: Give each day a descriptive theme title (e.g. district/theme) and write practical insider tips in "notes" (signature dish to order, ideal arrival time, photo tip, or transport tip).
+6. BUDGET COMPLIANCE: Keep the sum of all estimatedCost across all days within ${cleanBudget ? `${cleanBudget} ${cleanCurrency}` : 'a reasonable budget'} using ${cleanCurrency} numbers.`;
 
     const { response } = await generateWithModelFallback(ai, {
       contents: prompt,
-      allowThinking: false,
-      timeoutMs: 8500,
+      allowThinking: true,
+      thinkingLevel: ThinkingLevel.LOW,
+      timeoutMs: 14000,
       config: {
-        systemInstruction: `You are an expert global travel curator and logistics planner. ${langInstruction}`,
+        systemInstruction: `You are an expert global travel curator and logistics planner who designs realistic, geographically clustered, full-day itineraries with zero sparse days. ${langInstruction}`,
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -1093,35 +1113,17 @@ STRICT PLANNING RULES:
     const jsonResult = JSON.parse(resultText);
 
     if (jsonResult && jsonResult.days && Array.isArray(jsonResult.days) && jsonResult.days.length > 0) {
-      // Extract all AI activities into RankedPlaceCandidate pool so we guarantee:
-      // 1) Top-rated saved places are ALWAYS included first
-      // 2) Auto-generated extras are deduplicated, strictly sorted highest-star & most-praised downward, and budget-fitted
-      const aiCandidates: RankedPlaceCandidate[] = [];
-      for (const day of jsonResult.days) {
-        if (!Array.isArray(day.activities)) continue;
-        for (const act of day.activities) {
-          const rating = Math.min(5, Math.max(1, Number(act.rating) || 4.7));
-          const notes = String(act.notes || '');
-          aiCandidates.push({
-            name: String(act.title || ''),
-            locationName: String(act.locationName || cleanDestination),
-            category: (['sightseeing', 'food', 'stay', 'transport', 'activity', 'shopping'].includes(act.category)
-              ? act.category
-              : 'sightseeing') as RankedPlaceCandidate['category'],
-            estimatedCost: Math.max(0, Number(act.estimatedCost) || 0),
-            currency: cleanCurrency,
-            rating,
-            notes,
-            praiseScore: computePraiseScore(notes, 'AI Top Reviewed', rating),
-            isFromSavedPlaces: rankedSaved.some((s) => areSimilarPlaceNames(s.name, String(act.title || ''))),
-            ...(typeof act.lat === 'number' ? { lat: act.lat } : {}),
-            ...(typeof act.lng === 'number' ? { lng: act.lng } : {}),
-          });
-        }
-      }
-
-      const curatedExtras = buildCuratedCandidatesForFallback(cleanDestination, cleanCurrency, lang, Number(variation) || 0);
-      const merged = mergeSavedAndGeneratedIntoDays({
+      const curatedExtras = buildCuratedCandidatesForFallback(
+        cleanDestination,
+        cleanCurrency,
+        lang,
+        Number(variation) || 0,
+        cleanDuration
+      );
+      // Preserve AI's intelligent per-day clustering, day titles, exact times & notes
+      // while enforcing saved places priority, full-day coverage (Morning/Midday-Afternoon/Evening), and >=3 activities/day
+      const normalized = normalizeAndEnforceAiDays({
+        aiDays: jsonResult.days,
         destination: cleanDestination,
         durationDays: cleanDuration,
         currency: cleanCurrency,
@@ -1130,18 +1132,19 @@ STRICT PLANNING RULES:
         travelStyle: cleanTravelStyle,
         language: lang,
         savedPlaces: cleanSavedPlaces,
-        extraCandidates: [...aiCandidates, ...curatedExtras],
+        extraCandidates: curatedExtras,
+        variation: Number(variation) || 0,
       });
 
       const payload = {
         destinationTitle: jsonResult.destinationTitle || cleanDestination,
         country: jsonResult.country || (lang === 'vi' ? 'Việt Nam' : 'Global'),
         overallSummary: jsonResult.overallSummary || '',
-        recommendedBudgetTotal: cleanBudget || jsonResult.recommendedBudgetTotal || merged.totalEstimatedCost,
-        days: merged.days,
-        usedSavedCount: merged.usedSavedCount,
-        autoGeneratedCount: merged.autoGeneratedCount,
-        totalEstimatedCost: merged.totalEstimatedCost,
+        recommendedBudgetTotal: cleanBudget || jsonResult.recommendedBudgetTotal || normalized.totalEstimatedCost,
+        days: normalized.days,
+        usedSavedCount: normalized.usedSavedCount,
+        autoGeneratedCount: normalized.autoGeneratedCount,
+        totalEstimatedCost: normalized.totalEstimatedCost,
         isAiGenerated: true,
         usedFallback: false,
       };

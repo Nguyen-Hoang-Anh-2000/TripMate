@@ -7,6 +7,9 @@ import { formatMoney } from '../src/utils/formatCurrency';
 import { getLocalDateString } from '../src/utils/dateUtils';
 import {
   mergeSavedAndGeneratedIntoDays,
+  normalizeAndEnforceAiDays,
+  buildFullDayCandidatePool,
+  classifyDayPeriod,
   rankSavedPlacesForTrip,
   areSimilarPlaceNames,
   RankedPlaceCandidate,
@@ -1263,7 +1266,8 @@ describe('UI Regression & Security Rules Verification', () => {
     assert.ok(newTripModal.includes("isVi ? 'Thành viên' : 'Members'"));
     assert.ok(!newTripModal.includes('Chọn thành viên mời tham gia'));
     assert.ok(newTripModal.includes('new-trip-invite-member-input'));
-    assert.ok(newTripModal.includes('Tên, email hoặc SĐT bạn đồng hành...'));
+    assert.ok(newTripModal.includes('Tên, email hoặc SĐT bạn đồng hành'));
+    assert.ok(!newTripModal.includes('placeholder='));
     assert.ok(!newTripModal.includes("'Thêm vào danh sách'"));
     assert.ok(!newTripModal.includes("isVi ? 'Xong' : 'Done'"));
     assert.ok(!newTripModal.includes("'Xóa chọn'"));
@@ -1645,7 +1649,7 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(rules.includes("affectedKeys().hasOnly(['status', 'readAt'])"));
   });
 
-  test('TC-REL-09 (TC-37 / REM-01): AIItineraryModal & server.ts có deadline cứng không treo loading > 11s', async () => {
+  test('TC-REL-09 (TC-37 / REM-01): AIItineraryModal & server.ts có deadline cứng không treo loading > 16.5s', async () => {
     const modalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AIItineraryModal.tsx'), 'utf8');
     const serverSrc = fs.readFileSync(path.join(ROOT_DIR, 'server.ts'), 'utf8');
     assert.ok(modalSrc.includes('isGeneratingRef'));
@@ -1653,8 +1657,8 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(modalSrc.includes('AbortController'));
     assert.ok(modalSrc.includes('disabled={loading}'));
     assert.ok(serverSrc.includes('totalBudgetMs'));
-    assert.ok(serverSrc.includes('allowThinking: false'));
-    assert.ok(serverSrc.includes('timeoutMs: 8500'));
+    assert.ok(serverSrc.includes('thinkingLevel: ThinkingLevel.LOW'));
+    assert.ok(serverSrc.includes('timeoutMs: 14000'));
 
     const t0 = Date.now();
     const res = await fetch(`${BASE_URL}/api/gemini/generate-itinerary`, {
@@ -1670,7 +1674,7 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     });
     const elapsed = Date.now() - t0;
     assert.equal(res.status, 200);
-    assert.ok(elapsed < 10500, `Expected itinerary generation under 10.5s, got ${elapsed}ms`);
+    assert.ok(elapsed < 16500, `Expected itinerary generation under 16.5s, got ${elapsed}ms`);
   });
 
   test('TC-REL-10 (TC-40 & TC-41): ERR-API-413 >4MB trên live server & ERR-API-429 rate limit 60 req/phút trên server.ts', async () => {
@@ -1873,7 +1877,7 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
 
   test('TC-REL-14 (TC-51 / REM-03 & TC-54 / REM-05): NewTripModal luôn hiện nút thêm ngoại tuyến & sạch lỗi chính tả Sạc nhanh thoại / Mền Đông', () => {
     const newTripSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/NewTripModal.tsx'), 'utf8');
-    assert.ok(newTripSrc.includes('Tên, email hoặc SĐT bạn đồng hành...'));
+    assert.ok(newTripSrc.includes('new-trip-invite-member-input'));
     assert.ok(newTripSrc.includes('làm thành viên ngoại tuyến'));
     assert.ok(newTripSrc.includes('handleAddOfflineInvitee(memberSearchTerm'));
 
@@ -2531,6 +2535,146 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(expenseSrc.includes('showQuickFxConverter'));
     assert.ok(appSrc.includes('originalAmount: item.originalAmount'));
   });
+
+  test('TC-UX-MOBILE-01: Mobile bottom nav sát đáy màn hình & input/textarea/select không tự zoom phình to trên mobile', () => {
+    const htmlSrc = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/index.css'), 'utf8');
+    const tabBarSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SwipeableTabBar.tsx'), 'utf8');
+
+    assert.ok(htmlSrc.includes('viewport-fit=cover'));
+    assert.ok(htmlSrc.includes('maximum-scale=1.0'));
+    assert.ok(htmlSrc.includes('interactive-widget=resizes-content'));
+
+    assert.ok(cssSrc.includes('font-size: 16px !important'));
+    assert.ok(cssSrc.includes('touch-action: manipulation'));
+    assert.ok(cssSrc.includes('overflow-x: clip'));
+
+    assert.ok(tabBarSrc.includes('createPortal(\n            <nav'));
+    assert.ok(tabBarSrc.includes('fixed bottom-0 left-0 right-0'));
+  });
+
+  test('TC-AI-PREVIEW-SELECT-01: AIItineraryModal Bước 2 cho phép bỏ chọn hoặc xóa bớt từng hoạt động, đồ đạc, địa điểm & vé trước khi áp dụng', () => {
+    const aiModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AIItineraryModal.tsx'), 'utf8');
+    assert.ok(aiModalSrc.includes('excludedActivityIds'));
+    assert.ok(aiModalSrc.includes('excludedPackingIds'));
+    assert.ok(aiModalSrc.includes('excludedPlaceIds'));
+    assert.ok(aiModalSrc.includes('excludedDocumentIds'));
+    assert.ok(aiModalSrc.includes('handleRemoveActivity'));
+    assert.ok(aiModalSrc.includes('handleRemovePackingItem'));
+    assert.ok(aiModalSrc.includes('handleRemoveSavedPlace'));
+    assert.ok(aiModalSrc.includes('handleRemoveDocument'));
+    assert.ok(aiModalSrc.includes('handleToggleAllDayActivities'));
+    assert.ok(aiModalSrc.includes('handleToggleAllPacking'));
+    assert.ok(aiModalSrc.includes('filteredDays'));
+    assert.ok(aiModalSrc.includes('filteredPacking'));
+    assert.ok(aiModalSrc.includes('totalSelectedAcrossTabs'));
+  });
+
+  test('TC-UX-NO-PLACEHOLDER-01: Toàn bộ ứng dụng và modal tạo chuyến đi không còn placeholder', () => {
+    const componentsDir = path.join(ROOT_DIR, 'src/components');
+    const componentFiles = fs.readdirSync(componentsDir).filter((f) => f.endsWith('.tsx'));
+    for (const file of componentFiles) {
+      const content = fs.readFileSync(path.join(componentsDir, file), 'utf8');
+      assert.ok(!/\bplaceholder\s*=/.test(content), `${file} still contains a placeholder= attribute`);
+    }
+    const comboSrc = fs.readFileSync(path.join(componentsDir, 'InterestsComboSelect.tsx'), 'utf8');
+    assert.ok(!comboSrc.includes('Chọn sở thích cho chuyến đi'));
+  });
+
+  test('TC-AI-SMART-FULLDAY-01: AI sinh lịch trình thông minh với ít nhất 3 hoạt động/ngày phủ đủ Sáng - Trưa/Chiều - Tối', () => {
+    // 1. Sparse AI response (Day 2 has only 1 morning activity, Day 3 empty) -> normalizeAndEnforceAiDays backfills to >=3 full-day activities/day
+    const sparseAiDays = [
+      {
+        dayNumber: 1,
+        title: 'Ngày 1: Trung tâm & Hồ Xuân Hương',
+        summary: 'Khám phá trung tâm',
+        activities: [
+          { time: '08:30 AM', title: 'Hồ Xuân Hương', locationName: 'Đà Lạt', category: 'sightseeing', estimatedCost: 0, rating: 4.9, notes: 'Dạo hồ buổi sáng' },
+          { time: '12:00 PM', title: 'Bánh ướt lòng gà Trang', locationName: 'Đà Lạt', category: 'food', estimatedCost: 80000, rating: 4.8, notes: 'Đặc sản trưa' },
+          { time: '07:00 PM', title: 'Chợ Đêm Đà Lạt', locationName: 'Đà Lạt', category: 'shopping', estimatedCost: 150000, rating: 4.7, notes: 'Ăn vặt tối' },
+        ],
+      },
+      {
+        dayNumber: 2,
+        title: 'Ngày 2: Đồi chè Cầu Đất & Thung lũng',
+        summary: 'Săn mây',
+        activities: [
+          { time: '07:30 AM', title: 'Đồi Chè Cầu Đất', locationName: 'Xuân Trường, Đà Lạt', category: 'sightseeing', estimatedCost: 50000, rating: 5.0, notes: 'Săn mây bình minh' },
+        ],
+      },
+      {
+        dayNumber: 3,
+        title: 'Ngày 3: Thư giãn & Tạm biệt',
+        summary: '',
+        activities: [],
+      },
+    ];
+
+    const normalized = normalizeAndEnforceAiDays({
+      aiDays: sparseAiDays,
+      destination: 'Đà Lạt',
+      durationDays: 3,
+      currency: 'VND',
+      budgetAmount: 3000000,
+      language: 'vi',
+      savedPlaces: [
+        {
+          id: 'sp_saved_dalat',
+          cityName: 'Đà Lạt',
+          name: 'Quán Lẩu gà lá é Tao Ngộ',
+          category: 'food',
+          rating: 4.9,
+          estimatedCost: 250000,
+          currency: 'VND',
+          notes: 'Lẩu gà lá é ngon nức tiếng',
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    });
+
+    assert.equal(normalized.days.length, 3);
+    assert.equal(normalized.days[0].title, 'Ngày 1: Trung tâm & Hồ Xuân Hương');
+    assert.equal(normalized.days[1].title, 'Ngày 2: Đồi chè Cầu Đất & Thung lũng');
+    for (const day of normalized.days) {
+      assert.ok(day.activities.length >= 3, `Day ${day.dayNumber} must have at least 3 activities, got ${day.activities.length}`);
+      const periods = new Set(day.activities.map((a) => classifyDayPeriod(a.time)));
+      assert.ok(periods.has('morning'), `Day ${day.dayNumber} missing morning activity`);
+      assert.ok(periods.has('midday') || periods.has('afternoon'), `Day ${day.dayNumber} missing midday/afternoon activity`);
+      assert.ok(periods.has('evening'), `Day ${day.dayNumber} missing evening activity`);
+    }
+    const allTitles = normalized.days.flatMap((d) => d.activities.map((a) => a.title));
+    assert.ok(allTitles.some((t) => t.includes('Lẩu gà lá é')));
+
+    // 2. Multi-day (5-day) fallback merge still guarantees >= 3 activities/day with full-day coverage
+    const pool = buildFullDayCandidatePool({
+      destination: 'Nha Trang',
+      durationDays: 5,
+      currency: 'VND',
+      language: 'vi',
+    });
+    const merged5Days = mergeSavedAndGeneratedIntoDays({
+      destination: 'Nha Trang',
+      durationDays: 5,
+      currency: 'VND',
+      budgetAmount: 8000000,
+      language: 'vi',
+      savedPlaces: [],
+      extraCandidates: pool,
+    });
+    assert.equal(merged5Days.days.length, 5);
+    for (const day of merged5Days.days) {
+      assert.ok(day.activities.length >= 3, `5-day fallback Day ${day.dayNumber} should have >= 3 activities, got ${day.activities.length}`);
+      const periods = new Set(day.activities.map((a) => classifyDayPeriod(a.time)));
+      assert.ok(periods.has('morning'));
+      assert.ok(periods.has('midday') || periods.has('afternoon'));
+      assert.ok(periods.has('evening'));
+    }
+
+    // 3. Server & Modal wiring checks
+    const serverSrc = fs.readFileSync(path.join(ROOT_DIR, 'server.ts'), 'utf8');
+    const modalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AIItineraryModal.tsx'), 'utf8');
+    assert.ok(serverSrc.includes('normalizeAndEnforceAiDays'));
+    assert.ok(serverSrc.includes('ThinkingLevel.LOW'));
+    assert.ok(modalSrc.includes('buildFullDayCandidatePool'));
+  });
 });
-
-

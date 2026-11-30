@@ -342,59 +342,62 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
       {/* Fixed Thumb-Friendly 5-Tab Mobile Bottom Navigation Bar (only for main navigation) */}
       {variant === 'navigation' && (
         <>
-          <nav
-            aria-label="Mobile navigation"
-            className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)] select-none"
-          >
-            <div className="grid grid-cols-5 items-stretch h-16 px-1">
-              {mobilePrimaryTabs.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
+          {typeof document !== 'undefined' && createPortal(
+            <nav
+              aria-label="Mobile navigation"
+              className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)] select-none"
+            >
+              <div className="grid grid-cols-5 items-stretch h-14 px-1">
+                {mobilePrimaryTabs.map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setIsMoreOpen(false);
+                        onSelectTab(tab.id);
+                      }}
+                      className={`relative flex flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 transition-colors cursor-pointer min-w-0 min-h-[44px] ${
+                        isActive ? 'text-teal-700 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
+                      }`}
+                    >
+                      {isActive && (
+                        <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-teal-600" />
+                      )}
+                      <span className={`transition-transform ${isActive ? 'text-teal-600 scale-110' : 'text-slate-400'}`}>
+                        {tab.icon}
+                      </span>
+                      <span className="text-[10px] leading-tight truncate max-w-full">
+                        {tab.mobileLabel || tab.label}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                {mobileMoreTabs.length > 0 && (
                   <button
-                    key={tab.id}
                     type="button"
-                    onClick={() => {
-                      setIsMoreOpen(false);
-                      onSelectTab(tab.id);
-                    }}
-                    className={`relative flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors cursor-pointer min-w-0 min-h-[44px] ${
-                      isActive ? 'text-teal-700 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
+                    onClick={() => setIsMoreOpen((prev) => !prev)}
+                    className={`relative flex flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 transition-colors cursor-pointer min-w-0 min-h-[44px] ${
+                      isMoreActive || isMoreOpen ? 'text-teal-700 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
                     }`}
                   >
-                    {isActive && (
+                    {(isMoreActive || isMoreOpen) && (
                       <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-teal-600" />
                     )}
-                    <span className={`transition-transform ${isActive ? 'text-teal-600 scale-110' : 'text-slate-400'}`}>
-                      {tab.icon}
+                    <span className={`transition-transform ${isMoreActive || isMoreOpen ? 'text-teal-600 scale-110' : 'text-slate-400'}`}>
+                      <MoreHorizontal className="w-4 h-4" />
                     </span>
                     <span className="text-[10px] leading-tight truncate max-w-full">
-                      {tab.mobileLabel || tab.label}
+                      {isVi ? 'Thêm' : 'More'}
                     </span>
                   </button>
-                );
-              })}
-
-              {mobileMoreTabs.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setIsMoreOpen((prev) => !prev)}
-                  className={`relative flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors cursor-pointer min-w-0 min-h-[44px] ${
-                    isMoreActive || isMoreOpen ? 'text-teal-700 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
-                  }`}
-                >
-                  {(isMoreActive || isMoreOpen) && (
-                    <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-teal-600" />
-                  )}
-                  <span className={`transition-transform ${isMoreActive || isMoreOpen ? 'text-teal-600 scale-110' : 'text-slate-400'}`}>
-                    <MoreHorizontal className="w-4 h-4" />
-                  </span>
-                  <span className="text-[10px] leading-tight truncate max-w-full">
-                    {isVi ? 'Thêm' : 'More'}
-                  </span>
-                </button>
-              )}
-            </div>
-          </nav>
+                )}
+              </div>
+            </nav>,
+            document.body
+          )}
 
           {/* Mobile "Thêm" Bottom Sheet Drawer for Travel Vault & Packing List */}
           {isMoreOpen && typeof document !== 'undefined' && createPortal(
@@ -403,7 +406,7 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
               onClick={() => setIsMoreOpen(false)}
             >
               <div
-                className="bg-white rounded-t-3xl border-t border-slate-200 shadow-2xl p-4 pb-8 space-y-2.5 animate-in slide-in-from-bottom-6 duration-200"
+                className="bg-white rounded-t-3xl border-t border-slate-200 shadow-2xl p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-2.5 animate-in slide-in-from-bottom-6 duration-200"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-1" />

@@ -238,7 +238,6 @@ export const PackingCategorySettingsModal: React.FC<PackingCategorySettingsModal
                   <input
                     type="text"
                     required
-                    placeholder={isVi ? 'Ví dụ: Đồ bơi, Mỹ phẩm...' : 'e.g. Swimwear, Cosmetics...'}
                     value={newNameVi}
                     onChange={(e) => setNewNameVi(e.target.value)}
                     className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -250,7 +249,6 @@ export const PackingCategorySettingsModal: React.FC<PackingCategorySettingsModal
                   </label>
                   <input
                     type="text"
-                    placeholder={isVi ? 'Ví dụ: Swimwear' : 'e.g. Swimwear'}
                     value={newNameEn}
                     onChange={(e) => setNewNameEn(e.target.value)}
                     className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden"

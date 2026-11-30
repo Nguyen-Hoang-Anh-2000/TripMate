@@ -81,7 +81,7 @@ export const InterestsComboSelect: React.FC<InterestsComboSelectProps> = ({
 
   const summaryText = useMemo(() => {
     if (selectedOptions.length === 0) {
-      return placeholder || (isVi ? 'Chọn sở thích cho chuyến đi...' : 'Select trip interests...');
+      return '';
     }
     if (selectedOptions.length <= 2) {
       return selectedOptions.map((o) => (isVi ? o.labelVi : o.labelEn)).join(', ');
@@ -130,11 +130,7 @@ export const InterestsComboSelect: React.FC<InterestsComboSelectProps> = ({
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <Sparkles className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-          <span
-            className={`truncate ${
-              selectedOptions.length > 0 ? 'text-slate-800 font-medium' : 'text-slate-400'
-            }`}
-          >
+          <span className="truncate text-slate-800 font-medium">
             {summaryText}
           </span>
         </div>
@@ -162,7 +158,7 @@ export const InterestsComboSelect: React.FC<InterestsComboSelectProps> = ({
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={isVi ? 'Tìm sở thích (vd: ẩm thực, thiên nhiên...)' : 'Search interests...'}
+                aria-label={isVi ? 'Tìm sở thích' : 'Search interests'}
                 className="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-teal-500"
               />
               {searchTerm && (

@@ -231,7 +231,6 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder={isVi ? 'Ví dụ: Cà phê & Trà' : 'e.g. Coffee & Tea'}
                     value={newNameVi}
                     onChange={(e) => setNewNameVi(e.target.value)}
                     className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -243,7 +242,6 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
                   </label>
                   <input
                     type="text"
-                    placeholder={isVi ? 'Ví dụ: Coffee & Tea' : 'e.g. Coffee & Tea'}
                     value={newNameEn}
                     onChange={(e) => setNewNameEn(e.target.value)}
                     className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden"

@@ -930,7 +930,7 @@ export const AIAssistantChat: React.FC<AIAssistantChatProps> = ({
         </button>
         <input
           type="text"
-          placeholder={t('aiChat.inputPlaceholder')}
+          aria-label={t('aiChat.title')}
           value={inputMsg}
           onChange={(e) => setInputMsg(e.target.value)}
           className="flex-1 text-sm sm:text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden min-w-0"

@@ -2451,7 +2451,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                     <input
                       type="text"
                       required
-                      placeholder={isVi ? 'Ví dụ: Ăn trưa lẩu gà hoặc Vé tàu Shinkansen' : 'e.g. Lunch or Train Ticket'}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden"
@@ -2468,7 +2467,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                         step="any"
                         min="0"
                         required
-                        placeholder={addInputCurrency === 'VND' ? '100000' : '50'}
                         value={addInputAmount}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -2707,7 +2705,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                             <input
                               type="text"
-                              placeholder={isVi ? 'Tìm người tham gia...' : 'Search participants...'}
+                              aria-label={isVi ? 'Tìm người tham gia' : 'Search participants'}
                               value={addSplitWithSearch}
                               onChange={(e) => setAddSplitWithSearch(e.target.value)}
                               className="w-full pl-8 pr-3 py-1.5 text-xs bg-white rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
@@ -2809,7 +2807,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                                               }));
                                               setAddFormError(null);
                                             }}
-                                            placeholder="0"
                                             className="w-16 text-right text-xs font-bold pl-1.5 pr-4 py-1 bg-white border border-teal-300 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-teal-500 text-slate-800"
                                           />
                                           <span className="absolute right-1.5 text-[10px] font-bold text-slate-400 pointer-events-none">%</span>
@@ -2834,7 +2831,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                                             return next;
                                           });
                                         }}
-                                        placeholder="0"
                                         className="w-24 text-right text-xs font-bold px-2 py-1 bg-white border border-teal-300 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-teal-500 text-slate-800"
                                       />
                                     )}
@@ -3033,7 +3029,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 <div className="relative">
                   <input
                     type="text"
-                    placeholder={isVi ? 'Ví dụ: linhchi@tripmate.app hoặc 0912345678' : 'e.g. user@example.com or 0912345678'}
                     value={newMemberContact}
                     onChange={(e) => setNewMemberContact(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -3168,7 +3163,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder={isVi ? 'Ví dụ: Hoàng Long' : 'e.g. John Doe'}
                   value={newMemberName}
                   onChange={(e) => setNewMemberName(e.target.value)}
                   className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -3185,7 +3179,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                     type="number"
                     min="0"
                     step="any"
-                    placeholder="0"
                     value={newMemberContributed}
                     onChange={(e) => setNewMemberContributed(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden font-bold text-slate-800"
@@ -3386,7 +3379,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden font-medium"
-                    placeholder={isVi ? 'Tên chi tiêu' : 'Title'}
                   />
                 </div>
 
@@ -3408,7 +3400,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                         setEditFormError(null);
                       }}
                       className="flex-1 text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden font-bold text-slate-900"
-                      placeholder="100000"
                     />
                     <select
                       aria-label={isVi ? 'Loại tiền tệ sửa chi tiêu' : 'Edit expense currency'}
@@ -3542,7 +3533,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                       <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                       <input
                         type="text"
-                        placeholder={isVi ? 'Tìm người chi...' : 'Search payer...'}
+                        aria-label={isVi ? 'Tìm người chi' : 'Search payer'}
                         value={editPaidBySearch}
                         onChange={(e) => setEditPaidBySearch(e.target.value)}
                         className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
@@ -3732,7 +3723,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                           <input
                             type="text"
-                            placeholder={isVi ? 'Tìm người tham gia...' : 'Search participants...'}
+                            aria-label={isVi ? 'Tìm người tham gia' : 'Search participants'}
                             value={editSplitWithSearch}
                             onChange={(e) => setEditSplitWithSearch(e.target.value)}
                             className="w-full pl-8 pr-3 py-1.5 text-xs bg-white rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
@@ -3839,7 +3830,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                                             }));
                                             setEditFormError(null);
                                           }}
-                                          placeholder="0"
                                           className="w-16 text-right text-xs font-bold pl-1.5 pr-4 py-1 bg-white border border-teal-300 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-teal-500 text-slate-800"
                                         />
                                         <span className="absolute right-1.5 text-[10px] font-bold text-slate-400 pointer-events-none">%</span>
@@ -3864,7 +3854,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                                           return next;
                                         });
                                       }}
-                                      placeholder="0"
                                       className="w-24 text-right text-xs font-bold px-2 py-1 bg-white border border-teal-300 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-teal-500 text-slate-800"
                                     />
                                   )}
@@ -3973,7 +3962,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   rows={2}
                   value={editNote}
                   onChange={(e) => setEditNote(e.target.value)}
-                  placeholder={isVi ? 'Ghi chú thêm về khoản chi tiêu này...' : 'Additional notes...'}
                   className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden resize-none"
                 />
               </div>
@@ -4549,7 +4537,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                         );
                       } catch {}
                     }}
-                    placeholder={isVi ? 'Nhập STK nhận...' : 'Account number...'}
                     className="w-full text-xs p-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:outline-hidden font-mono font-bold"
                   />
                 </div>

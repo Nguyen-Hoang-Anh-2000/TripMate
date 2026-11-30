@@ -152,7 +152,6 @@ export const CompleteActivityModal: React.FC<CompleteActivityModalProps> = ({
                 required
                 value={totalCost}
                 onChange={(e) => setTotalCost(e.target.value)}
-                placeholder="VD: 300000"
                 className="w-full text-base font-extrabold p-2.5 rounded-xl border border-teal-300 bg-white text-teal-950 focus:outline-hidden focus:ring-2 focus:ring-teal-500 pr-14"
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 font-bold text-xs text-teal-700">
@@ -273,7 +272,7 @@ export const CompleteActivityModal: React.FC<CompleteActivityModalProps> = ({
                 rows={2}
                 value={locationReview}
                 onChange={(e) => setLocationReview(e.target.value)}
-                placeholder={isVi ? 'Nhận xét về địa điểm này (quán ngon, dịch vụ tốt, cảnh đẹp... để lưu vào tab Địa Điểm)' : 'Write a quick review to update saved places...'}
+                aria-label={isVi ? 'Đánh giá địa điểm' : 'Location review'}
                 className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
               />
             </div>

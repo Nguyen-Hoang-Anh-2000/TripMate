@@ -186,7 +186,6 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
             <input
               type="text"
               required
-              placeholder={isVi ? 'Ví dụ: Nghỉ dưỡng Đà Lạt 12/2026' : 'e.g., Summer in Tokyo 2026'}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full text-xs p-2.5 sm:p-3 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden transition-all"
@@ -202,7 +201,6 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
               <input
                 type="text"
                 required
-                placeholder={isVi ? 'Ví dụ: Đà Lạt, Vũng Tàu...' : 'e.g., Da Lat, Paris...'}
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
                 className="w-full text-xs p-2.5 sm:p-3 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden transition-all"
@@ -216,7 +214,6 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
               </label>
               <input
                 type="text"
-                placeholder={isVi ? 'Ví dụ: Việt Nam, Nhật Bản...' : 'e.g., Vietnam, Japan...'}
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
                 className="w-full text-xs p-2.5 sm:p-3 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden transition-all"
@@ -261,7 +258,6 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
                 min="0"
                 max="100000000000"
                 step="any"
-                placeholder={isVi ? 'Ví dụ: 500' : 'e.g. 500'}
                 value={budgetTotal}
                 onChange={(e) => {
                   const val = e.target.value;

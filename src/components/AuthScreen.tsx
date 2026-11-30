@@ -309,10 +309,9 @@ export const AuthScreen: React.FC = () => {
                     <input
                       type="text"
                       required
-                      placeholder={isVi ? 'Ví dụ: perrynguyen10@gmail.com' : 'e.g. user@tripmate.app'}
                       value={loginIdentifier}
                       onChange={(e) => setLoginIdentifier(e.target.value)}
-                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
+                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
                     />
                   </div>
                 </div>
@@ -339,10 +338,9 @@ export const AuthScreen: React.FC = () => {
                     <input
                       type={showLoginPassword ? 'text' : 'password'}
                       required
-                      placeholder={isVi ? 'Nhập mật khẩu' : 'Enter password'}
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
-                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
+                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
                     />
                     <button
                       type="button"
@@ -507,10 +505,9 @@ export const AuthScreen: React.FC = () => {
                       type="text"
                       required
                       maxLength={150}
-                      placeholder={isVi ? 'Ví dụ: Hoàng Long' : 'e.g. John Doe'}
                       value={registerName}
                       onChange={(e) => setRegisterName(e.target.value)}
-                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
+                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
                     />
                   </div>
                 </div>
@@ -525,10 +522,9 @@ export const AuthScreen: React.FC = () => {
                       type="email"
                       required
                       maxLength={120}
-                      placeholder={isVi ? 'Ví dụ: hoanglong@example.com' : 'e.g. user@example.com'}
                       value={registerEmail}
                       onChange={(e) => setRegisterEmail(e.target.value)}
-                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
+                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
                     />
                   </div>
                   <p className="text-[10px] text-slate-500 mt-1">
@@ -545,7 +541,6 @@ export const AuthScreen: React.FC = () => {
                     <input
                       type="tel"
                       maxLength={30}
-                      placeholder={isVi ? 'Ví dụ: 0912345678' : 'e.g. 0912345678'}
                       value={registerPhone}
                       onChange={(e) => {
                         setRegisterPhone(e.target.value);
@@ -555,7 +550,7 @@ export const AuthScreen: React.FC = () => {
                         const res = validateOptionalPhoneNumber(registerPhone);
                         setPhoneError(res.valid ? null : (isVi ? res.errorVi! : res.errorEn!));
                       }}
-                      className={`w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border text-white placeholder-slate-500 focus:outline-hidden focus:ring-1 transition-colors min-h-[42px] ${
+                      className={`w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border text-white focus:outline-hidden focus:ring-1 transition-colors min-h-[42px] ${
                         phoneError
                           ? 'border-rose-400 focus:border-rose-400 focus:ring-rose-400'
                           : 'border-white/10 focus:border-teal-400 focus:ring-teal-400'
@@ -581,10 +576,9 @@ export const AuthScreen: React.FC = () => {
                       required
                       minLength={6}
                       maxLength={64}
-                      placeholder={isVi ? 'Tối thiểu 6 ký tự' : 'Minimum 6 characters'}
                       value={registerPassword}
                       onChange={(e) => setRegisterPassword(e.target.value)}
-                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
+                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
                     />
                     <button
                       type="button"

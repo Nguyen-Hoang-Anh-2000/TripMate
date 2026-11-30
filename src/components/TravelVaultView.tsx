@@ -1402,11 +1402,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                 <input
                   type="text"
                   autoFocus
-                  placeholder={
-                    isVi
-                      ? 'Ví dụ: Vé máy bay VN123, Khách sạn Colline, Vé xe limousine...'
-                      : 'e.g. Flight VN123, Hotel Colline, Limousine bus...'
-                  }
                   value={title}
                   onChange={(e) => {
                     setTitle(e.target.value);
@@ -1447,7 +1442,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                   </label>
                   <input
                     type="text"
-                    placeholder={isVi ? 'Ví dụ: PNR-8942A, BK-5521...' : 'e.g. PNR-8942A, BK-5521...'}
                     value={codeOrNumber}
                     onChange={(e) => setCodeOrNumber(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden font-mono"
@@ -1487,7 +1481,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                       type="number"
                       step="any"
                       min="0"
-                      placeholder={isVi ? 'Ví dụ: 2500000 (đ)' : 'e.g. 150 (USD)'}
                       value={cost}
                       onChange={(e) => setCost(e.target.value)}
                       className="w-full text-xs pl-8 pr-12 py-2.5 rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden font-medium"
@@ -1543,7 +1536,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                             <input
                               type="text"
-                              placeholder={isVi ? 'Tìm người chi...' : 'Search payer...'}
+                              aria-label={isVi ? 'Tìm người chi' : 'Search payer'}
                               value={paidBySearch}
                               onChange={(e) => setPaidBySearch(e.target.value)}
                               className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
@@ -1688,7 +1681,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
                                 <input
                                   type="text"
-                                  placeholder={isVi ? 'Tìm người tham gia...' : 'Search participants...'}
+                                  aria-label={isVi ? 'Tìm người tham gia' : 'Search participants'}
                                   value={participantsSearch}
                                   onChange={(e) => setParticipantsSearch(e.target.value)}
                                   className="w-full pl-8 pr-3 py-1.5 text-xs bg-white rounded-xl border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
@@ -1789,11 +1782,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                 </label>
                 <textarea
                   rows={2}
-                  placeholder={
-                    isVi
-                      ? 'Ví dụ: Cổng khởi hành số 3, bao gồm bữa sáng buffet, nhận phòng lúc 14h...'
-                      : 'e.g. Departure Gate 3, breakfast included, check-in at 2 PM...'
-                  }
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden resize-none"
@@ -1924,7 +1912,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     inputMode="numeric"
                     value={currentPinInput}
                     onChange={(e) => setCurrentPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    placeholder="••••"
                     className="w-full text-center text-lg tracking-widest font-mono p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
                     autoFocus
                   />
@@ -1942,7 +1929,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                   inputMode="numeric"
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                  placeholder="••••"
                   className="w-full text-center text-lg tracking-widest font-mono p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
                   autoFocus={!savedPin}
                 />
@@ -1959,7 +1945,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                   inputMode="numeric"
                   value={confirmPin}
                   onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                  placeholder="••••"
                   className="w-full text-center text-lg tracking-widest font-mono p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
                 />
               </div>
@@ -2185,7 +2170,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     inputMode="numeric"
                     value={enteredUserOtp}
                     onChange={(e) => setEnteredUserOtp(e.target.value.replace(/\D/g, ''))}
-                    placeholder="••••••"
                     className="w-full text-center text-xl tracking-widest font-mono p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
                     autoFocus
                   />
@@ -2305,7 +2289,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     inputMode="numeric"
                     value={resetNewPin}
                     onChange={(e) => setResetNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    placeholder="••••"
                     className="w-full text-center text-xl tracking-widest font-mono p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
                     autoFocus
                   />
@@ -2322,7 +2305,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     inputMode="numeric"
                     value={resetConfirmPin}
                     onChange={(e) => setResetConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    placeholder="••••"
                     className="w-full text-center text-xl tracking-widest font-mono p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
                   />
                 </div>
@@ -2447,7 +2429,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     inputMode="numeric"
                     value={removeCurrentPinInput}
                     onChange={(e) => setRemoveCurrentPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    placeholder="••••"
                     className="w-full text-center text-xl tracking-widest font-mono p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-red-500 focus:outline-hidden"
                     autoFocus
                   />
@@ -2588,7 +2569,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                         inputMode="numeric"
                         value={removeEnteredOtp}
                         onChange={(e) => setRemoveEnteredOtp(e.target.value.replace(/\D/g, ''))}
-                        placeholder="••••••"
                         className="w-full text-center text-xl tracking-widest font-mono p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
                       />
                     </div>
