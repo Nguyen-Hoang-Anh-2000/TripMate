@@ -21,6 +21,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const {
     loginWithGoogle,
     loginWithEmailAndPhone,
+    googleAuthError,
+    clearGoogleAuthError,
     updateUserAvatar,
     changePassword,
     userProfile,
@@ -250,10 +252,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         {/* Content */}
         <div className="p-5 sm:p-6 space-y-4 overflow-y-auto max-h-[80vh] pb-8 sm:pb-6">
           {/* Global feedback messages */}
-          {errorMsg && (
+          {(errorMsg || googleAuthError) && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-              <span>{errorMsg}</span>
+              <span>{errorMsg || googleAuthError}</span>
             </div>
           )}
           {successMsg && (
@@ -632,14 +634,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                       <button
                         type="button"
                         onClick={async () => {
+                          if (isSubmitting) return;
                           setErrorMsg(null);
-                          const res = await loginWithGoogle();
-                          if (!res.success && res.message) {
-                            setErrorMsg(res.message);
+                          clearGoogleAuthError();
+                          setIsSubmitting(true);
+                          try {
+                            const res = await loginWithGoogle();
+                            if (!res.success && res.message) {
+                              setErrorMsg(res.message);
+                            }
+                          } finally {
+                            setIsSubmitting(false);
                           }
                         }}
                         disabled={isSubmitting}
-                        className="w-full py-2.5 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] border border-slate-200 rounded-xl font-bold text-xs text-slate-700 transition-all flex items-center justify-center gap-2.5 shadow-2xs cursor-pointer"
+                        className="w-full py-2.5 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] border border-slate-200 rounded-xl font-bold text-xs text-slate-700 transition-all flex items-center justify-center gap-2.5 shadow-2xs cursor-pointer disabled:opacity-50"
                       >
                         <svg className="w-4 h-4" viewBox="0 0 24 24">
                           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />

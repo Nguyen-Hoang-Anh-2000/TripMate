@@ -11,7 +11,7 @@ import { validateImageUploadFile } from '../utils/fileValidationUtils';
 import { validateOptionalPhoneNumber } from '../utils/phoneUtils';
 
 export const AuthScreen: React.FC = () => {
-  const { loginWithGoogle, loginWithEmailAndPhone, isLoading } = useAuth();
+  const { loginWithGoogle, loginWithEmailAndPhone, googleAuthError, clearGoogleAuthError } = useAuth();
   const { lang, setLang, isVi } = useLanguage();
 
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
@@ -239,10 +239,10 @@ export const AuthScreen: React.FC = () => {
           )}
 
           {/* Error & Success Toasts */}
-          {errorMessage && (
+          {(errorMessage || googleAuthError) && (
             <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-300 text-xs flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-              <span>{errorMessage}</span>
+              <span>{errorMessage || googleAuthError}</span>
             </div>
           )}
           {successMessage && (
@@ -259,10 +259,17 @@ export const AuthScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={async () => {
+                  if (isSubmitting) return;
                   setErrorMessage(null);
-                  const res = await loginWithGoogle();
-                  if (!res.success && res.message) {
-                    setErrorMessage(res.message);
+                  clearGoogleAuthError();
+                  setIsSubmitting(true);
+                  try {
+                    const res = await loginWithGoogle();
+                    if (!res.success && res.message) {
+                      setErrorMessage(res.message);
+                    }
+                  } finally {
+                    setIsSubmitting(false);
                   }
                 }}
                 disabled={isSubmitting}

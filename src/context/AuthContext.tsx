@@ -18,11 +18,90 @@ import {
   onSnapshot, 
   updateDoc 
 } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, googleProvider, prewarmGoogleAuthPopup, handleFirestoreError, OperationType } from '../firebase';
 import { UserProfile, TripInvitation, UserTripNotification } from '../types';
 import { hashStringSHA256 } from '../utils/cryptoUtils';
 import { normalizePhoneNumber, validateOptionalPhoneNumber } from '../utils/phoneUtils';
 import { applyAcceptedInvitationToMembers, applyDeclinedInvitationToTripData } from '../utils/tripAccessUtils';
+
+const GOOGLE_REDIRECT_PENDING_KEY = 'tripmate_google_redirect_pending';
+
+const isRunningInIframe = (): boolean => {
+  try {
+    return typeof window !== 'undefined' && window.self !== window.top;
+  } catch {
+    return true;
+  }
+};
+
+const formatGoogleSignInError = (
+  code: string,
+  rawMessage: string,
+  inIframe: boolean,
+  vi: boolean
+): string => {
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  if (code === 'auth/unauthorized-domain') {
+    return vi
+      ? `Tên miền "${hostname}" chưa được cấp phép đăng nhập Google trên Firebase. Vui lòng vào Firebase Console → Authentication → Settings → Authorized domains và thêm "${hostname}".`
+      : `Domain "${hostname}" is not authorized for Google Sign-In. Add "${hostname}" under Firebase Console → Authentication → Settings → Authorized domains.`;
+  }
+
+  if (code === 'auth/operation-not-allowed') {
+    return vi
+      ? 'Phương thức đăng nhập Google chưa được bật trong Firebase Console (Authentication → Sign-in method → Google).'
+      : 'Google Sign-In is not enabled in Firebase Console (Authentication → Sign-in method → Google).';
+  }
+
+  if (code === 'auth/web-storage-unsupported') {
+    return vi
+      ? 'Trình duyệt đang chặn cookie hoặc bộ nhớ bên thứ ba cho xác thực Google (thường gặp trên Edge chặn theo dõi Strict, chế độ ẩn danh hoặc Safari). Vui lòng cho phép cookie/pop-up cho trang này hoặc đăng nhập bằng Email/SĐT.'
+      : 'Browser blocked third-party cookies/storage required for Google Sign-In (common in Incognito, Edge Strict tracking prevention, or Safari). Allow cookies/pop-ups for this site or use Email/Phone sign-in.';
+  }
+
+  if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+    return inIframe
+      ? vi
+        ? 'Không thể mở popup Google trong khung xem trước. Bạn có thể mở ứng dụng ở tab mới hoặc sử dụng "Đăng nhập bằng Email/SĐT".'
+        : 'Unable to open Google sign-in popup in preview mode. Open in a new tab or use Email/Phone sign-in.'
+      : vi
+      ? `Trình duyệt đang chặn cửa sổ đăng nhập Google (${code}). Vui lòng cho phép Pop-up cho "${hostname}" trong cài đặt trình duyệt hoặc đăng nhập bằng Email/SĐT.`
+      : `Browser blocked the Google sign-in window (${code}). Please allow pop-ups for "${hostname}" in browser settings or use Email/Phone sign-in.`;
+  }
+
+  if (code === 'auth/popup-closed-by-user') {
+    return vi
+      ? 'Cửa sổ đăng nhập Google đã bị đóng trước khi hoàn tất. Vui lòng thử lại.'
+      : 'Google sign-in popup was closed before completion. Please try again.';
+  }
+
+  if (code === 'auth/cancelled-popup-request') {
+    return vi
+      ? 'Yêu cầu đăng nhập Google trước đó đã bị hủy do thao tác lặp lại. Vui lòng nhấn 1 lần và chờ cửa sổ đăng nhập.'
+      : 'Previous Google sign-in request was cancelled. Please click once and wait for the popup.';
+  }
+
+  if (code === 'auth/network-request-failed') {
+    return vi
+      ? 'Lỗi kết nối mạng hoặc trình chặn quảng cáo đang chặn tải Google Auth (apis.google.com). Vui lòng kiểm tra mạng/tắt chặn quảng cáo rồi thử lại.'
+      : 'Network error or ad-blocker prevented loading Google Auth (apis.google.com). Check your connection/ad-blocker and try again.';
+  }
+
+  if (code === 'auth/internal-error') {
+    return vi
+      ? 'Không thể kết nối phiên xác thực Google (auth/internal-error). Vui lòng tắt chặn theo dõi/chặn cookie bên thứ ba hoặc đăng nhập bằng Email/SĐT.'
+      : 'Google Auth session failed (auth/internal-error). Please allow third-party storage/pop-ups or sign in with Email/Phone.';
+  }
+
+  return inIframe
+    ? vi
+      ? `Không thể mở popup Google trong khung xem trước (${code || 'error'}). Bạn có thể dùng "Đăng nhập bằng Email/SĐT".`
+      : `Unable to open Google sign-in popup in preview mode (${code || 'error'}). Please use Email/Phone sign-in.`
+    : vi
+    ? `Đăng nhập Google không thành công (${code || rawMessage || 'unknown'}). Vui lòng thử lại hoặc dùng Email/SĐT.`
+    : `Google sign-in failed (${code || rawMessage || 'unknown'}). Please try again or use Email/Phone sign-in.`;
+};
 
 export const RFC_EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
@@ -52,6 +131,8 @@ interface AuthContextType {
   currentUser: User | null;
   userProfile: UserProfile | null;
   isLoading: boolean;
+  googleAuthError: string | null;
+  clearGoogleAuthError: () => void;
   loginWithGoogle: () => Promise<{ success: boolean; message?: string }>;
   loginWithEmailAndPhone: (email: string, displayName?: string, phone?: string, isRegister?: boolean, password?: string, customAvatar?: string) => Promise<{ success: boolean; message?: string }>;
   updateUserAvatar: (avatarUrl: string) => Promise<{ success: boolean; message?: string }>;
@@ -80,11 +161,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
   const [invitations, setInvitations] = useState<TripInvitation[]>([]);
   const [userNotifications, setUserNotifications] = useState<UserTripNotification[]>([]);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalView, setAuthModalView] = useState<AuthModalView>('profile');
   const [isNotificationsModalOpen, setIsNotificationsModalOpen] = useState(false);
+
+  const clearGoogleAuthError = () => setGoogleAuthError(null);
 
   const openAuthModal = (view: AuthModalView = 'profile') => {
     setAuthModalView(view);
@@ -96,9 +180,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const userRef = doc(db, 'users', user.uid);
       const userSnap = await getDoc(userRef);
-      const email = user.email || `${user.uid}@tripmate.app`;
-      const displayName = customName || user.displayName || email.split('@')[0];
-      const avatar = user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(displayName)}`;
+      const email = (user.email || `${user.uid}@tripmate.app`).slice(0, 200);
+      const rawName = (customName || user.displayName || email.split('@')[0] || 'TripMate User').trim();
+      const displayName = (rawName || 'TripMate User').slice(0, 150);
+      const fallbackAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(displayName)}`;
+      const candidateAvatar = user.photoURL && user.photoURL.length <= 60000 ? user.photoURL : fallbackAvatar;
+      const avatar = candidateAvatar.length <= 60000 ? candidateAvatar : fallbackAvatar;
 
       let profile: UserProfile;
       if (userSnap.exists()) {
@@ -178,22 +265,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-    // 2. Handle any pending Google redirect sign-in result (when popup was blocked on mobile/PWA)
+    // 2. Pre-warm Google auth iframe/gapi on desktop & handle pending redirect sign-in result
+    prewarmGoogleAuthPopup();
+    const inIframe = isRunningInIframe();
+    let hadPendingRedirect = false;
+    try {
+      hadPendingRedirect = sessionStorage.getItem(GOOGLE_REDIRECT_PENDING_KEY) === '1';
+    } catch {}
+
     getRedirectResult(auth)
       .then(async (res) => {
+        try {
+          sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+        } catch {}
         if (res?.user) {
+          setGoogleAuthError(null);
           await syncUserProfile(res.user);
           setIsAuthModalOpen(false);
+        } else if (hadPendingRedirect && !auth.currentUser) {
+          const vi = isViLang();
+          setGoogleAuthError(
+            vi
+              ? 'Trình duyệt đã chặn lưu phiên chuyển hướng Google chéo trang (chính sách bảo mật cookie bên thứ ba trên Chrome/Edge/Safari). Vui lòng cho phép Pop-up cho trang này rồi thử lại, hoặc đăng nhập bằng Email/SĐT.'
+              : 'Browser blocked cross-site redirect session storage (third-party cookie/storage partitioning). Please allow pop-ups for this site and try again, or sign in with Email/Phone.'
+          );
         }
       })
       .catch((err) => {
-        console.warn('Google redirect sign-in check:', err?.code || err);
+        try {
+          sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+        } catch {}
+        const code = String(err?.code || '');
+        const rawMsg = String(err?.message || '');
+        console.warn('Google redirect sign-in error:', code || err);
+        if (hadPendingRedirect || code) {
+          setGoogleAuthError(formatGoogleSignInError(code, rawMsg, inIframe, isViLang()));
+        }
       });
 
     // 3. Firebase Auth state listener
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       if (user) {
+        setGoogleAuthError(null);
         await syncUserProfile(user);
       }
       setIsLoading(false);
@@ -342,13 +456,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Login with Google
   const loginWithGoogle = async (): Promise<{ success: boolean; message?: string }> => {
     const vi = isViLang();
-    const inIframe = (() => {
-      try {
-        return typeof window !== 'undefined' && window.self !== window.top;
-      } catch {
-        return true;
-      }
-    })();
+    const inIframe = isRunningInIframe();
+    setGoogleAuthError(null);
 
     try {
       const res = await signInWithPopup(auth, googleProvider);
@@ -359,68 +468,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: true };
     } catch (err: any) {
       const code = String(err?.code || '');
-      const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+      const rawMessage = String(err?.message || '');
       console.error('Google sign-in error:', code || err);
-
-      if (code === 'auth/unauthorized-domain') {
-        return {
-          success: false,
-          message: vi
-            ? `Tên miền "${hostname}" chưa được cấp phép đăng nhập Google trên Firebase. Vui lòng vào Firebase Console → Authentication → Settings → Authorized domains và thêm "${hostname}".`
-            : `Domain "${hostname}" is not authorized for Google Sign-In. Add "${hostname}" under Firebase Console → Authentication → Settings → Authorized domains.`,
-        };
-      }
 
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
         if (!inIframe) {
           try {
+            sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1');
             await signInWithRedirect(auth, googleProvider);
             return { success: true };
           } catch (redirectErr: any) {
+            try {
+              sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+            } catch {}
             const redirectCode = String(redirectErr?.code || '');
-            return {
-              success: false,
-              message: vi
-                ? `Trình duyệt đang chặn cửa sổ đăng nhập Google (${redirectCode || code}). Vui lòng bật cho phép Pop-up trong cài đặt Safari/trình duyệt hoặc đăng nhập bằng Email/SĐT.`
-                : `Browser blocked the Google sign-in window (${redirectCode || code}). Please allow pop-ups in browser settings or use Email/Phone sign-in.`,
-            };
+            const redirectMsg = String(redirectErr?.message || '');
+            const formatted = formatGoogleSignInError(redirectCode || code, redirectMsg, inIframe, vi);
+            setGoogleAuthError(formatted);
+            return { success: false, message: formatted };
           }
         }
-        return {
-          success: false,
-          message: vi
-            ? 'Không thể mở popup Google trong khung xem trước. Bạn có thể mở ứng dụng ở tab mới hoặc sử dụng "Đăng nhập bằng Email/SĐT".'
-            : 'Unable to open Google sign-in popup in preview mode. Open in a new tab or use Email/Phone sign-in.',
-        };
       }
 
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        return {
-          success: false,
-          message: vi
-            ? 'Cửa sổ đăng nhập Google đã bị đóng trước khi hoàn tất. Vui lòng thử lại.'
-            : 'Google sign-in popup was closed before completion. Please try again.',
-        };
-      }
-
-      if (code === 'auth/network-request-failed') {
-        return {
-          success: false,
-          message: vi
-            ? 'Lỗi kết nối mạng khi đăng nhập Google. Vui lòng kiểm tra Internet và thử lại.'
-            : 'Network error during Google sign-in. Please check your connection and try again.',
-        };
-      }
-
+      const formatted = formatGoogleSignInError(code, rawMessage, inIframe, vi);
+      setGoogleAuthError(formatted);
       return {
         success: false,
-        message: inIframe
-          ? vi
-            ? `Không thể mở popup Google trong khung xem trước (${code || 'error'}). Bạn có thể dùng "Đăng nhập bằng Email/SĐT".`
-            : `Unable to open Google sign-in popup in preview mode (${code || 'error'}). Please use Email/Phone sign-in.`
-          : vi
-          ? `Đăng nhập Google không thành công (${code || err?.message || 'unknown'}). Vui lòng thử lại hoặc dùng Email/SĐT.`
-          : `Google sign-in failed (${code || err?.message || 'unknown'}). Please try again or use Email/Phone sign-in.`,
+        message: formatted,
       };
     }
   };
@@ -1148,6 +1222,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         currentUser,
         userProfile,
         isLoading,
+        googleAuthError,
+        clearGoogleAuthError,
         loginWithGoogle,
         loginWithEmailAndPhone,
         updateUserAvatar,

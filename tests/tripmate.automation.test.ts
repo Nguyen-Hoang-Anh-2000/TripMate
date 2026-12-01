@@ -2906,14 +2906,32 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(savedPlacesSrc.includes('initialSavedPlaces: SavedPlace[] = []'));
   });
 
-  test('TC-AUTH-GOOGLE-01: Google Sign-In phân biệt rõ lỗi auth/unauthorized-domain, auth/popup-blocked (fallback redirect ngoài iframe) & lỗi mạng', () => {
+  test('TC-AUTH-GOOGLE-01: Google Sign-In pre-warm popup desktop, xử lý đầy đủ mã lỗi Firebase, redirect fallback & PWA SW cache', () => {
+    const firebaseSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/firebase.ts'), 'utf8');
     const authCtxSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/context/AuthContext.tsx'), 'utf8');
+    const authScreenSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AuthScreen.tsx'), 'utf8');
+    const authModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AuthModal.tsx'), 'utf8');
+    const viteSrc = fs.readFileSync(path.join(ROOT_DIR, 'vite.config.ts'), 'utf8');
+
+    assert.ok(firebaseSrc.includes('prewarmGoogleAuthPopup'));
+    assert.ok(firebaseSrc.includes("prompt: 'select_account'"));
+    assert.ok(authCtxSrc.includes('prewarmGoogleAuthPopup()'));
     assert.ok(authCtxSrc.includes('signInWithRedirect'));
     assert.ok(authCtxSrc.includes('getRedirectResult'));
+    assert.ok(authCtxSrc.includes('googleAuthError'));
+    assert.ok(authCtxSrc.includes('GOOGLE_REDIRECT_PENDING_KEY'));
     assert.ok(authCtxSrc.includes("code === 'auth/unauthorized-domain'"));
-    assert.ok(authCtxSrc.includes('Authorized domains'));
+    assert.ok(authCtxSrc.includes("code === 'auth/web-storage-unsupported'"));
+    assert.ok(authCtxSrc.includes("code === 'auth/operation-not-allowed'"));
+    assert.ok(authCtxSrc.includes("code === 'auth/internal-error'"));
     assert.ok(authCtxSrc.includes("code === 'auth/popup-blocked'"));
     assert.ok(authCtxSrc.includes("code === 'auth/popup-closed-by-user'"));
+    assert.ok(authScreenSrc.includes('googleAuthError'));
+    assert.ok(authScreenSrc.includes('setIsSubmitting(true)'));
+    assert.ok(authModalSrc.includes('googleAuthError'));
+    assert.ok(authModalSrc.includes('setIsSubmitting(true)'));
+    assert.ok(viteSrc.includes('cleanupOutdatedCaches: true'));
+    assert.ok(viteSrc.includes('navigateFallbackDenylist'));
   });
 });
 

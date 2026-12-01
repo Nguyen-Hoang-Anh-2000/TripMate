@@ -35,6 +35,33 @@ export const db =
     : getFirestore(app);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export function prewarmGoogleAuthPopup(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (window.self !== window.top) return;
+  } catch {
+    return;
+  }
+  try {
+    const internalAuth = auth as unknown as {
+      _popupRedirectResolver?: {
+        _initialize?: (a: typeof auth) => Promise<unknown>;
+        _originValidation?: (a: typeof auth) => Promise<unknown>;
+      };
+    };
+    const resolver = internalAuth?._popupRedirectResolver;
+    if (resolver?._initialize) {
+      resolver._initialize(auth).catch(() => {});
+    }
+    if (resolver?._originValidation) {
+      resolver._originValidation(auth).catch(() => {});
+    }
+  } catch {
+    // Non-blocking warm-up
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',
