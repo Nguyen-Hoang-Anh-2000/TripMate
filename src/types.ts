@@ -115,6 +115,7 @@ export interface TravelDocument {
   codeOrNumber?: string;
   notes?: string;
   urlOrFilename?: string;
+  imageUrl?: string;
   date?: string;
   cost?: number;
   paidBy?: string; // member id or 'fund'
@@ -141,7 +142,7 @@ export interface TripNotification {
   createdAt: string;
   status?: 'pending' | 'approved' | 'rejected';
   requestId?: string;
-  actionType?: 'reset_pin' | 'remove_pin';
+  actionType?: 'reset_pin' | 'remove_pin' | 'invitation_declined';
   requestedNewPinHash?: string;
   requesterEmail?: string;
   requesterPhone?: string;

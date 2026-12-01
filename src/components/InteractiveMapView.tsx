@@ -264,12 +264,21 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
     }
   };
 
+  const isMapAlive = (map: L.Map | null): map is L.Map => {
+    if (!map || mapInstanceRef.current !== map) return false;
+    const internal = map as unknown as {
+      _mapPane?: HTMLElement;
+      _container?: HTMLElement;
+    };
+    return Boolean(internal._mapPane && internal._container && internal._container.isConnected);
+  };
+
   // Change tile layer when mapMode changes
   useEffect(() => {
-    if (!mapInstanceRef.current) return;
+    if (!isMapAlive(mapInstanceRef.current)) return;
     const map = mapInstanceRef.current;
 
-    if (tileLayerRef.current) {
+    if (tileLayerRef.current && map.hasLayer(tileLayerRef.current)) {
       map.removeLayer(tileLayerRef.current);
     }
 
@@ -281,7 +290,19 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
     }).addTo(map);
 
     tileLayerRef.current = newLayer;
-    setTimeout(() => map.invalidateSize(), 120);
+    const resizeTimer = window.setTimeout(() => {
+      if (isMapAlive(map)) {
+        try {
+          map.invalidateSize({ animate: false });
+        } catch {
+          // Ignore if map was torn down before timeout fired
+        }
+      }
+    }, 120);
+
+    return () => {
+      window.clearTimeout(resizeTimer);
+    };
   }, [mapMode]);
 
   // Initialize and update markers & route lines on map
@@ -294,6 +315,9 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
         zoom: 13,
         maxZoom: 19,
         scrollWheelZoom: true,
+        zoomAnimation: false,
+        fadeAnimation: false,
+        markerZoomAnimation: false,
       });
 
       const initialLayer = L.tileLayer(getTileUrl(mapMode), {
@@ -308,7 +332,16 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
     }
 
     const map = mapInstanceRef.current;
-    setTimeout(() => map.invalidateSize(), 80);
+    if (!isMapAlive(map)) return;
+    const initTimer = window.setTimeout(() => {
+      if (isMapAlive(map)) {
+        try {
+          map.invalidateSize({ animate: false });
+        } catch {
+          // Ignore if unmounted
+        }
+      }
+    }, 80);
 
     map.off('click');
     map.on('click', (e: L.LeafletMouseEvent) => {
@@ -505,16 +538,29 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
       }).addTo(map);
     }
 
-    if (latLngBounds.length > 1) {
-      map.fitBounds(L.latLngBounds(latLngBounds), { padding: [40, 40] });
-    } else if (latLngBounds.length === 1) {
-      map.setView(latLngBounds[0], 14);
-    } else {
-      map.setView([baseLat, baseLng], 13);
+    if (isMapAlive(map)) {
+      try {
+        map.stop();
+        if (latLngBounds.length > 1) {
+          map.fitBounds(L.latLngBounds(latLngBounds), { padding: [40, 40], animate: false });
+        } else if (latLngBounds.length === 1) {
+          map.setView(latLngBounds[0], 14, { animate: false });
+        } else {
+          map.setView([baseLat, baseLng], 13, { animate: false });
+        }
+      } catch {
+        // Ignore view transition errors if map pane is detached
+      }
     }
 
     const resizeObserver = new ResizeObserver(() => {
-      map.invalidateSize();
+      if (isMapAlive(map)) {
+        try {
+          map.invalidateSize({ animate: false });
+        } catch {
+          // Ignore if map was unmounted
+        }
+      }
     });
 
     if (mapContainerRef.current) {
@@ -522,6 +568,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
     }
 
     return () => {
+      window.clearTimeout(initTimer);
       resizeObserver.disconnect();
     };
   }, [filteredWaypoints, userLocation, sortMode, selectedDayFilter, baseLat, baseLng, isVi, lang, trip.currency, trip.destination]);
@@ -530,9 +577,17 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
   useEffect(() => {
     return () => {
       if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
+        const mapToRemove = mapInstanceRef.current;
         mapInstanceRef.current = null;
         tileLayerRef.current = null;
+        markersMapRef.current.clear();
+        try {
+          mapToRemove.stop();
+          mapToRemove.off();
+          mapToRemove.remove();
+        } catch {
+          // Ignore teardown errors if DOM container was already detached
+        }
       }
     };
   }, []);
@@ -542,10 +597,15 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
     setSelectedActivity(wp.activity);
     const map = mapInstanceRef.current;
     const marker = markersMapRef.current.get(wp.activity.id);
-    if (map) {
-      map.setView([wp.lat, wp.lng], Math.max(map.getZoom(), 15), { animate: true });
+    if (isMapAlive(map)) {
+      try {
+        map.stop();
+        map.setView([wp.lat, wp.lng], Math.max(map.getZoom(), 15), { animate: false });
+      } catch {
+        // Ignore if map was detached
+      }
     }
-    if (marker) {
+    if (marker && isMapAlive(map)) {
       marker.openPopup();
     }
   };

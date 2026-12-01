@@ -300,6 +300,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                       autoFocus
                       value={categorySearchQuery}
                       onChange={(e) => setCategorySearchQuery(e.target.value)}
+                      placeholder={isVi ? 'Tìm phân loại...' : 'Search categories...'}
                       aria-label={isVi ? 'Tìm phân loại' : 'Search categories'}
                       className="w-full text-xs pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
                     />
@@ -570,6 +571,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                 <input
                   type="text"
                   autoFocus
+                  placeholder={isVi ? 'VD: Sạc dự phòng, Áo khoác...' : 'e.g. Power bank, Jacket...'}
                   value={newItemName}
                   onChange={(e) => {
                     setNewItemName(e.target.value);
@@ -610,6 +612,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                     type="number"
                     min={1}
                     max={999}
+                    placeholder="1"
                     value={newItemQty}
                     onChange={(e) => {
                       const raw = parseInt(e.target.value, 10);
@@ -673,6 +676,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                 <input
                   type="text"
                   autoFocus
+                  placeholder={isVi ? 'Nhập tên món đồ...' : 'Enter item name...'}
                   value={editName}
                   onChange={(e) => {
                     setEditName(e.target.value);
@@ -713,6 +717,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                     type="number"
                     min={1}
                     max={999}
+                    placeholder="1"
                     value={editQty}
                     onChange={(e) => {
                       const raw = parseInt(e.target.value, 10);

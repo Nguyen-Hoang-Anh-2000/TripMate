@@ -551,6 +551,9 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
               const locale = isVi ? 'vi-VN' : 'en-US';
               const isPending = notif.status === 'pending';
               const isRemoved = notif.type === 'pin_removed';
+              const isInviteDeclined =
+                notif.actionType === 'invitation_declined' ||
+                (notif.type === 'info' && /lời mời|invitation/i.test(notif.title + ' ' + notif.message));
 
               return (
                 <div
@@ -558,6 +561,8 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                   className={`p-3.5 sm:p-4 rounded-2xl border transition-all ${
                     isPending
                       ? 'bg-amber-50/80 border-amber-300 shadow-xs'
+                      : isInviteDeclined
+                      ? 'bg-rose-50/60 border-rose-200'
                       : isRemoved
                       ? 'bg-slate-50 border-slate-200'
                       : 'bg-teal-50/50 border-teal-200'
@@ -569,6 +574,8 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                         className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
                           isPending
                             ? 'bg-amber-500 text-white'
+                            : isInviteDeclined
+                            ? 'bg-rose-500 text-white'
                             : isRemoved
                             ? 'bg-slate-200 text-slate-700'
                             : 'bg-teal-600 text-white'
@@ -576,6 +583,8 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                       >
                         {isPending ? (
                           <Clock className="w-4 h-4" />
+                        ) : isInviteDeclined ? (
+                          <AlertTriangle className="w-4 h-4" />
                         ) : isRemoved ? (
                           <KeyRound className="w-4 h-4" />
                         ) : (
@@ -596,6 +605,8 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                         isPending
                           ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                          : isInviteDeclined
+                          ? 'bg-rose-100 text-rose-800 border border-rose-200'
                           : isRemoved
                           ? 'bg-slate-200 text-slate-700'
                           : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
@@ -605,6 +616,10 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                         ? isVi
                           ? 'Chờ phê duyệt'
                           : 'Pending'
+                        : isInviteDeclined
+                        ? isVi
+                          ? 'Đã từ chối lời mời'
+                          : 'Declined'
                         : notif.status === 'rejected'
                         ? isVi
                           ? 'Đã từ chối'

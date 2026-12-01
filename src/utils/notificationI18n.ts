@@ -83,6 +83,19 @@ export function formatTripNotificationI18n(
     };
   }
 
+  const isInviteDeclined =
+    notif.actionType === 'invitation_declined' ||
+    (notif.type === 'info' && /lời mời|invitation/i.test(notif.title + ' ' + notif.message));
+
+  if (notif.type === 'info' && isInviteDeclined) {
+    return {
+      title: isVi ? 'Thành viên từ chối lời mời tham gia' : 'Trip Invitation Declined',
+      message: isVi
+        ? `${actor} đã từ chối lời mời tham gia chuyến đi.`
+        : `${actor} declined the invitation to join this trip.`,
+    };
+  }
+
   if (notif.type === 'info' && /từ chối|declined|rejected/i.test(notif.title + ' ' + notif.message)) {
     const isRemove = /gỡ bỏ|remove/i.test(notif.title + ' ' + notif.message);
     return {
@@ -112,12 +125,16 @@ export function formatUserTripNotificationI18n(
       notif.amount !== undefined && notif.currency
         ? formatMoney(notif.amount, notif.currency, lang)
         : '';
-    const fromName = notif.fromMemberName || '';
-    const toName = notif.toMemberName || '';
+    const fromName = notif.fromMemberId === 'fund'
+      ? (isVi ? 'Quỹ' : 'Group Fund')
+      : (notif.fromMemberName || '');
+    const toName = notif.toMemberId === 'fund'
+      ? (isVi ? 'Quỹ' : 'Group Fund')
+      : (notif.toMemberName || '');
     const targetName = notif.targetMemberName || '';
 
-    const isDebtor = targetName && fromName && targetName.toLowerCase() === fromName.toLowerCase();
-    const isCreditor = targetName && toName && targetName.toLowerCase() === toName.toLowerCase();
+    const isDebtor = Boolean(targetName && fromName && targetName.toLowerCase() === fromName.toLowerCase() && notif.fromMemberId !== 'fund');
+    const isCreditor = Boolean(targetName && toName && targetName.toLowerCase() === toName.toLowerCase() && notif.toMemberId !== 'fund');
 
     let message: string;
     if (isDebtor) {

@@ -1,4 +1,4 @@
-import type { Trip, TripMember, UserProfile } from '../types';
+import type { Trip, TripMember, TripNotification, UserProfile } from '../types';
 import { normalizePhoneNumber } from './phoneUtils';
 
 export function isIdentityMatchingMember(
@@ -169,4 +169,67 @@ export function canJoinTripWithShareCode(
   if (!trip || !trip.shareCode || !code) return false;
   return String(trip.shareCode).trim() === String(code).trim();
 }
+
+export function buildInvitationDeclinedNotification(params: {
+  invitationId: string;
+  declinerId?: string;
+  declinerName: string;
+  createdAt?: string;
+}): TripNotification {
+  const actorName = (params.declinerName || '').trim() || 'Thành viên';
+  return {
+    id: `notif-decline-${params.invitationId}`,
+    type: 'info',
+    actionType: 'invitation_declined',
+    title: 'Thành viên từ chối lời mời tham gia',
+    message: `${actorName} đã từ chối lời mời tham gia chuyến đi.`,
+    actorId: params.declinerId || 'invitee',
+    actorName,
+    createdAt: params.createdAt || new Date().toISOString(),
+    status: 'rejected',
+  };
+}
+
+export function applyDeclinedInvitationToTripData(
+  tripData: Pick<Trip, 'members' | 'notifications'>,
+  declinerProfile: Pick<UserProfile, 'id' | 'displayName' | 'email' | 'phone'> | null | undefined,
+  invitationId: string,
+  fallbackInviteeName?: string
+): {
+  members: TripMember[];
+  notifications: TripNotification[];
+  declineNotification: TripNotification;
+} {
+  const existingMembers = Array.isArray(tripData.members) ? tripData.members : [];
+  const cleanedMembers = existingMembers.filter((m) => {
+    if (m.invitationStatus !== 'pending') return true;
+    if (invitationId && m.invitationId === invitationId) return false;
+    if (declinerProfile && isIdentityMatchingMember(m, declinerProfile)) return false;
+    return true;
+  });
+
+  const declinerName =
+    declinerProfile?.displayName ||
+    fallbackInviteeName ||
+    declinerProfile?.email ||
+    'Thành viên';
+
+  const declineNotification = buildInvitationDeclinedNotification({
+    invitationId,
+    declinerId: declinerProfile?.id,
+    declinerName,
+  });
+
+  const existingNotifications = Array.isArray(tripData.notifications) ? tripData.notifications : [];
+  const dedupedNotifications = existingNotifications.filter(
+    (n) => n.id !== declineNotification.id
+  );
+
+  return {
+    members: cleanedMembers,
+    notifications: [declineNotification, ...dedupedNotifications],
+    declineNotification,
+  };
+}
+
 

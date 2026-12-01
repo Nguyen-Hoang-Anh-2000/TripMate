@@ -20,9 +20,27 @@ import { auth, db, googleProvider, handleFirestoreError, OperationType } from '.
 import { UserProfile, TripInvitation, UserTripNotification } from '../types';
 import { hashStringSHA256 } from '../utils/cryptoUtils';
 import { normalizePhoneNumber, validateOptionalPhoneNumber } from '../utils/phoneUtils';
-import { applyAcceptedInvitationToMembers } from '../utils/tripAccessUtils';
+import { applyAcceptedInvitationToMembers, applyDeclinedInvitationToTripData } from '../utils/tripAccessUtils';
 
 export const RFC_EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+
+const LEGACY_DEMO_TEST_USER_IDS = new Set([
+  'usr_lsclqe_9da542',
+  'usr_gpl628_haem1l',
+  'usr_3u5n9au_hacu6n',
+  'usr_3oyprmk_pybx3f',
+  'usr_38m4ti7_wa4nfc',
+  'usr_siolc4_rm3agt',
+  'usr_tq1do0_ugth8i',
+]);
+
+const LEGACY_DEMO_PHONES = new Set(['0901234567', '0912345678', '0987654321', '0933221100', '0901234568']);
+
+const isLegacyTestOrDemoUserDoc = (docId: string, data: any): boolean => {
+  if (LEGACY_DEMO_TEST_USER_IDS.has(docId)) return true;
+  const email = String(data?.email || '').trim().toLowerCase();
+  return email.endsWith('@tripmate.app') || email.endsWith('@example.com');
+};
 
 const isViLang = () => typeof window === 'undefined' || localStorage.getItem('tripmate_lang') !== 'en';
 
@@ -125,13 +143,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Auth state listener & local profile restoration
   useEffect(() => {
+    try {
+      localStorage.removeItem('tripmate_firestore_seeded');
+      if (localStorage.getItem('tripmate_testdata_cleaned_v1') !== '1') {
+        localStorage.setItem('tripmate_testdata_cleaned_v1', '1');
+        localStorage.removeItem('tripmate_trips');
+        const rawPhones = localStorage.getItem('tripmate_known_phones');
+        if (rawPhones) {
+          const parsedPhones = JSON.parse(rawPhones);
+          if (Array.isArray(parsedPhones)) {
+            const keptPhones = parsedPhones.filter(
+              (p) => !LEGACY_DEMO_PHONES.has(normalizePhoneNumber(String(p || '')))
+            );
+            localStorage.setItem('tripmate_known_phones', JSON.stringify(keptPhones));
+          }
+        }
+      }
+    } catch {}
+
     // 1. Immediately check local stored user profile for instant fast render
     const cached = localStorage.getItem('tripmate_user_profile');
     if (cached) {
       try {
         const parsed = JSON.parse(cached);
-        if (parsed && parsed.id) {
+        if (parsed && parsed.id && !isLegacyTestOrDemoUserDoc(parsed.id, parsed)) {
           setUserProfile(parsed);
+        } else if (parsed && parsed.id) {
+          localStorage.removeItem('tripmate_user_profile');
         }
       } catch (e) {
         console.warn('Failed parsing cached profile:', e);
@@ -309,17 +347,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // Sign In / Registration with Email & Phone
-  const DEMO_EMAILS = ['perrynguyen10@gmail.com', 'linhchi@tripmate.app', 'minhquan@tripmate.app', 'khanhvy@tripmate.app'];
-  const DEMO_PHONES_BY_EMAIL: Record<string, string> = {
-    'perrynguyen10@gmail.com': '0901234567',
-    'linhchi@tripmate.app': '0912345678',
-    'minhquan@tripmate.app': '0987654321',
-    'khanhvy@tripmate.app': '0933221100',
-  };
-  const DEMO_ACCOUNT_PHONES = Object.values(DEMO_PHONES_BY_EMAIL);
-
   const getKnownRegisteredPhones = (): Set<string> => {
-    const phones = new Set<string>(DEMO_ACCOUNT_PHONES.map(normalizePhoneNumber));
+    const phones = new Set<string>();
     try {
       const raw = localStorage.getItem('tripmate_known_phones');
       const arr = raw ? JSON.parse(raw) : [];
@@ -412,7 +441,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // 1. Kiểm tra trùng Email
         const qEmail = query(usersRef, where('email', '==', cleanEmail));
         const snapEmail = await getDocs(qEmail);
-        if (!snapEmail.empty) {
+        const realEmailExists = snapEmail.docs.some((d) => !isLegacyTestOrDemoUserDoc(d.id, d.data()));
+        if (realEmailExists) {
           return {
             success: false,
             message: vi
@@ -421,7 +451,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           };
         }
 
-        // 2. Kiểm tra trùng Số điện thoại đã chuẩn hóa (đồng thời trên Firestore normalizedPhone/phone, danh sách mẫu và cache)
+        // 2. Kiểm tra trùng Số điện thoại đã chuẩn hóa (trên Firestore normalizedPhone/phone và cache)
         if (normalizedCleanPhone) {
           let phoneExists = getKnownRegisteredPhones().has(normalizedCleanPhone);
           if (!phoneExists) {
@@ -432,11 +462,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ]);
             const matchedInDocs = [...snapNorm.docs, ...snapPhone.docs, ...snapAll.docs].some((docSnap) => {
               const docData = docSnap.data() as any;
+              if (isLegacyTestOrDemoUserDoc(docSnap.id, docData)) return false;
               const storedNorm = normalizePhoneNumber(String(docData?.normalizedPhone || docData?.phone || ''));
               if (storedNorm) rememberRegisteredPhone(storedNorm);
               return storedNorm === normalizedCleanPhone;
             });
-            phoneExists = !snapNorm.empty || !snapPhone.empty || matchedInDocs;
+            phoneExists = matchedInDocs;
           }
           if (phoneExists) {
             return {
@@ -484,9 +515,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (cleanEmail) {
         const qEmail = query(usersRef, where('email', '==', cleanEmail));
         const snapEmail = await getDocs(qEmail);
-        if (!snapEmail.empty) {
-          existingUserDoc = snapEmail.docs[0];
-        }
+        existingUserDoc = snapEmail.docs.find((d) => !isLegacyTestOrDemoUserDoc(d.id, d.data())) || null;
       }
 
       // Tìm theo Số điện thoại nếu chưa tìm thấy bằng Email
@@ -495,45 +524,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           getDocs(query(usersRef, where('normalizedPhone', '==', fallbackPhone))),
           getDocs(query(usersRef, where('phone', '==', fallbackPhone))),
         ]);
-        if (!snapNorm.empty) {
-          existingUserDoc = snapNorm.docs[0];
-        } else if (!snapPhone.empty) {
-          existingUserDoc = snapPhone.docs[0];
+        const realNorm = snapNorm.docs.find((d) => !isLegacyTestOrDemoUserDoc(d.id, d.data()));
+        const realPhone = snapPhone.docs.find((d) => !isLegacyTestOrDemoUserDoc(d.id, d.data()));
+        if (realNorm) {
+          existingUserDoc = realNorm;
+        } else if (realPhone) {
+          existingUserDoc = realPhone;
         } else {
           const allUsersSnap = await getDocs(usersRef);
           existingUserDoc =
             allUsersSnap.docs.find((docSnap) => {
               const docData = docSnap.data() as any;
+              if (isLegacyTestOrDemoUserDoc(docSnap.id, docData)) return false;
               const storedPhone = docData?.normalizedPhone || docData?.phone;
               return storedPhone ? normalizePhoneNumber(String(storedPhone)) === fallbackPhone : false;
             }) || null;
         }
-      }
-
-      // Nếu là tài khoản Demo mẫu và chưa được tạo trên Firestore, tự động khởi tạo để sẵn sàng test
-      const isDemo = DEMO_EMAILS.includes(cleanEmail);
-      if (!existingUserDoc && isDemo) {
-        const finalName = displayName?.trim() || cleanEmail.split('@')[0];
-        const finalAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(finalName)}`;
-        const demoPwdHash = await hashStringSHA256('123456', 'tripmate_auth_pwd');
-        const resolvedDemoPhone = cleanPhone || DEMO_PHONES_BY_EMAIL[cleanEmail] || '';
-        const normalizedDemoPhone = normalizePhoneNumber(resolvedDemoPhone);
-        const demoProfile: UserProfile = {
-          id: targetUid,
-          displayName: finalName,
-          email: cleanEmail,
-          phone: normalizedDemoPhone || resolvedDemoPhone,
-          normalizedPhone: normalizedDemoPhone,
-          avatar: finalAvatar,
-          passwordHash: demoPwdHash,
-          createdAt: new Date().toISOString(),
-        };
-        await setDoc(doc(db, 'users', targetUid), demoProfile);
-        if (normalizedDemoPhone) rememberRegisteredPhone(normalizedDemoPhone);
-        setUserProfile(demoProfile);
-        localStorage.setItem('tripmate_user_profile', JSON.stringify(demoProfile));
-        setIsAuthModalOpen(false);
-        return { success: true };
       }
 
       // Nếu không tìm thấy tài khoản đã đăng ký
@@ -548,43 +554,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const data = existingUserDoc.data() as UserProfile;
 
-      // Xác thực mật khẩu: nếu tài khoản có passwordHash, bắt buộc phải khớp
+      // Xác thực mật khẩu: bắt buộc nhập và khớp passwordHash
+      if (!password || !password.trim()) {
+        return {
+          success: false,
+          message: vi
+            ? 'Vui lòng nhập mật khẩu tài khoản để đăng nhập.'
+            : 'Please enter your account password to sign in.',
+        };
+      }
+
       if (data.passwordHash) {
-        // Cho phép 1-click login đối với demo accounts nếu gọi trực tiếp không truyền password
-        if (!password && !isDemo) {
+        const inputHash = await hashStringSHA256(password.trim(), 'tripmate_auth_pwd');
+        if (data.passwordHash !== inputHash && data.passwordHash !== password.trim()) {
           return {
             success: false,
             message: vi
-              ? 'Vui lòng nhập mật khẩu tài khoản để đăng nhập.'
-              : 'Please enter your account password to sign in.',
+              ? 'Mật khẩu đăng nhập không chính xác. Vui lòng thử lại.'
+              : 'Incorrect password. Please try again.',
           };
-        }
-
-        if (password) {
-          const inputHash = await hashStringSHA256(password.trim(), 'tripmate_auth_pwd');
-          if (data.passwordHash !== inputHash && data.passwordHash !== password.trim()) {
-            return {
-              success: false,
-              message: vi
-                ? 'Mật khẩu đăng nhập không chính xác. Vui lòng thử lại.'
-                : 'Incorrect password. Please try again.',
-            };
-          }
         }
       } else {
-        // Tài khoản cũ chưa có passwordHash: yêu cầu nhập mật khẩu và lưu lại
-        if (!password && !isDemo) {
-          return {
-            success: false,
-            message: vi
-              ? 'Tài khoản cần xác thực mật khẩu. Vui lòng nhập mật khẩu (mặc định: 123456).'
-              : 'Password verification required. Please enter your password (default: 123456).',
-          };
-        }
-        if (password) {
-          const newHash = await hashStringSHA256(password.trim(), 'tripmate_auth_pwd');
-          await updateDoc(doc(db, 'users', existingUserDoc.id), { passwordHash: newHash });
-        }
+        // Tài khoản chưa thiết lập mật khẩu cục bộ: lưu mật khẩu mới từ lần đăng nhập này
+        const newHash = await hashStringSHA256(password.trim(), 'tripmate_auth_pwd');
+        await updateDoc(doc(db, 'users', existingUserDoc.id), { passwordHash: newHash });
       }
 
       // Đăng nhập thành công với tài khoản đã tìm thấy
@@ -638,24 +631,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         const qEmail = query(usersRef, where('email', '==', cleanEmail));
         const snapEmail = await getDocs(qEmail);
-        if (!snapEmail.empty) {
-          foundDoc = snapEmail.docs[0];
-        }
+        foundDoc = snapEmail.docs.find((d) => !isLegacyTestOrDemoUserDoc(d.id, d.data())) || null;
       } else {
         const compactPhone = normalizePhoneNumber(rawTrimmed);
         const [snapNorm, snapPhone] = await Promise.all([
           getDocs(query(usersRef, where('normalizedPhone', '==', compactPhone || rawTrimmed))),
           getDocs(query(usersRef, where('phone', '==', compactPhone || rawTrimmed))),
         ]);
-        if (!snapNorm.empty) {
-          foundDoc = snapNorm.docs[0];
-        } else if (!snapPhone.empty) {
-          foundDoc = snapPhone.docs[0];
+        const realNorm = snapNorm.docs.find((d) => !isLegacyTestOrDemoUserDoc(d.id, d.data()));
+        const realPhone = snapPhone.docs.find((d) => !isLegacyTestOrDemoUserDoc(d.id, d.data()));
+        if (realNorm) {
+          foundDoc = realNorm;
+        } else if (realPhone) {
+          foundDoc = realPhone;
         } else if (compactPhone) {
           const allUsersSnap = await getDocs(usersRef);
           foundDoc =
             allUsersSnap.docs.find((docSnap) => {
               const docData = docSnap.data() as any;
+              if (isLegacyTestOrDemoUserDoc(docSnap.id, docData)) return false;
               const storedPhone = docData?.normalizedPhone || docData?.phone;
               return storedPhone ? normalizePhoneNumber(String(storedPhone)) === compactPhone : false;
             }) || null;
@@ -934,9 +928,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // 1. Search by email
       const qEmail = query(usersRef, where('email', '==', val));
       const snapEmail = await getDocs(qEmail);
-      if (!snapEmail.empty) {
-        const d = snapEmail.docs[0];
-        return { id: d.id, ...(d.data() as Omit<UserProfile, 'id'>) };
+      const emailMatch = snapEmail.docs.find((d) => !isLegacyTestOrDemoUserDoc(d.id, d.data()));
+      if (emailMatch) {
+        return { id: emailMatch.id, ...(emailMatch.data() as Omit<UserProfile, 'id'>) };
       }
 
       // 2. Search by normalizedPhone / phone
@@ -945,13 +939,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         getDocs(query(usersRef, where('normalizedPhone', '==', normalizedSearchPhone || val))),
         getDocs(query(usersRef, where('phone', '==', normalizedSearchPhone || val))),
       ]);
-      if (!snapNorm.empty) {
-        const d = snapNorm.docs[0];
-        return { id: d.id, ...(d.data() as Omit<UserProfile, 'id'>) };
+      const normMatch = snapNorm.docs.find((d) => !isLegacyTestOrDemoUserDoc(d.id, d.data()));
+      if (normMatch) {
+        return { id: normMatch.id, ...(normMatch.data() as Omit<UserProfile, 'id'>) };
       }
-      if (!snapPhone.empty) {
-        const d = snapPhone.docs[0];
-        return { id: d.id, ...(d.data() as Omit<UserProfile, 'id'>) };
+      const phoneMatch = snapPhone.docs.find((d) => !isLegacyTestOrDemoUserDoc(d.id, d.data()));
+      if (phoneMatch) {
+        return { id: phoneMatch.id, ...(phoneMatch.data() as Omit<UserProfile, 'id'>) };
       }
     } catch (err) {
       console.warn('User search error:', err);
@@ -963,6 +957,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const respondToInvitation = async (invitationId: string, accept: boolean, tripId: string) => {
     try {
       const invRef = doc(db, 'invitations', invitationId);
+      const existingInv = invitations.find((i) => i.id === invitationId);
       const newStatus = accept ? 'accepted' : 'declined';
       await updateDoc(invRef, {
         status: newStatus,
@@ -974,8 +969,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         prev.map((i) => (i.id === invitationId ? { ...i, status: newStatus } : i))
       );
 
-      // If accepted, also sync directly into the trip's members in Firestore
+      // Sync directly into the trip in Firestore
       let acceptedTripSnapshot: any = null;
+      let declineNotificationSnapshot: any = null;
       if (accept && userProfile) {
         try {
           const tripRef = doc(db, 'trips', tripId);
@@ -999,6 +995,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch (tripSyncErr) {
           console.warn('Error updating trip members on accept:', tripSyncErr);
         }
+      } else if (!accept) {
+        try {
+          let fallbackInviteeName = (existingInv as any)?.inviteeName || existingInv?.inviteeEmail;
+          if (!fallbackInviteeName) {
+            const invSnap = await getDoc(invRef);
+            if (invSnap.exists()) {
+              const invData = invSnap.data() as any;
+              fallbackInviteeName = invData.inviteeName || invData.inviteeEmail;
+            }
+          }
+          const tripRef = doc(db, 'trips', tripId);
+          const tripSnap = await getDoc(tripRef);
+          if (tripSnap.exists()) {
+            const tripData = tripSnap.data() as any;
+            const { members, notifications, declineNotification } = applyDeclinedInvitationToTripData(
+              tripData,
+              userProfile,
+              invitationId,
+              fallbackInviteeName
+            );
+            declineNotificationSnapshot = declineNotification;
+            await updateDoc(tripRef, {
+              members,
+              notifications,
+            });
+          }
+        } catch (declineSyncErr) {
+          console.warn('Error notifying participating members on decline:', declineSyncErr);
+        }
       }
 
       // Trigger event or callback for trip synchronization
@@ -1010,6 +1035,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             accept,
             userProfile,
             updatedTrip: acceptedTripSnapshot,
+            declineNotification: declineNotificationSnapshot,
           },
         })
       );

@@ -150,6 +150,7 @@ export const CompleteActivityModal: React.FC<CompleteActivityModalProps> = ({
                 min="0"
                 step="any"
                 required
+                placeholder="0"
                 value={totalCost}
                 onChange={(e) => setTotalCost(e.target.value)}
                 className="w-full text-base font-extrabold p-2.5 rounded-xl border border-teal-300 bg-white text-teal-950 focus:outline-hidden focus:ring-2 focus:ring-teal-500 pr-14"
@@ -224,6 +225,7 @@ export const CompleteActivityModal: React.FC<CompleteActivityModalProps> = ({
                           type="number"
                           min="0"
                           step="any"
+                          placeholder="0"
                           value={memberSplits[member.id] || ''}
                           onChange={(e) => handleSplitChange(member.id, e.target.value)}
                           className="w-24 text-right text-xs font-bold p-1.5 rounded-md border border-slate-200 bg-slate-50 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-teal-500"
@@ -270,6 +272,7 @@ export const CompleteActivityModal: React.FC<CompleteActivityModalProps> = ({
             <div>
               <textarea
                 rows={2}
+                placeholder={isVi ? 'Chia sẻ cảm nhận hoặc lưu ý về địa điểm này...' : 'Share your thoughts or tips about this place...'}
                 value={locationReview}
                 onChange={(e) => setLocationReview(e.target.value)}
                 aria-label={isVi ? 'Đánh giá địa điểm' : 'Location review'}

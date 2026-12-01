@@ -357,6 +357,7 @@ export const ForgotPasswordFlow: React.FC<ForgotPasswordFlowProps> = ({
                   <input
                     type="text"
                     required
+                    placeholder={isVi ? 'name@example.com hoặc 09xx...' : 'name@example.com or phone'}
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     className={inputClass}
@@ -569,6 +570,7 @@ export const ForgotPasswordFlow: React.FC<ForgotPasswordFlowProps> = ({
                 inputMode="numeric"
                 maxLength={6}
                 required
+                placeholder="000000"
                 value={otpInput}
                 onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 className={`${inputClass} font-mono tracking-[0.3em] text-center pl-9 pr-3`}
@@ -632,6 +634,7 @@ export const ForgotPasswordFlow: React.FC<ForgotPasswordFlowProps> = ({
                 required
                 minLength={6}
                 maxLength={64}
+                placeholder={isVi ? 'Ít nhất 6 ký tự' : 'At least 6 characters'}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 className={inputClass}
@@ -658,6 +661,7 @@ export const ForgotPasswordFlow: React.FC<ForgotPasswordFlowProps> = ({
                 required
                 minLength={6}
                 maxLength={64}
+                placeholder={isVi ? 'Nhập lại mật khẩu mới' : 'Re-enter new password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 className={inputClass}

@@ -645,6 +645,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <input
                         type={showCurrentPwd ? 'text' : 'password'}
                         required
+                        placeholder="••••••"
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
                         className="w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
@@ -690,6 +691,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       required
                       minLength={6}
                       maxLength={64}
+                      placeholder={isVi ? 'Ít nhất 6 ký tự' : 'At least 6 characters'}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       className="w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
@@ -715,6 +717,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       required
                       minLength={6}
                       maxLength={64}
+                      placeholder={isVi ? 'Nhập lại mật khẩu mới' : 'Re-enter new password'}
                       value={confirmNewPassword}
                       onChange={(e) => setConfirmNewPassword(e.target.value)}
                       className="w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"

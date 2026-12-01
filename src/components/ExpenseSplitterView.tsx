@@ -4,7 +4,7 @@ import {
   Receipt, ArrowUpRight, ShieldCheck, Wallet, PiggyBank, Edit2, Edit3, Check, X, 
   AlertCircle, UserPlus, Eye, RefreshCw, Calendar, Tag, FileText, ChevronRight, ChevronDown, ChevronUp,
   Search, RotateCcw, Download, Sparkles, Copy, SlidersHorizontal, Image, Camera, FileSpreadsheet, Printer,
-  Mail, Phone, UserCheck, Clock, Send, Loader2, QrCode, Percent, ArrowLeftRight, Link2
+  Mail, Phone, UserCheck, Clock, Send, Loader2, QrCode, Percent, ArrowLeftRight
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { collection, doc, setDoc } from 'firebase/firestore';
@@ -18,6 +18,7 @@ import { compressAvatarImage } from '../utils/imageUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
 import { buildDefaultAvatar, isMemberMatchingUser, resolveMemberAvatar } from '../utils/avatarSyncUtils';
 import { computeExpenseFundSettlements } from '../utils/tripSettlementUtils';
+import { isIdentityMatchingMember } from '../utils/tripAccessUtils';
 import {
   SUPPORTED_CURRENCIES,
   FALLBACK_USD_RATES,
@@ -29,7 +30,6 @@ import {
 } from '../utils/currencyExchangeUtils';
 import { calculateEvenSplits } from './ItineraryView';
 import { ReceiptScannerModal, ScannedReceiptData } from './ReceiptScannerModal';
-import { ShareTripLinkModal } from './ShareTripLinkModal';
 
 interface ExpenseSplitterViewProps {
   trip: Trip;
@@ -249,7 +249,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
     tripCurrency === 'USD' ? 'JPY' : 'USD'
   );
   const [convToCurrency, setConvToCurrency] = useState<string>(tripCurrency);
-  const [showShareLinkModal, setShowShareLinkModal] = useState(false);
 
   useEffect(() => {
     let isCancelled = false;
@@ -708,7 +707,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
   // =========================================================================
   // 2 & 3 & 4. QUỸ NHÓM, SỐ DƯ THÀNH VIÊN & QUYẾT TOÁN (Chuẩn BUG-01, BUG-02, BUG-08)
   // =========================================================================
-  const settlementComputation = useMemo(() => computeExpenseFundSettlements(trip), [trip]);
+  const settlementComputation = useMemo(() => computeExpenseFundSettlements(trip, lang), [trip, lang]);
   const {
     totalContributed,
     totalSpent,
@@ -1235,7 +1234,20 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
     const isEmail = contactVal.includes('@');
 
     if (matchedUser) {
-      // 1. User is already registered on TripMate -> Send In-App Invitation
+      const alreadyInTrip = (trip.members || []).some((m) =>
+        isIdentityMatchingMember(m, matchedUser)
+      );
+      if (alreadyInTrip) {
+        setAddMemberError(
+          isVi
+            ? `"${matchedUser.displayName}" đã là thành viên trong chuyến đi này.`
+            : `"${matchedUser.displayName}" is already a member of this trip.`
+        );
+        return;
+      }
+
+      // 1. User is already registered on TripMate -> Send In-App Invitation ONLY
+      // Do NOT add to trip.members / Expenses tab until they accept the invitation.
       try {
         const invRef = doc(collection(db, 'invitations'));
         await setDoc(invRef, {
@@ -1245,6 +1257,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
           tripDates: `${trip.startDate} - ${trip.endDate}`,
           inviterId: userProfile?.id || trip.creatorId || 'creator',
           inviterName: userProfile?.displayName || trip.creatorName || (isVi ? 'Trưởng đoàn' : 'Trip Leader'),
+          inviteeName: matchedUser.displayName,
           inviteeEmail: matchedUser.email,
           inviteePhone: matchedUser.phone || '',
           inviteeUid: matchedUser.id,
@@ -1252,45 +1265,19 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
           createdAt: new Date().toISOString(),
         });
 
-        if (onAddMember) {
-          onAddMember({
-            name: matchedUser.displayName,
-            avatar: defaultAvatar,
-            email: matchedUser.email,
-            phone: matchedUser.phone,
-            uid: matchedUser.id,
-            isRegistered: true,
-            invitationStatus: 'pending',
-            invitationId: invRef.id,
-            contributedAmount: 0,
-          });
-        }
-
         setMemberActionToast(
           isVi
-            ? `✉️ Đã gửi lời mời tham gia qua app tới "${matchedUser.displayName}". Thành viên sẽ chính thức gia nhập chuyến đi khi bấm "Đồng ý"!`
-            : `✉️ Sent in-app invitation to "${matchedUser.displayName}". They will join the trip once accepted!`
+            ? `✉️ Đã gửi lời mời qua app tới "${matchedUser.displayName}". Họ sẽ được thêm vào tab Chi tiêu khi bấm "Đồng ý"!`
+            : `✉️ Sent in-app invitation to "${matchedUser.displayName}". They will be added to Expenses once they accept!`
         );
       } catch (err) {
         console.error('Error sending invitation:', err);
-        // Fallback local add with pending status
-        if (onAddMember) {
-          onAddMember({
-            name: matchedUser.displayName,
-            avatar: defaultAvatar,
-            email: matchedUser.email,
-            phone: matchedUser.phone,
-            uid: matchedUser.id,
-            isRegistered: true,
-            invitationStatus: 'pending',
-            contributedAmount: 0,
-          });
-        }
-        setMemberActionToast(
+        setAddMemberError(
           isVi
-            ? `✉️ Đã ghi nhận lời mời tới "${matchedUser.displayName}".`
-            : `✉️ Recorded invitation for "${matchedUser.displayName}".`
+            ? 'Không thể gửi lời mời lúc này. Vui lòng thử lại.'
+            : 'Unable to send invitation right now. Please try again.'
         );
+        return;
       }
     } else {
       // 2. User is NOT registered -> Add directly as normal offline member
@@ -1633,6 +1620,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                       type="number"
                       min="0"
                       step="any"
+                      placeholder="0"
                       value={convAmount}
                       onChange={(e) => setConvAmount(e.target.value)}
                       className="flex-1 text-xs p-2 rounded-xl border border-slate-200 font-bold text-slate-900 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -1741,112 +1729,112 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                     <div
                       key={item.id}
                       onClick={() => handleOpenExpenseDetails(item)}
-                      className="p-3 sm:p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-white hover:border-teal-300 hover:shadow-xs transition-all flex items-center justify-between gap-2.5 cursor-pointer group"
+                      className="p-3 sm:p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-white hover:border-teal-300 hover:shadow-xs transition-all flex flex-col gap-2 cursor-pointer group"
                       title={isVi ? 'Xem chi tiết chi tiêu' : 'View expense details'}
                     >
-                      <div className="flex items-start gap-3 min-w-0 pr-2">
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                      {/* Row 1: Icon + Full-width Title reaching near the right edge before ... */}
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 w-full">
+                        <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                           item.activityId
                             ? 'bg-emerald-100/90 text-emerald-700 group-hover:bg-emerald-200/90'
                             : 'bg-slate-200/80 text-slate-700 group-hover:bg-teal-100 group-hover:text-teal-700'
                         }`}>
                           {item.activityId ? <RefreshCw className="w-4 h-4" /> : <Receipt className="w-4 h-4" />}
                         </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <h4 className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-teal-700 transition-colors truncate">
-                              {item.title}
-                            </h4>
-                            {item.activityId && (
-                              <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-md shrink-0">
-                                {isVi ? 'Hoạt động' : 'Activity'}
-                              </span>
-                            )}
-                            {item.receiptImageUrl && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setViewingReceiptImage(item.receiptImageUrl!);
-                                }}
-                                className="text-[10px] font-medium text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200/80 px-1.5 py-0.2 rounded-md shrink-0 flex items-center gap-1 cursor-pointer transition-colors"
-                                title={isVi ? 'Xem ảnh hóa đơn' : 'View receipt image'}
-                              >
-                                <Camera className="w-3 h-3 text-violet-600" />
-                                <span>{isVi ? 'Hóa đơn' : 'Receipt'}</span>
-                              </button>
-                            )}
-                          </div>
-
-                          <p className="text-[11px] text-slate-500 mt-1 truncate flex items-center gap-1.5 flex-wrap">
-                            {item.paidBy === 'fund' ? (
-                              <span className="font-bold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
-                                <PiggyBank className="w-3 h-3 text-amber-700" />
-                                <span>{isVi ? 'Quỹ' : 'Group Fund'}</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 font-semibold text-slate-700 truncate">
-                                <img
-                                  src={getMemberAvatar(item.paidBy)}
-                                  alt={getMemberName(item.paidBy)}
-                                  className="w-4 h-4 rounded-full object-cover border border-slate-200 shrink-0"
-                                />
-                                <span className="truncate">{getMemberName(item.paidBy)}</span>
-                              </span>
-                            )}
-                            <span className="shrink-0 text-slate-500">
-                              ({item.splitWith.length}{' '}
-                              {isVi
-                                ? 'người tham gia'
-                                : item.splitWith.length === 1
-                                ? 'participant'
-                                : 'participants'})
-                            </span>
-                          </p>
-                        </div>
+                        <h4 className="min-w-0 flex-1 text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-teal-700 transition-colors truncate pr-0.5">
+                          {item.title}
+                        </h4>
                       </div>
 
-                      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-                        <div className="flex flex-col items-end text-right">
-                          <span className="text-[10px] sm:text-[11px] font-bold text-emerald-700 bg-emerald-100/90 px-1.5 py-0.5 rounded-md shrink-0 flex items-center gap-1">
+                      {/* Row 2: Payer, participants, tags, date on left; amount & actions on right */}
+                      <div className="flex items-center justify-between gap-2 pl-[42px] sm:pl-12">
+                        <div className="text-[11px] text-slate-500 flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
+                          {item.paidBy === 'fund' ? (
+                            <span className="font-bold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
+                              <PiggyBank className="w-3 h-3 text-amber-700" />
+                              <span>{isVi ? 'Quỹ' : 'Group Fund'}</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 font-semibold text-slate-700 min-w-0 max-w-[140px]">
+                              <img
+                                src={getMemberAvatar(item.paidBy)}
+                                alt={getMemberName(item.paidBy)}
+                                className="w-4 h-4 rounded-full object-cover border border-slate-200 shrink-0"
+                              />
+                              <span className="truncate">{getMemberName(item.paidBy)}</span>
+                            </span>
+                          )}
+                          <span className="shrink-0 text-slate-500">
+                            ({item.splitWith.length}{' '}
+                            {isVi
+                              ? 'người tham gia'
+                              : item.splitWith.length === 1
+                              ? 'participant'
+                              : 'participants'})
+                          </span>
+                          <span className="text-[10px] sm:text-[11px] font-bold text-emerald-700 bg-emerald-100/90 px-1.5 py-0.5 rounded-md shrink-0 inline-flex items-center gap-1">
                             <Calendar className="w-2.5 h-2.5 text-emerald-600" />
                             <span>{dateLabel}</span>
                           </span>
-                          <span className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-teal-700 transition-colors mt-1">
-                            {formatMoney(item.amount, item.currency || trip.currency, lang)}
-                          </span>
-                          {item.originalCurrency &&
-                            item.originalCurrency !== (item.currency || trip.currency) &&
-                            item.originalAmount && (
-                              <span className="text-[10px] font-medium text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded mt-0.5">
-                                {formatMoney(item.originalAmount, item.originalCurrency, lang)}
-                              </span>
-                            )}
+                          {item.activityId && (
+                            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-md shrink-0">
+                              {isVi ? 'Hoạt động' : 'Activity'}
+                            </span>
+                          )}
+                          {item.receiptImageUrl && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setViewingReceiptImage(item.receiptImageUrl!);
+                              }}
+                              className="text-[10px] font-medium text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200/80 px-1.5 py-0.2 rounded-md shrink-0 flex items-center gap-1 cursor-pointer transition-colors"
+                              title={isVi ? 'Xem ảnh hóa đơn' : 'View receipt image'}
+                            >
+                              <Camera className="w-3 h-3 text-violet-600" />
+                              <span>{isVi ? 'Hóa đơn' : 'Receipt'}</span>
+                            </button>
+                          )}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenExpenseDetails(item);
-                          }}
-                          className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
-                          title={isVi ? 'Chi tiết chi tiêu' : 'Expense details'}
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                          <div className="flex flex-col items-end text-right mr-0.5">
+                            <span className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-teal-700 transition-colors">
+                              {formatMoney(item.amount, item.currency || trip.currency, lang)}
+                            </span>
+                            {item.originalCurrency &&
+                              item.originalCurrency !== (item.currency || trip.currency) &&
+                              item.originalAmount && (
+                                <span className="text-[10px] font-medium text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded mt-0.5">
+                                  {formatMoney(item.originalAmount, item.originalCurrency, lang)}
+                                </span>
+                              )}
+                          </div>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setExpenseToDelete(item);
-                          }}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                          title={isVi ? 'Xóa chi tiêu' : 'Delete expense'}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenExpenseDetails(item);
+                            }}
+                            className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
+                            title={isVi ? 'Chi tiết chi tiêu' : 'Expense details'}
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setExpenseToDelete(item);
+                            }}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title={isVi ? 'Xóa chi tiêu' : 'Delete expense'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -1938,16 +1926,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
               </h3>
 
               <div className="flex flex-wrap items-center gap-2">
-                {onUpdateTrip && (
-                  <button
-                    type="button"
-                    onClick={() => setShowShareLinkModal(true)}
-                    className="py-1.5 px-3 bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Link2 className="w-3.5 h-3.5 text-teal-600" />
-                    <span>{isVi ? 'Link mời' : 'Share Link'}</span>
-                  </button>
-                )}
                 {onAddMember && (
                   <button
                     type="button"
@@ -2118,6 +2096,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                           type="number"
                           min="0"
                           step="any"
+                          placeholder="0"
                           value={editingContribValue}
                           onChange={(e) => setEditingContribValue(e.target.value)}
                           onKeyDown={(e) => {
@@ -2316,21 +2295,33 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 activeSettlements.map((s, idx) => (
                   <div key={idx} className="p-3 bg-slate-50/80 hover:bg-slate-50 rounded-xl border border-slate-200/70 flex items-center justify-between gap-2 transition-colors">
                     <div className="flex items-center gap-1.5 min-w-0 pr-1">
-                      <img
-                        src={getMemberAvatar(s.from)}
-                        alt={getMemberName(s.from)}
-                        className="w-5 h-5 rounded-full object-cover border border-white shadow-2xs shrink-0"
-                      />
+                      {s.from === 'fund' ? (
+                        <span className="w-5 h-5 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center shrink-0">
+                          <PiggyBank className="w-3 h-3 text-amber-700" />
+                        </span>
+                      ) : (
+                        <img
+                          src={getMemberAvatar(s.from)}
+                          alt={getMemberName(s.from)}
+                          className="w-5 h-5 rounded-full object-cover border border-white shadow-2xs shrink-0"
+                        />
+                      )}
                       <p className="text-xs font-medium text-slate-800 truncate">
                         <span className="text-slate-900 font-semibold">{getMemberName(s.from)}</span>{' '}
                         <span className="text-rose-600 text-[11px] font-normal">{t('expenses.owes')}</span>{' '}
                         <span className="text-teal-700 font-semibold">{getMemberName(s.to)}</span>
                       </p>
-                      <img
-                        src={getMemberAvatar(s.to)}
-                        alt={getMemberName(s.to)}
-                        className="w-5 h-5 rounded-full object-cover border border-white shadow-2xs shrink-0"
-                      />
+                      {s.to === 'fund' ? (
+                        <span className="w-5 h-5 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center shrink-0">
+                          <PiggyBank className="w-3 h-3 text-amber-700" />
+                        </span>
+                      ) : (
+                        <img
+                          src={getMemberAvatar(s.to)}
+                          alt={getMemberName(s.to)}
+                          className="w-5 h-5 rounded-full object-cover border border-white shadow-2xs shrink-0"
+                        />
+                      )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-xs font-semibold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-100 shrink-0">
@@ -2451,6 +2442,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                     <input
                       type="text"
                       required
+                      placeholder={isVi ? 'VD: Ăn tối lẩu gà lá é' : 'e.g. Group dinner'}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden"
@@ -2467,6 +2459,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                         step="any"
                         min="0"
                         required
+                        placeholder="0"
                         value={addInputAmount}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -2541,6 +2534,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                         type="number"
                         min="0"
                         step="any"
+                        placeholder="1"
                         value={addExchangeRate}
                         onChange={(e) => {
                           const nextRate = e.target.value;
@@ -2705,6 +2699,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                             <input
                               type="text"
+                              placeholder={isVi ? 'Tìm người tham gia...' : 'Search participants...'}
                               aria-label={isVi ? 'Tìm người tham gia' : 'Search participants'}
                               value={addSplitWithSearch}
                               onChange={(e) => setAddSplitWithSearch(e.target.value)}
@@ -2794,6 +2789,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                                             min="0"
                                             max="100"
                                             step="any"
+                                            placeholder="0"
                                             value={addMemberPercents[member.id] ?? ''}
                                             onChange={(e) => {
                                               e.stopPropagation();
@@ -2817,6 +2813,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                                         type="number"
                                         min="0"
                                         step="any"
+                                        placeholder="0"
                                         value={addMemberSplits[member.id] ?? ''}
                                         onChange={(e) => {
                                           e.stopPropagation();
@@ -2985,30 +2982,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             </div>
 
             <form noValidate onSubmit={handleSaveAddMember} className="p-5 space-y-4">
-              {onUpdateTrip && (
-                <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-teal-900">
-                      {isVi ? 'Mời nhanh bằng đường link chia sẻ' : 'Quick invite via Share Link'}
-                    </div>
-                    <p className="text-[11px] text-teal-800/85 truncate">
-                      {isVi ? 'Gửi link để bạn bè tự tham gia ngay' : 'Send link so friends join with 1 click'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddMemberModal(false);
-                      setShowShareLinkModal(true);
-                    }}
-                    className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg flex items-center gap-1 shrink-0 cursor-pointer"
-                  >
-                    <Link2 className="w-3.5 h-3.5" />
-                    <span>{isVi ? 'Lấy Link' : 'Get Link'}</span>
-                  </button>
-                </div>
-              )}
-
               {addMemberError && (
                 <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -3029,6 +3002,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 <div className="relative">
                   <input
                     type="text"
+                    placeholder={isVi ? 'Nhập email hoặc SĐT bạn đồng hành...' : 'Enter member email or phone...'}
                     value={newMemberContact}
                     onChange={(e) => setNewMemberContact(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -3163,6 +3137,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 <input
                   type="text"
                   required
+                  placeholder={isVi ? 'VD: Minh Anh' : 'e.g. Sam'}
                   value={newMemberName}
                   onChange={(e) => setNewMemberName(e.target.value)}
                   className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -3179,6 +3154,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                     type="number"
                     min="0"
                     step="any"
+                    placeholder="0"
                     value={newMemberContributed}
                     onChange={(e) => setNewMemberContributed(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden font-bold text-slate-800"
@@ -3376,6 +3352,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   <input
                     type="text"
                     required
+                    placeholder={isVi ? 'Tên chi tiêu...' : 'Expense description...'}
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden font-medium"
@@ -3392,6 +3369,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                       step="any"
                       min="0"
                       required
+                      placeholder="0"
                       value={editInputAmount}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -3441,6 +3419,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                           type="number"
                           min="0"
                           step="any"
+                          placeholder="1"
                           value={editExchangeRate}
                           onChange={(e) => {
                             const nextRate = e.target.value;
@@ -3533,6 +3512,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                       <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                       <input
                         type="text"
+                        placeholder={isVi ? 'Tìm thành viên...' : 'Search member...'}
                         aria-label={isVi ? 'Tìm người chi' : 'Search payer'}
                         value={editPaidBySearch}
                         onChange={(e) => setEditPaidBySearch(e.target.value)}
@@ -3723,6 +3703,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                           <input
                             type="text"
+                            placeholder={isVi ? 'Tìm người tham gia...' : 'Search participants...'}
                             aria-label={isVi ? 'Tìm người tham gia' : 'Search participants'}
                             value={editSplitWithSearch}
                             onChange={(e) => setEditSplitWithSearch(e.target.value)}
@@ -3817,6 +3798,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                                           min="0"
                                           max="100"
                                           step="any"
+                                          placeholder="0"
                                           value={editMemberPercents[member.id] ?? ''}
                                           onChange={(e) => {
                                             e.stopPropagation();
@@ -3840,6 +3822,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                                       type="number"
                                       min="0"
                                       step="any"
+                                      placeholder="0"
                                       value={editMemberSplits[member.id] ?? ''}
                                       onChange={(e) => {
                                         e.stopPropagation();
@@ -3960,6 +3943,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 </label>
                 <textarea
                   rows={2}
+                  placeholder={isVi ? 'Ghi chú chi tiết khoản chi...' : 'Expense details or notes...'}
                   value={editNote}
                   onChange={(e) => setEditNote(e.target.value)}
                   className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 bg-white focus:outline-hidden resize-none"
@@ -4526,6 +4510,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   </label>
                   <input
                     type="text"
+                    placeholder={isVi ? 'Nhập số tài khoản ngân hàng...' : 'Enter bank account number...'}
                     value={vietQrAccount}
                     onChange={(e) => {
                       const nextAcc = e.target.value.replace(/\s+/g, '');
@@ -4544,7 +4529,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
 
               {(() => {
                 const transferMemo = `Quyet toan ${trip.title}`.slice(0, 50);
-                const toName = getMemberName(vietQrTarget.to);
+                const toName = vietQrTarget.to === 'fund' && fundHolder ? fundHolder.name : getMemberName(vietQrTarget.to);
                 const roundedAmt = Math.round(vietQrTarget.amount);
                 const cleanAcc = vietQrAccount.trim();
                 const qrUrl = cleanAcc
@@ -4589,15 +4574,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             </div>
           </div>
         </div>
-      )}
-
-      {onUpdateTrip && (
-        <ShareTripLinkModal
-          isOpen={showShareLinkModal}
-          onClose={() => setShowShareLinkModal(false)}
-          trip={trip}
-          onUpdateTrip={onUpdateTrip}
-        />
       )}
 
     </div>

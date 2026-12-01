@@ -36,13 +36,19 @@ import {
   CheckCheck,
   UserCheck,
   Shield,
-  RotateCw
+  RotateCw,
+  Upload,
+  Camera,
+  Image as ImageIcon,
+  Loader2
 } from 'lucide-react';
 import { Trip, TravelDocument, VaultPinSecurity, TripNotification } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { hashStringSHA256 } from '../utils/cryptoUtils';
 import { formatTripNotificationI18n } from '../utils/notificationI18n';
+import { compressImage } from '../utils/imageUtils';
+import { validateImageUploadFile } from '../utils/fileValidationUtils';
 
 interface TravelVaultViewProps {
   trip: Trip;
@@ -76,6 +82,10 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
   const [cost, setCost] = useState('');
   const [paidBy, setPaidBy] = useState<string>('fund');
   const [splitWith, setSplitWith] = useState<string[]>(trip.members.map((m) => m.id));
+  const [ticketImageUrl, setTicketImageUrl] = useState<string>('');
+  const [isCompressingTicketImage, setIsCompressingTicketImage] = useState(false);
+  const [ticketImageError, setTicketImageError] = useState<string | null>(null);
+  const [viewingTicketDoc, setViewingTicketDoc] = useState<TravelDocument | null>(null);
 
   // Participant dropdown & UI state
   const [isParticipantsExpanded, setIsParticipantsExpanded] = useState(true);
@@ -186,10 +196,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
   // Pending security request for approval banner
   const pendingSecurityRequest = (trip.notifications || []).find(
     (n) => n.status === 'pending' && (n.type === 'pin_reset_requested' || n.type === 'pin_remove_requested')
-  );
-
-  const recentPinNotification = (trip.notifications || []).find(
-    (n) => n.type === 'pin_changed' || n.type === 'pin_removed'
   );
 
   // Security Modals states
@@ -789,6 +795,9 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
     setCost('');
     setPaidBy(trip.fundHolderId || 'fund');
     setSplitWith(trip.members.map((m) => m.id));
+    setTicketImageUrl('');
+    setTicketImageError(null);
+    setIsCompressingTicketImage(false);
     setIsParticipantsExpanded(true);
     setParticipantsSearch('');
     setParticipantsFilter('all');
@@ -808,6 +817,11 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
     setCost(doc.cost ? String(doc.cost) : '');
     setPaidBy(doc.paidBy || trip.fundHolderId || 'fund');
     setSplitWith(doc.splitWith && doc.splitWith.length > 0 ? doc.splitWith : trip.members.map((m) => m.id));
+    setTicketImageUrl(
+      doc.imageUrl || (doc.urlOrFilename && doc.urlOrFilename.startsWith('data:image/') ? doc.urlOrFilename : '') || ''
+    );
+    setTicketImageError(null);
+    setIsCompressingTicketImage(false);
     setIsParticipantsExpanded(true);
     setParticipantsSearch('');
     setParticipantsFilter('all');
@@ -816,6 +830,27 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
     setEditingDocId(doc.id);
     setDocFormError(null);
     setModalMode('edit');
+  };
+
+  const handleTicketImageUpload = async (file: File) => {
+    const validation = validateImageUploadFile(file);
+    if (!validation.valid) {
+      setTicketImageError(isVi ? validation.errorVi! : validation.errorEn!);
+      return;
+    }
+    setTicketImageError(null);
+    setIsCompressingTicketImage(true);
+    try {
+      const compressed = await compressImage(file, 960, 0.72);
+      setTicketImageUrl(compressed);
+    } catch (err) {
+      console.warn('Error compressing ticket image:', err);
+      setTicketImageError(
+        isVi ? 'Không thể xử lý ảnh vé. Vui lòng thử ảnh khác.' : 'Unable to process ticket image.'
+      );
+    } finally {
+      setIsCompressingTicketImage(false);
+    }
   };
 
   const handleToggleMember = (memberId: string) => {
@@ -855,6 +890,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
         codeOrNumber: codeOrNumber.trim() || undefined,
         notes: notes.trim() || undefined,
         date: date || undefined,
+        imageUrl: ticketImageUrl || undefined,
         cost: parsedCost && parsedCost > 0 ? parsedCost : undefined,
         paidBy: finalPaidBy,
         splitWith: finalSplitWith,
@@ -866,6 +902,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
         codeOrNumber: codeOrNumber.trim() || undefined,
         notes: notes.trim() || undefined,
         date: date || undefined,
+        imageUrl: ticketImageUrl || undefined,
         cost: parsedCost && parsedCost > 0 ? parsedCost : undefined,
         paidBy: finalPaidBy,
         splitWith: finalSplitWith,
@@ -999,28 +1036,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
               </div>
             </div>
           )}
-
-          {/* Latest PIN Announcement Banner */}
-          {recentPinNotification && !pendingSecurityRequest && (() => {
-            const formattedRecent = formatTripNotificationI18n(recentPinNotification, lang);
-            return (
-              <div className="p-2.5 sm:p-3 bg-teal-50/70 border border-teal-200 rounded-2xl flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <ShieldCheck className="w-4 h-4 text-teal-600 shrink-0" />
-                  <span className="text-teal-950 font-medium truncate">
-                    <strong>{isVi ? 'Thông báo:' : 'Notice:'}</strong> {formattedRecent.message}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsHistoryModalOpen(true)}
-                  className="text-[11px] font-bold text-teal-700 hover:text-teal-900 underline shrink-0 cursor-pointer"
-                >
-                  {isVi ? 'Lịch sử bảo mật' : 'Security History'}
-                </button>
-              </div>
-            );
-          })()}
 
           {/* Top Header & Security Status Row */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1327,6 +1342,41 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     </div>
                   )}
 
+                  {/* Uploaded Ticket / Document Image Preview */}
+                  {(() => {
+                    const docImg =
+                      doc.imageUrl ||
+                      (doc.urlOrFilename && doc.urlOrFilename.startsWith('data:image/')
+                        ? doc.urlOrFilename
+                        : undefined);
+                    if (!docImg) return null;
+                    return (
+                      <div className="pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewingTicketDoc({ ...doc, imageUrl: docImg })}
+                          className="group/img relative inline-flex items-center gap-2.5 p-1.5 pr-3 rounded-xl bg-slate-50 hover:bg-teal-50/70 border border-slate-200 hover:border-teal-300 transition-all cursor-pointer max-w-full"
+                          title={isVi ? 'Nhấn để phóng to ảnh vé' : 'Click to enlarge ticket image'}
+                        >
+                          <img
+                            src={docImg}
+                            alt={doc.title}
+                            className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0 bg-white"
+                          />
+                          <div className="text-left min-w-0">
+                            <div className="text-[11px] font-semibold text-slate-800 group-hover/img:text-teal-700 flex items-center gap-1">
+                              <ImageIcon className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                              <span className="truncate">{isVi ? 'Ảnh vé / giấy tờ' : 'Ticket / Doc Photo'}</span>
+                            </div>
+                            <span className="text-[10px] text-slate-500">
+                              {isVi ? 'Nhấn để xem rõ hơn' : 'Tap to view full size'}
+                            </span>
+                          </div>
+                        </button>
+                      </div>
+                    );
+                  })()}
+
                   {/* Notes */}
                   {doc.notes && (
                     <p className="text-xs text-slate-600 italic bg-slate-50/80 p-2 rounded-xl border border-slate-100 leading-relaxed break-words">
@@ -1402,6 +1452,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                 <input
                   type="text"
                   autoFocus
+                  placeholder={isVi ? 'VD: Vé máy bay Vietnam Airlines' : 'e.g. Flight Ticket VJ123'}
                   value={title}
                   onChange={(e) => {
                     setTitle(e.target.value);
@@ -1442,6 +1493,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                   </label>
                   <input
                     type="text"
+                    placeholder={isVi ? 'VD: PNR ABC123' : 'e.g. PNR ABC123'}
                     value={codeOrNumber}
                     onChange={(e) => setCodeOrNumber(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden font-mono"
@@ -1481,6 +1533,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                       type="number"
                       step="any"
                       min="0"
+                      placeholder="0"
                       value={cost}
                       onChange={(e) => setCost(e.target.value)}
                       className="w-full text-xs pl-8 pr-12 py-2.5 rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden font-medium"
@@ -1536,6 +1589,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                             <input
                               type="text"
+                              placeholder={isVi ? 'Tìm thành viên...' : 'Search member...'}
                               aria-label={isVi ? 'Tìm người chi' : 'Search payer'}
                               value={paidBySearch}
                               onChange={(e) => setPaidBySearch(e.target.value)}
@@ -1681,6 +1735,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
                                 <input
                                   type="text"
+                                  placeholder={isVi ? 'Tìm người tham gia...' : 'Search participants...'}
                                   aria-label={isVi ? 'Tìm người tham gia' : 'Search participants'}
                                   value={participantsSearch}
                                   onChange={(e) => setParticipantsSearch(e.target.value)}
@@ -1775,6 +1830,103 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                 )}
               </div>
 
+              {/* Ticket / Document Photo Upload */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <Camera className="w-3.5 h-3.5 text-teal-600" />
+                    <span>{isVi ? 'Ảnh vé / Giấy tờ đính kèm' : 'Ticket / Document Photo'}</span>
+                  </span>
+                  <span className="text-[10px] font-normal text-slate-400">
+                    {isVi ? 'Tùy chọn (PNG, JPG)' : 'Optional (PNG, JPG)'}
+                  </span>
+                </label>
+
+                {ticketImageError && (
+                  <div className="mb-2 p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{ticketImageError}</span>
+                  </div>
+                )}
+
+                {ticketImageUrl ? (
+                  <div className="p-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div className="relative rounded-xl overflow-hidden bg-white border border-slate-200 flex items-center justify-center max-h-44">
+                      <img
+                        src={ticketImageUrl}
+                        alt={title || (isVi ? 'Ảnh vé đính kèm' : 'Ticket preview')}
+                        className="max-h-44 w-auto object-contain"
+                      />
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <label className="px-2.5 py-1.5 bg-white hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-teal-700 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors">
+                        {isCompressingTicketImage ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Upload className="w-3 h-3" />
+                        )}
+                        <span>{isVi ? 'Đổi ảnh' : 'Change'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (file) handleTicketImageUpload(file);
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTicketImageUrl('');
+                          setTicketImageError(null);
+                        }}
+                        className="px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-rose-600 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>{isVi ? 'Xóa ảnh' : 'Remove'}</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <label className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border border-dashed border-slate-300 hover:border-teal-400 bg-slate-50/60 hover:bg-teal-50/40 text-center cursor-pointer transition-colors">
+                    {isCompressingTicketImage ? (
+                      <>
+                        <Loader2 className="w-5 h-5 text-teal-600 animate-spin" />
+                        <span className="text-xs font-medium text-teal-700">
+                          {isVi ? 'Đang xử lý ảnh vé...' : 'Processing ticket photo...'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-100 text-teal-600 flex items-center justify-center">
+                          <Upload className="w-4 h-4" />
+                        </div>
+                        <span className="text-xs font-medium text-slate-700">
+                          {isVi ? 'Tải ảnh vé / mã QR / xác nhận lên' : 'Upload ticket / QR / booking photo'}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          {isVi ? 'Chụp hoặc chọn ảnh từ thư viện' : 'Take a photo or choose from gallery'}
+                        </span>
+                      </>
+                    )}
+                    <input
+                      id="vault-ticket-image-input"
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (file) handleTicketImageUpload(file);
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+
               {/* Ghi chú (chỉ cần chữ Ghi chú theo yêu cầu) */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1782,6 +1934,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                 </label>
                 <textarea
                   rows={2}
+                  placeholder={isVi ? 'Số ghế, cổng ra, chính sách hoàn hủy...' : 'Seat, gate, cancellation policy...'}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden resize-none"
@@ -1910,6 +2063,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     maxLength={4}
                     pattern="\d{4}"
                     inputMode="numeric"
+                    placeholder="••••"
                     value={currentPinInput}
                     onChange={(e) => setCurrentPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     className="w-full text-center text-lg tracking-widest font-mono p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -1927,6 +2081,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                   maxLength={4}
                   pattern="\d{4}"
                   inputMode="numeric"
+                  placeholder="••••"
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   className="w-full text-center text-lg tracking-widest font-mono p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -1943,6 +2098,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                   maxLength={4}
                   pattern="\d{4}"
                   inputMode="numeric"
+                  placeholder="••••"
                   value={confirmPin}
                   onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   className="w-full text-center text-lg tracking-widest font-mono p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -2168,6 +2324,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     maxLength={6}
                     pattern="\d{6}"
                     inputMode="numeric"
+                    placeholder="000000"
                     value={enteredUserOtp}
                     onChange={(e) => setEnteredUserOtp(e.target.value.replace(/\D/g, ''))}
                     className="w-full text-center text-xl tracking-widest font-mono p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -2287,6 +2444,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     maxLength={4}
                     pattern="\d{4}"
                     inputMode="numeric"
+                    placeholder="••••"
                     value={resetNewPin}
                     onChange={(e) => setResetNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     className="w-full text-center text-xl tracking-widest font-mono p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -2303,6 +2461,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     maxLength={4}
                     pattern="\d{4}"
                     inputMode="numeric"
+                    placeholder="••••"
                     value={resetConfirmPin}
                     onChange={(e) => setResetConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     className="w-full text-center text-xl tracking-widest font-mono p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -2427,6 +2586,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     maxLength={4}
                     pattern="\d{4}"
                     inputMode="numeric"
+                    placeholder="••••"
                     value={removeCurrentPinInput}
                     onChange={(e) => setRemoveCurrentPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     className="w-full text-center text-xl tracking-widest font-mono p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-red-500 focus:outline-hidden"
@@ -2567,6 +2727,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                         maxLength={6}
                         pattern="\d{6}"
                         inputMode="numeric"
+                        placeholder="000000"
                         value={removeEnteredOtp}
                         onChange={(e) => setRemoveEnteredOtp(e.target.value.replace(/\D/g, ''))}
                         className="w-full text-center text-xl tracking-widest font-mono p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -2762,6 +2923,55 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
               >
                 {isVi ? 'Đóng' : 'Close'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Ticket / Document Photo Lightbox Modal */}
+      {viewingTicketDoc && viewingTicketDoc.imageUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setViewingTicketDoc(null)}
+        >
+          <div
+            className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[92dvh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-teal-600 text-white shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-white/15 text-white flex items-center justify-center shrink-0">
+                  <ImageIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="font-bold text-white text-sm truncate">
+                    {viewingTicketDoc.title}
+                  </h4>
+                  {viewingTicketDoc.codeOrNumber && (
+                    <p className="text-[11px] font-mono text-teal-50/90 truncate">
+                      {savedPin && !revealedDocCodes[viewingTicketDoc.id]
+                        ? '••••••••'
+                        : viewingTicketDoc.codeOrNumber}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingTicketDoc(null)}
+                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+                title={isVi ? 'Đóng' : 'Close'}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 bg-slate-950/95 flex items-center justify-center overflow-auto">
+              <img
+                src={viewingTicketDoc.imageUrl}
+                alt={viewingTicketDoc.title}
+                className="max-h-[75vh] w-auto max-w-full object-contain rounded-xl shadow-md"
+              />
             </div>
           </div>
         </div>

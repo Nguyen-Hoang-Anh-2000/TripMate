@@ -231,6 +231,7 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
                   <input
                     type="text"
                     required
+                    placeholder={isVi ? 'VD: Cà phê' : 'e.g. Cafe'}
                     value={newNameVi}
                     onChange={(e) => setNewNameVi(e.target.value)}
                     className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -242,6 +243,7 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
                   </label>
                   <input
                     type="text"
+                    placeholder="e.g. Cafe"
                     value={newNameEn}
                     onChange={(e) => setNewNameEn(e.target.value)}
                     className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -256,6 +258,7 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
+                    placeholder="📌"
                     value={newIcon}
                     onChange={(e) => setNewIcon(e.target.value)}
                     className="w-14 text-center text-sm p-1.5 rounded-lg border border-slate-200 bg-white"
@@ -318,6 +321,7 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
                         </label>
                         <input
                           type="text"
+                          placeholder={isVi ? 'Tên tiếng Việt...' : 'Vietnamese name...'}
                           value={editNameVi}
                           onChange={(e) => setEditNameVi(e.target.value)}
                           className="w-full text-xs p-1.5 rounded-lg border border-slate-200 bg-white"
@@ -329,6 +333,7 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
                         </label>
                         <input
                           type="text"
+                          placeholder="English name..."
                           value={editNameEn}
                           onChange={(e) => setEditNameEn(e.target.value)}
                           className="w-full text-xs p-1.5 rounded-lg border border-slate-200 bg-white"
@@ -340,6 +345,7 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
                         <span className="text-xs text-slate-500">{isVi ? 'Icon:' : 'Icon:'}</span>
                         <input
                           type="text"
+                          placeholder="📌"
                           value={editIcon}
                           onChange={(e) => setEditIcon(e.target.value)}
                           className="w-10 text-center text-xs p-1 rounded border border-slate-200 bg-white"

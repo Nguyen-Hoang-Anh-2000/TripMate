@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X, Phone, Mail, User, ShieldCheck, KeyRound, Lock, Eye, EyeOff,
-  AlertCircle, CheckCircle2, ArrowLeft, ChevronRight, Sparkles, Camera, Loader2, Globe, ChevronDown
+  AlertCircle, CheckCircle2, ArrowLeft, ChevronRight, Sparkles, Camera, Loader2, Globe
 } from 'lucide-react';
 import { useAuth, RFC_EMAIL_REGEX } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -16,13 +16,6 @@ interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
-
-const DEMO_USERS = [
-  { name: 'Perry Nguyễn', email: 'perrynguyen10@gmail.com', phone: '0901234567', role: 'Trưởng đoàn / Creator' },
-  { name: 'Linh Chi', email: 'linhchi@tripmate.app', phone: '0912345678', role: 'Thành viên 1' },
-  { name: 'Minh Quân', email: 'minhquan@tripmate.app', phone: '0987654321', role: 'Thành viên 2' },
-  { name: 'Khánh Vy', email: 'khanhvy@tripmate.app', phone: '0933221100', role: 'Thành viên 3' },
-];
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const {
@@ -39,7 +32,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
   // Logged-out auth states
   const [guestMode, setGuestMode] = useState<'login' | 'register' | 'forgot'>('login');
-  const [showDemoUsers, setShowDemoUsers] = useState(false);
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
@@ -122,14 +114,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
       setIsSubmitting(false);
       if (!res.success && res.message) setErrorMsg(res.message);
     }
-  };
-
-  const handleQuickDemo = async (demo: typeof DEMO_USERS[0]) => {
-    setErrorMsg(null);
-    setIsSubmitting(true);
-    const res = await loginWithEmailAndPhone(demo.email, demo.name, demo.phone, false, '123456');
-    setIsSubmitting(false);
-    if (!res.success && res.message) setErrorMsg(res.message);
   };
 
   const handleChangePasswordSubmit = async (e: React.FormEvent) => {
@@ -443,6 +427,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                         <input
                           type={showCurrentPwd ? 'text' : 'password'}
                           required
+                          placeholder="••••••"
                           value={currentPassword}
                           onChange={(e) => setCurrentPassword(e.target.value)}
                           className="w-full pl-9 pr-9 py-2.5 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
@@ -489,6 +474,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                         required
                         minLength={6}
                         maxLength={64}
+                        placeholder={isVi ? 'Ít nhất 6 ký tự' : 'At least 6 characters'}
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         className="w-full pl-9 pr-9 py-2.5 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
@@ -514,6 +500,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                         required
                         minLength={6}
                         maxLength={64}
+                        placeholder={isVi ? 'Nhập lại mật khẩu mới' : 'Re-enter new password'}
                         value={confirmNewPassword}
                         onChange={(e) => setConfirmNewPassword(e.target.value)}
                         className="w-full pl-9 pr-9 py-2.5 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
@@ -719,6 +706,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                               type="text"
                               required
                               maxLength={150}
+                              placeholder={isVi ? 'VD: Nguyễn Văn A' : 'e.g. Alex Morgan'}
                               value={displayName}
                               onChange={(e) => setDisplayName(e.target.value)}
                               className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
@@ -743,6 +731,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                         <input
                           type={guestMode === 'register' ? 'email' : 'text'}
                           required
+                          placeholder={guestMode === 'register' ? 'name@example.com' : (isVi ? 'name@example.com hoặc 09xx...' : 'name@example.com or phone')}
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
@@ -761,6 +750,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                           <input
                             type="tel"
                             maxLength={30}
+                            placeholder="09xx xxx xxx"
                             value={phone}
                             onChange={(e) => {
                               setPhone(e.target.value);
@@ -812,6 +802,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                           required
                           minLength={guestMode === 'register' ? 6 : 1}
                           maxLength={64}
+                          placeholder="••••••"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           className="w-full pl-9 pr-9 py-2 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500"
@@ -847,42 +838,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                       </span>
                     </button>
                   </form>
-
-                  {/* Demo Switcher (Collapsed by default) */}
-                  {guestMode === 'login' && (
-                    <div className="pt-3 border-t border-slate-100">
-                      <button
-                        type="button"
-                        onClick={() => setShowDemoUsers((prev) => !prev)}
-                        className="w-full flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-teal-700 py-1 cursor-pointer transition-colors"
-                      >
-                        <span>{isVi ? 'Dùng thử nhanh không cần đăng ký' : 'Quick demo without signing up'}</span>
-                        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showDemoUsers ? 'rotate-180' : ''}`} />
-                      </button>
-                      {showDemoUsers && (
-                        <div className="mt-2.5 space-y-2 animate-in fade-in duration-150">
-                          <div className="text-[10px] text-slate-400 text-right font-semibold">
-                            {isVi ? 'Mật khẩu: 123456' : 'Pass: 123456'}
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {DEMO_USERS.map((demo) => (
-                              <button
-                                key={demo.email}
-                                type="button"
-                                onClick={() => handleQuickDemo(demo)}
-                                className="p-2 bg-slate-50 hover:bg-teal-50/80 border border-slate-200 hover:border-teal-300 rounded-xl text-left transition-all cursor-pointer group"
-                              >
-                                <div className="text-xs font-bold text-slate-800 group-hover:text-teal-900 truncate">
-                                  {demo.name}
-                                </div>
-                                <div className="text-[10px] text-slate-500 truncate">{demo.email}</div>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
                 </div>
               )}
             </>

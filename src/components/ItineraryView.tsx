@@ -580,65 +580,12 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
     }));
   };
 
-  // Calculate totals
+  // Calculate activity counts
   const totalActivitiesCount = trip.days.reduce((sum, d) => sum + d.activities.length, 0);
   const completedActivitiesCount = trip.days.reduce(
     (sum, d) => sum + d.activities.filter((a) => a.isCompleted).length,
     0
   );
-  const totalTripCost = trip.days.reduce(
-    (sum, d) => sum + d.activities.reduce((dSum, a) => dSum + (a.estimatedCost || 0), 0),
-    0
-  );
-  const totalSpent = useMemo(() => {
-    let total = 0;
-    const processedActivityIds = new Set<string>();
-
-    // 1. Tất cả các khoản chi tiêu từ trip.expenses
-    (trip.expenses || []).forEach((exp) => {
-      let actId = exp.activityId;
-      if (actId) {
-        processedActivityIds.add(actId);
-      } else {
-        for (const day of trip.days) {
-          for (const act of day.activities) {
-            if (act.expenseId && act.expenseId === exp.id) {
-              actId = act.id;
-              processedActivityIds.add(act.id);
-              break;
-            }
-            const expTitle = exp.title.trim().toLowerCase();
-            const actTitle = act.title.trim().toLowerCase();
-            if (expTitle === actTitle || expTitle.includes(actTitle) || actTitle.includes(expTitle)) {
-              actId = act.id;
-              processedActivityIds.add(act.id);
-              break;
-            }
-            if (exp.receiptNote && exp.receiptNote.toLowerCase().includes(actTitle)) {
-              actId = act.id;
-              processedActivityIds.add(act.id);
-              break;
-            }
-          }
-          if (actId) break;
-        }
-      }
-      total += Number(exp.amount) || 0;
-    });
-
-    // 2. Các hoạt động đã hoàn thành trong lịch trình chưa có trong trip.expenses
-    trip.days.forEach((day) => {
-      day.activities.forEach((act) => {
-        if (act.isCompleted && !processedActivityIds.has(act.id)) {
-          processedActivityIds.add(act.id);
-          const cost = act.actualCost !== undefined ? Number(act.actualCost) : Number(act.estimatedCost || 0);
-          total += cost;
-        }
-      });
-    });
-
-    return total;
-  }, [trip.expenses, trip.days]);
 
   // Matching saved places for location search droplist in Add modal (filtered by trip destination)
   const tripSavedPlaces = useMemo(() => {
@@ -1066,6 +1013,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                       setDropdownSearchInput(val);
                       setSearchQuery(val);
                     }}
+                    placeholder={isVi ? 'Tìm hoạt động hoặc địa điểm...' : 'Search activities or places...'}
                     aria-label={isVi ? 'Tìm hoạt động' : 'Search activity'}
                     className="w-full text-xs pl-8 pr-7 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
                   />
@@ -1164,8 +1112,8 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
         </div>
       </div>
 
-      {/* 2. Overview Info Bar - Showing both Total Expected and Total Spent */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 text-xs text-slate-500">
+      {/* 2. Overview Info Bar */}
+      <div className="flex items-center justify-between gap-2 px-1 text-xs text-slate-500">
         <div className="flex items-center gap-2">
           {searchQuery ? (
             <span className="font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-lg border border-teal-200 text-[11px]">
@@ -1176,25 +1124,6 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
               {isVi ? `Đã hoàn thành ${completedActivitiesCount}/${totalActivitiesCount} hoạt động` : `Done ${completedActivitiesCount}/${totalActivitiesCount} ${totalActivitiesCount === 1 ? 'activity' : 'activities'}`}
             </span>
           )}
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-50/90 border border-blue-200/80 text-[11px] sm:text-xs">
-            <span className="text-slate-500 font-medium">{isVi ? 'Tổng dự kiến:' : 'Expected:'}</span>
-            <span className="font-extrabold text-blue-700">
-              {formatMoney(totalTripCost, trip.currency, lang)}
-            </span>
-          </div>
-
-          <div
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50/90 border border-emerald-200/80 text-[11px] sm:text-xs"
-            title={isVi ? 'Tổng tiền đã chi của tất cả hoạt động đã hoàn thành trong chuyến đi' : 'Total spent on all completed activities across all days'}
-          >
-            <span className="text-slate-500 font-medium">{isVi ? 'Đã chi:' : 'Spent:'}</span>
-            <span className="font-extrabold text-emerald-700">
-              {formatMoney(totalSpent, trip.currency, lang)}
-            </span>
-          </div>
         </div>
       </div>
 
@@ -1651,6 +1580,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                 <input
                   type="text"
                   required
+                  placeholder={isVi ? 'VD: Tham quan Thung lũng Tình Yêu' : 'e.g. Visit City Museum'}
                   value={title}
                   onChange={(e) => {
                     setTitle(e.target.value);
@@ -1682,6 +1612,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                 <div className="relative">
                   <input
                     type="text"
+                    placeholder={isVi ? 'Nhập hoặc chọn địa điểm...' : 'Type or pick a location...'}
                     value={locationName}
                     onChange={(e) => {
                       setLocationName(e.target.value);
@@ -1758,6 +1689,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                   </label>
                   <input
                     type="text"
+                    placeholder="08:30 AM"
                     value={time}
                     onChange={(e) => setTime(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -1799,6 +1731,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                   </label>
                   <input
                     type="number"
+                    placeholder="0"
                     value={estimatedCost}
                     onChange={(e) => setEstimatedCost(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -1813,6 +1746,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                 </label>
                 <input
                   type="text"
+                  placeholder={isVi ? 'Ghi chú đặt chỗ, giờ mở cửa...' : 'Booking notes, tips...'}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
@@ -1950,6 +1884,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                           type="number"
                           min="0"
                           step="any"
+                          placeholder="0"
                           value={completedActivityPrompt.amount}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -2256,6 +2191,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                               autoFocus
                               value={paidBySearch}
                               onChange={(e) => setPaidBySearch(e.target.value)}
+                              placeholder={isVi ? 'Tìm thành viên...' : 'Search member...'}
                               aria-label={isVi ? 'Tìm tên người chi' : 'Search payer'}
                               className="w-full text-xs pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-200 focus:outline-hidden focus:border-teal-500"
                             />
@@ -2439,6 +2375,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                                 <input
                                   type="text"
+                                  placeholder={isVi ? 'Tìm người tham gia...' : 'Search participants...'}
                                   aria-label={isVi ? 'Tìm người tham gia' : 'Search participants'}
                                   value={splitWithSearch}
                                   onChange={(e) => setSplitWithSearch(e.target.value)}
@@ -2539,6 +2476,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                                           type="number"
                                           min="0"
                                           step="any"
+                                          placeholder="0"
                                           value={completedActivityPrompt.memberSplits?.[member.id] ?? ''}
                                           onChange={(e) => {
                                             e.stopPropagation();
@@ -2719,6 +2657,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                 <input
                   type="text"
                   required
+                  placeholder={isVi ? 'Tên hoạt động...' : 'Activity title...'}
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
                   className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
@@ -2733,6 +2672,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                 <input
                   type="text"
                   required
+                  placeholder={isVi ? 'Địa điểm...' : 'Location...'}
                   value={editLocationName}
                   onChange={(e) => setEditLocationName(e.target.value)}
                   className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
@@ -2747,6 +2687,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                   </label>
                   <input
                     type="text"
+                    placeholder="08:30 AM"
                     value={editTime}
                     onChange={(e) => setEditTime(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
@@ -2790,6 +2731,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                     type="number"
                     min="0"
                     step="any"
+                    placeholder="0"
                     value={editEstimatedCost}
                     onChange={(e) => {
                       setEditEstimatedCost(e.target.value);
@@ -2810,6 +2752,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                 </label>
                 <textarea
                   rows={2}
+                  placeholder={isVi ? 'Ghi chú hoặc lưu ý cho hoạt động...' : 'Notes or reminders...'}
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
                   className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
@@ -2830,7 +2773,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                         </span>
                       </div>
 
-                      <label className="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-emerald-900 select-none shrink-0">
+                      <label className="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-emerald-900 select-none shrink-0">
                         <input
                           type="checkbox"
                           checked={editRecordExpense}
@@ -2887,6 +2830,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                                 <input
                                   type="text"
+                                  placeholder={isVi ? 'Tìm thành viên...' : 'Search member...'}
                                   aria-label={isVi ? 'Tìm thành viên' : 'Search member'}
                                   value={editPaidBySearch}
                                   onChange={(e) => setEditPaidBySearch(e.target.value)}
@@ -3043,6 +2987,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                                     <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                                     <input
                                       type="text"
+                                      placeholder={isVi ? 'Tìm người tham gia...' : 'Search participants...'}
                                       aria-label={isVi ? 'Tìm người tham gia' : 'Search participants'}
                                       value={editSplitWithSearch}
                                       onChange={(e) => setEditSplitWithSearch(e.target.value)}
@@ -3143,6 +3088,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                                               type="number"
                                               min="0"
                                               step="any"
+                                              placeholder="0"
                                               value={editMemberSplits[member.id] ?? ''}
                                               onChange={(e) => {
                                                 e.stopPropagation();

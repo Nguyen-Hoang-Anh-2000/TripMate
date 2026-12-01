@@ -36,6 +36,7 @@ import {
   isMemberParticipatingForUser,
   getUserTripsCacheKey,
   applyAcceptedInvitationToMembers,
+  applyDeclinedInvitationToTripData,
   generateTripShareCode,
   buildTripShareUrl,
   parseTripShareParams,
@@ -795,7 +796,7 @@ describe('UI Regression & Security Rules Verification', () => {
     assert.ok(!rules.includes('allow read: if isValidId(tripId);'));
     assert.ok(!rules.includes('allow read: if isValidId(invitationId);'));
     const sampleTripsSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/data/sampleTrips.ts'), 'utf8');
-    assert.ok((sampleTripsSrc.match(/creatorId:\s*'m1'/g) || []).length >= 4);
+    assert.ok(sampleTripsSrc.includes('SAMPLE_TRIPS: Trip[] = []'));
   });
 
   test('TC-UI-06: Không sử dụng native window.alert hoặc window.confirm trong toàn bộ thư mục src/', () => {
@@ -884,7 +885,7 @@ describe('UI Regression & Security Rules Verification', () => {
     const appContent = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
     assert.ok(appContent.includes('deletedTripIdsRef'));
     assert.ok(appContent.includes('tripmate_deleted_trip_ids'));
-    assert.ok(appContent.includes('tripmate_firestore_seeded'));
+    assert.ok(!appContent.includes('SAMPLE_TRIPS'));
     assert.ok(appContent.includes('tripPendingDelete'));
     assert.ok(appContent.includes('isDeletingTrip'));
     assert.ok(appContent.includes('deletedTripIdsRef.current.has(tripData.id)'));
@@ -1267,7 +1268,9 @@ describe('UI Regression & Security Rules Verification', () => {
     assert.ok(!newTripModal.includes('Chọn thành viên mời tham gia'));
     assert.ok(newTripModal.includes('new-trip-invite-member-input'));
     assert.ok(newTripModal.includes('Tên, email hoặc SĐT bạn đồng hành'));
-    assert.ok(!newTripModal.includes('placeholder='));
+    assert.ok(newTripModal.includes("placeholder={t('newTrip.titlePlaceholder')}"));
+    assert.ok(newTripModal.includes("placeholder={t('newTrip.destPlaceholder')}"));
+    assert.ok(newTripModal.includes("placeholder={isVi ? 'dd/mm/yyyy' : 'mm/dd/yyyy'}"));
     assert.ok(!newTripModal.includes("'Thêm vào danh sách'"));
     assert.ok(!newTripModal.includes("isVi ? 'Xong' : 'Done'"));
     assert.ok(!newTripModal.includes("'Xóa chọn'"));
@@ -1287,15 +1290,15 @@ describe('UI Regression & Security Rules Verification', () => {
     assert.ok(!navbarContent.includes('Khởi tạo hành trình du lịch mới'));
     assert.ok(newTripModal.includes("collection(db, 'users')"));
     assert.ok(newTripModal.includes('searchRegisteredUser'));
-    assert.ok(newTripModal.includes("invitationStatus: 'pending'"));
+    assert.ok(newTripModal.includes('pendingRegisteredInvites'));
     assert.ok(newTripModal.includes('memberUids: [userProfile.id]'));
 
     // AIItineraryModal uses InterestsComboSelect and reads targetTrip?.interests
     assert.ok(aiModal.includes('<InterestsComboSelect'));
     assert.ok(aiModal.includes('targetTrip?.interests'));
 
-    // App.tsx creates Firestore invitations docs for pending members on create
-    assert.ok(appContent.includes('pendingInviteMembers'));
+    // App.tsx creates Firestore invitations docs for pending invitees on create
+    assert.ok(appContent.includes('allInviteesToSend'));
     assert.ok(appContent.includes("doc(db, 'invitations', invId)"));
 
     // Pending invited user cannot access trip until accepted
@@ -1325,7 +1328,7 @@ describe('UI Regression & Security Rules Verification', () => {
     assert.equal(canUserAccessTrip(invitedMember, { id: 'u-linh', email: 'linh@tripmate.app' }), false);
   });
 
-  test('TC-AUTO-12: computeExpenseFundSettlements tính đúng Quỹ còn lại, số người góp & hoàn quỹ Thủ quỹ ở cả Detailed và Splitwise', () => {
+  test('TC-AUTO-12: computeExpenseFundSettlements xem Quỹ là 1 đối tượng độc lập ở cả Detailed và Splitwise', () => {
     // Case A (TC-19): 2 contributors x 1,000,000 = 2,000,000; 1 member 0; spend 800,000 from fund
     const tripCaseA: Trip = {
       id: 'trip-fund-a',
@@ -1363,8 +1366,11 @@ describe('UI Regression & Security Rules Verification', () => {
     assert.equal(compA.contributorsCount, 2);
     assert.equal(compA.paidByFundTotal, 800000);
     assert.equal(compA.fundRemaining, 1200000);
+    assert.equal(compA.fundSettlementBalance, -1200000);
+    assert.ok(compA.simplifiedSettlements.every((t) => t.fromId !== 'm1'), 'Treasurer m1 must not appear as debtor');
+    assert.ok(compA.simplifiedSettlements.some((t) => t.fromId === 'fund' && t.fromName === 'Quỹ'));
 
-    // Case B (TC-23): Fund + Treasurer refund + personal extra pay + member owe
+    // Case B (TC-23): Fund + personal extra pay + member owe (Quỹ owes members, not Treasurer m1)
     const tripCaseB: Trip = {
       ...tripCaseA,
       id: 'trip-fund-b',
@@ -1391,28 +1397,35 @@ describe('UI Regression & Security Rules Verification', () => {
     };
     const compB = computeExpenseFundSettlements(tripCaseB);
     assert.equal(compB.fundRemaining, 1400000);
+    assert.equal(compB.fundSettlementBalance, -1400000);
 
-    const netSum = compB.memberStats.reduce((s, m) => s + m.netSettlementBalance, 0);
-    assert.ok(Math.abs(netSum) < 0.01, `Expected zero-sum net balances, got ${netSum}`);
+    const netSum = compB.memberStats.reduce((s, m) => s + m.netSettlementBalance, 0) + compB.fundSettlementBalance;
+    assert.ok(Math.abs(netSum) < 0.01, `Expected zero-sum net balances including fund, got ${netSum}`);
 
     const m1Stat = compB.memberStats.find((s) => s.member.id === 'm1')!;
     const m2Stat = compB.memberStats.find((s) => s.member.id === 'm2')!;
     const m3Stat = compB.memberStats.find((s) => s.member.id === 'm3')!;
-    assert.equal(m1Stat.netSettlementBalance, -700000);
+    assert.equal(m1Stat.netSettlementBalance, 700000);
     assert.equal(m2Stat.netSettlementBalance, 1000000);
     assert.equal(m3Stat.netSettlementBalance, -300000);
 
-    // Both Detailed and Splitwise must settle full 1,000,000 owed to Lan including Treasurer m1 refunding 700,000
+    // Both Detailed and Splitwise must settle full 1,000,000 owed to Lan & 700,000 owed to QA, with 'fund' paying 1,400,000
     const sumDetailedToM2 = compB.detailedSettlements
       .filter((t) => t.toId === 'm2')
       .reduce((s, t) => s + t.amount, 0);
     const sumSimplifiedToM2 = compB.simplifiedSettlements
       .filter((t) => t.toId === 'm2')
       .reduce((s, t) => s + t.amount, 0);
+    const sumSimplifiedFromFund = compB.simplifiedSettlements
+      .filter((t) => t.fromId === 'fund')
+      .reduce((s, t) => s + t.amount, 0);
     assert.equal(sumDetailedToM2, 1000000);
     assert.equal(sumSimplifiedToM2, 1000000);
-    assert.ok(compB.detailedSettlements.some((t) => t.fromId === 'm1' && t.toId === 'm2' && t.amount === 900000));
-    assert.ok(compB.simplifiedSettlements.some((t) => t.fromId === 'm1' && t.toId === 'm2' && t.amount === 700000));
+    assert.equal(sumSimplifiedFromFund, 1400000);
+    assert.ok(compB.simplifiedSettlements.every((t) => t.fromId !== 'm1'), 'Treasurer m1 must NOT owe anyone');
+    assert.ok(compB.detailedSettlements.some((t) => t.fromId === 'fund' && t.toId === 'm2' && t.amount === 900000));
+    assert.ok(compB.simplifiedSettlements.some((t) => t.fromId === 'fund' && t.toId === 'm2' && t.amount === 1000000));
+    assert.ok(compB.simplifiedSettlements.some((t) => t.fromId === 'm3' && t.toId === 'm1' && t.amount === 300000));
   });
 
   test('TC-AUTO-13: notificationI18n dịch sạch thông báo PIN/Vault & xóa chuyến đi sang tiếng Anh khi lang="en"', () => {
@@ -1803,7 +1816,7 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(appSrc.includes('if (hasPaidExpense || hasPaidActivity || hasContribution)'));
   });
 
-  test('TC-REL-13 (TC-47): Thủ quỹ hoàn quỹ dư phân bổ chính xác cho nhiều người nhận (2 creditors) đưa số dư về 0', () => {
+  test('TC-REL-13 (TC-47): Quỹ hoàn tiền dư phân bổ chính xác cho nhiều người nhận (Perry, Linh Chi, Minh Quân) đưa số dư về 0', () => {
     const multiCreditorTrip: Trip = {
       id: 'trip-refund-2creditors',
       title: 'Refund Multi Creditor',
@@ -1815,7 +1828,7 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
       budgetTotal: 3000000,
       currency: 'VND',
       creatorId: 'm1',
-      fundHolderId: 'm1', // Perry holds 3,000,000 group fund (m1: 1M, m2: 1M, m3: 1M)
+      fundHolderId: 'm1', // Perry is treasurer, but Fund ('fund') is its own entity holding 3,000,000 pool
       members: [
         { id: 'm1', name: 'Perry', avatar: '', contributedAmount: 1000000 },
         { id: 'm2', name: 'Linh Chi', avatar: '', contributedAmount: 1000000 },
@@ -1855,17 +1868,22 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
       documents: [],
     };
     // Total spent = 1,500,000 -> 500,000 each.
-    // Remaining fund held by Perry = 3,000,000 - 900,000 = 2,100,000.
-    // Perry net = 1,000,000 - 500,000 - 2,100,000 = -1,600,000
+    // Remaining fund = 3,000,000 - 900,000 = 2,100,000 => fundSettlementBalance = -2,100,000
+    // Perry net = 1,000,000 - 500,000 = +500,000 (Perry must receive +500k, NOT owe others!)
     // Linh Chi net = 1,000,000 + 300,000 - 500,000 = +800,000
     // Minh Quân net = 1,000,000 + 300,000 - 500,000 = +800,000
     const settled = computeExpenseFundSettlements(multiCreditorTrip);
     assert.equal(settled.fundRemaining, 2100000);
+    assert.equal(settled.fundSettlementBalance, -2100000);
     const totalTransfers = settled.simplifiedSettlements.reduce((s, t) => s + t.amount, 0);
-    assert.equal(totalTransfers, 1600000);
+    assert.equal(totalTransfers, 2100000);
+    assert.ok(settled.simplifiedSettlements.every((t) => t.fromId === 'fund'));
 
-    // Apply simplified settlements to balances -> every member reaches 0
-    const postBalances = new Map(settled.memberStats.map((s) => [s.member.id, s.netSettlementBalance]));
+    // Apply simplified settlements to balances (members + 'fund') -> every entity reaches 0
+    const postBalances = new Map<string, number>([
+      ...settled.memberStats.map((s) => [s.member.id, s.netSettlementBalance] as [string, number]),
+      ['fund', settled.fundSettlementBalance],
+    ]);
     for (const tr of settled.simplifiedSettlements) {
       postBalances.set(tr.fromId, (postBalances.get(tr.fromId) || 0) + tr.amount);
       postBalances.set(tr.toId, (postBalances.get(tr.toId) || 0) - tr.amount);
@@ -1939,11 +1957,13 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     };
     assert.equal(canUserAccessTrip(tripStep2, u2), true);
 
-    // Verify 3-way fund settlement includes Leader + Accepted Guest + Offline Member accurately
+    // Verify 3-way fund settlement includes Leader + Accepted Guest + Offline Member + 'fund' accurately
     const res = computeExpenseFundSettlements(tripStep2);
     assert.equal(res.fundRemaining, 300000); // 1,500,000 - 1,200,000
-    assert.equal(res.simplifiedSettlements.length, 2); // Guest owes 400k; Leader holds 300k surplus (used 400k, net +300k? Leader contrib 1M - 400k - 300k = +300k; Offline contrib 500k - 400k = +100k)
-    const netZeroSum = res.memberStats.reduce((s, m) => s + m.netSettlementBalance, 0);
+    assert.equal(res.fundSettlementBalance, -300000);
+    assert.equal(res.simplifiedSettlements.length, 3); // m2 -> m1 (400k), fund -> m1 (200k), fund -> m3 (100k)
+    assert.ok(res.simplifiedSettlements.every((t) => t.fromId !== 'm1'), 'Leader must not owe anyone');
+    const netZeroSum = res.memberStats.reduce((s, m) => s + m.netSettlementBalance, 0) + res.fundSettlementBalance;
     assert.ok(Math.abs(netZeroSum) < 0.01);
   });
 
@@ -2027,7 +2047,7 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.equal(normalizePhoneNumber('84901234568'), '0901234568');
     assert.equal(normalizePhoneNumber('0901–234–568'), '0901234568');
     const authCtx = fs.readFileSync(path.join(ROOT_DIR, 'src/context/AuthContext.tsx'), 'utf8');
-    assert.ok(authCtx.includes('DEMO_ACCOUNT_PHONES'));
+    assert.ok(!authCtx.includes('DEMO_ACCOUNT_PHONES'));
     assert.ok(authCtx.includes('getKnownRegisteredPhones'));
     assert.ok(authCtx.includes('tripmate_known_phones'));
     assert.ok(authCtx.includes('const targetUid = isRegister ? generatedUid'));
@@ -2536,16 +2556,19 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(appSrc.includes('originalAmount: item.originalAmount'));
   });
 
-  test('TC-UX-MOBILE-01: Mobile bottom nav sát đáy màn hình & input/textarea/select không tự zoom phình to trên mobile', () => {
+  test('TC-UX-MOBILE-01: Mobile bottom nav sát đáy màn hình, khóa zoom khi nhập liệu & giữ phông/cỡ chữ textbox và checkbox đồng bộ', () => {
     const htmlSrc = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
     const cssSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/index.css'), 'utf8');
     const tabBarSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SwipeableTabBar.tsx'), 'utf8');
 
     assert.ok(htmlSrc.includes('viewport-fit=cover'));
     assert.ok(htmlSrc.includes('maximum-scale=1.0'));
+    assert.ok(htmlSrc.includes('user-scalable=no'));
     assert.ok(htmlSrc.includes('interactive-widget=resizes-content'));
 
-    assert.ok(cssSrc.includes('font-size: 16px !important'));
+    assert.ok(!cssSrc.includes('font-size: 16px !important'));
+    assert.ok(cssSrc.includes('font-family: inherit'));
+    assert.ok(cssSrc.includes('accent-color: #0d9488'));
     assert.ok(cssSrc.includes('touch-action: manipulation'));
     assert.ok(cssSrc.includes('overflow-x: clip'));
 
@@ -2570,15 +2593,47 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(aiModalSrc.includes('totalSelectedAcrossTabs'));
   });
 
-  test('TC-UX-NO-PLACEHOLDER-01: Toàn bộ ứng dụng và modal tạo chuyến đi không còn placeholder', () => {
+  test('TC-UX-RESTORE-PLACEHOLDER-01: Khôi phục đầy đủ placeholder ở các ô nhập liệu, tìm kiếm và giữ nguyên placeholder ngày bắt đầu/kết thúc', () => {
     const componentsDir = path.join(ROOT_DIR, 'src/components');
-    const componentFiles = fs.readdirSync(componentsDir).filter((f) => f.endsWith('.tsx'));
-    for (const file of componentFiles) {
+    const requiredPlaceholderFiles = [
+      'NewTripModal.tsx',
+      'EditTripModal.tsx',
+      'AIAssistantChat.tsx',
+      'AIItineraryModal.tsx',
+      'AuthScreen.tsx',
+      'AuthModal.tsx',
+      'ForgotPasswordFlow.tsx',
+      'ItineraryView.tsx',
+      'SavedPlacesView.tsx',
+      'ExpenseSplitterView.tsx',
+      'TravelVaultView.tsx',
+      'PackingListView.tsx',
+      'CompleteActivityModal.tsx',
+      'CategorySettingsModal.tsx',
+      'PackingCategorySettingsModal.tsx',
+      'InterestsComboSelect.tsx',
+      'Navbar.tsx',
+    ];
+
+    for (const file of requiredPlaceholderFiles) {
       const content = fs.readFileSync(path.join(componentsDir, file), 'utf8');
-      assert.ok(!/\bplaceholder\s*=/.test(content), `${file} still contains a placeholder= attribute`);
+      const matches = content.match(/\bplaceholder\s*=/g) || [];
+      assert.ok(matches.length >= 1, `${file} should have restored placeholder= attributes`);
     }
+
+    const newTripSrc = fs.readFileSync(path.join(componentsDir, 'NewTripModal.tsx'), 'utf8');
+    const editTripSrc = fs.readFileSync(path.join(componentsDir, 'EditTripModal.tsx'), 'utf8');
+    assert.ok(newTripSrc.includes("placeholder={t('newTrip.titlePlaceholder')}"));
+    assert.ok(newTripSrc.includes("placeholder={t('newTrip.destPlaceholder')}"));
+    assert.ok(newTripSrc.includes("placeholder={isVi ? 'dd/mm/yyyy' : 'mm/dd/yyyy'}"));
+    assert.ok(editTripSrc.includes("placeholder={t('newTrip.titlePlaceholder')}"));
+    assert.ok(editTripSrc.includes("placeholder={isVi ? 'dd/mm/yyyy' : 'mm/dd/yyyy'}"));
+
+    const chatSrc = fs.readFileSync(path.join(componentsDir, 'AIAssistantChat.tsx'), 'utf8');
+    assert.ok(chatSrc.includes("placeholder={t('aiChat.inputPlaceholder')}"));
+
     const comboSrc = fs.readFileSync(path.join(componentsDir, 'InterestsComboSelect.tsx'), 'utf8');
-    assert.ok(!comboSrc.includes('Chọn sở thích cho chuyến đi'));
+    assert.ok(comboSrc.includes('Chọn sở thích cho chuyến đi...'));
   });
 
   test('TC-AI-SMART-FULLDAY-01: AI sinh lịch trình thông minh với ít nhất 3 hoạt động/ngày phủ đủ Sáng - Trưa/Chiều - Tối', () => {
@@ -2677,4 +2732,178 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(serverSrc.includes('ThinkingLevel.LOW'));
     assert.ok(modalSrc.includes('buildFullDayCandidatePool'));
   });
+
+  test('TC-REL-16: Quỹ là 1 đối tượng độc lập cả khi quỹ còn dư (Quỹ nợ mọi người) lẫn khi quỹ chi vượt (mọi người nợ Quỹ)', () => {
+    // 1. Fund remaining > 0 -> 'fund' owes members; treasurer never marked as debtor
+    const fundSurplusTrip: Trip = {
+      id: 'trip-fund-entity-1',
+      title: 'Da Lat Entity',
+      destination: 'Đà Lạt',
+      country: 'Việt Nam',
+      startDate: '2026-10-01',
+      endDate: '2026-10-03',
+      coverImage: '',
+      budgetTotal: 4000000,
+      currency: 'VND',
+      creatorId: 'm1',
+      fundHolderId: 'm1',
+      members: [
+        { id: 'm1', name: 'An', avatar: '', contributedAmount: 1000000 },
+        { id: 'm2', name: 'Bình', avatar: '', contributedAmount: 1000000 },
+      ],
+      days: [],
+      expenses: [
+        { id: 'e1', title: 'Hotel', amount: 800000, category: 'stay', paidBy: 'fund', splitWith: ['m1', 'm2'], date: '2026-10-01' },
+      ],
+      packingList: [],
+      documents: [],
+    };
+    const resVi = computeExpenseFundSettlements(fundSurplusTrip, 'vi');
+    assert.equal(resVi.fundRemaining, 1200000);
+    assert.equal(resVi.simplifiedSettlements.length, 2);
+    assert.ok(resVi.simplifiedSettlements.every((t) => t.fromId === 'fund' && t.fromName === 'Quỹ'));
+    assert.ok(resVi.simplifiedSettlements.some((t) => t.toId === 'm1' && t.amount === 600000));
+    assert.ok(resVi.simplifiedSettlements.some((t) => t.toId === 'm2' && t.amount === 600000));
+
+    const resEn = computeExpenseFundSettlements(fundSurplusTrip, 'en');
+    assert.ok(resEn.simplifiedSettlements.every((t) => t.fromId === 'fund' && t.fromName === 'Group Fund'));
+
+    // 2. Fund overdrawn (fundRemaining < 0) -> members owe 'fund'
+    const fundOverdrawnTrip: Trip = {
+      ...fundSurplusTrip,
+      id: 'trip-fund-entity-2',
+      expenses: [
+        { id: 'e1', title: 'Resort', amount: 2600000, category: 'stay', paidBy: 'fund', splitWith: ['m1', 'm2'], date: '2026-10-01' },
+      ],
+    };
+    const resOver = computeExpenseFundSettlements(fundOverdrawnTrip, 'vi');
+    assert.equal(resOver.fundRemaining, -600000);
+    assert.equal(resOver.fundSettlementBalance, 600000);
+    assert.equal(resOver.simplifiedSettlements.length, 2);
+    assert.equal(resOver.detailedSettlements.length, 2);
+    assert.ok(resOver.simplifiedSettlements.every((t) => t.toId === 'fund' && t.toName === 'Quỹ' && t.amount === 300000));
+    assert.ok(resOver.detailedSettlements.every((t) => t.toId === 'fund' && t.toName === 'Quỹ' && t.amount === 300000));
+
+    // 3. UI & notification localization support for 'fund' entity
+    const expenseViewSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ExpenseSplitterView.tsx'), 'utf8');
+    const notifI18nSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/utils/notificationI18n.ts'), 'utf8');
+    assert.ok(expenseViewSrc.includes("s.from === 'fund'"));
+    assert.ok(expenseViewSrc.includes("s.to === 'fund'"));
+    assert.ok(notifI18nSrc.includes("notif.fromMemberId === 'fund'"));
+  });
+
+  test('TC-UX-ITIN-NO-TOTALS-01: Tab Lịch trình không hiển thị Tổng dự kiến và Đã chi ở thanh tổng quan', () => {
+    const itinSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ItineraryView.tsx'), 'utf8');
+    assert.ok(!itinSrc.includes('Tổng dự kiến:'));
+    assert.ok(!itinSrc.includes('totalTripCost'));
+    assert.ok(!itinSrc.includes('formatMoney(totalSpent'));
+  });
+
+  test('TC-FIX-LEAFLET-01: InteractiveMapView bảo vệ lifecycle _mapPane và tắt zoomAnimation để tránh lỗi _leaflet_pos', () => {
+    const mapSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/InteractiveMapView.tsx'), 'utf8');
+    assert.ok(mapSrc.includes('isMapAlive'));
+    assert.ok(mapSrc.includes('_mapPane'));
+    assert.ok(mapSrc.includes('zoomAnimation: false'));
+    assert.ok(mapSrc.includes('fadeAnimation: false'));
+    assert.ok(mapSrc.includes('markerZoomAnimation: false'));
+    assert.ok(mapSrc.includes('clearTimeout'));
+    assert.ok(mapSrc.includes('mapToRemove.stop()'));
+  });
+
+  test('TC-REL-17: Chỉ thêm người được mời vào tab Chi tiêu khi đồng ý & thông báo cho các thành viên đang tham gia nếu từ chối', () => {
+    // 1. Decline helper builds localized notice & cleans any legacy pending member without touching participants
+    const leader = { id: 'm1', uid: 'u1', name: 'An', avatar: '', invitationStatus: 'accepted' as const, contributedAmount: 500000 };
+    const legacyPending = { id: 'm2', uid: 'u2', email: 'binh@tripmate.app', name: 'Bình', avatar: '', invitationStatus: 'pending' as const, invitationId: 'inv-99', contributedAmount: 0 };
+    const offlineFriend = { id: 'm3', name: 'Chi', avatar: '', invitationStatus: 'offline' as const, contributedAmount: 200000 };
+
+    const result = applyDeclinedInvitationToTripData(
+      { members: [leader, legacyPending, offlineFriend], notifications: [] },
+      { id: 'u2', displayName: 'Bình Nguyễn', email: 'binh@tripmate.app', phone: '0909123456' },
+      'inv-99'
+    );
+
+    assert.equal(result.members.length, 2);
+    assert.ok(result.members.every((m) => m.uid !== 'u2'));
+    assert.equal(result.notifications.length, 1);
+    assert.equal(result.declineNotification.actionType, 'invitation_declined');
+
+    const viMsg = formatTripNotificationI18n(result.declineNotification, 'vi');
+    const enMsg = formatTripNotificationI18n(result.declineNotification, 'en');
+    assert.equal(viMsg.title, 'Thành viên từ chối lời mời tham gia');
+    assert.ok(viMsg.message.includes('Bình Nguyễn'));
+    assert.equal(enMsg.title, 'Trip Invitation Declined');
+    assert.ok(enMsg.message.includes('Bình Nguyễn'));
+
+    // 2. Source checks: NewTripModal, App, ExpenseSplitterView, AuthContext, NotificationsModal
+    const newTripSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/NewTripModal.tsx'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const expSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ExpenseSplitterView.tsx'), 'utf8');
+    const authSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/context/AuthContext.tsx'), 'utf8');
+    const notifModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/NotificationsModal.tsx'), 'utf8');
+
+    assert.ok(newTripSrc.includes('pendingRegisteredInvites'));
+    assert.ok(appSrc.includes('cleanedInitialMembers'));
+    assert.ok(!expSrc.includes("invitationStatus: 'pending'"));
+    assert.ok(authSrc.includes('applyDeclinedInvitationToTripData'));
+    assert.ok(notifModalSrc.includes('isInviteDeclined'));
+  });
+
+  test('TC-UX-EXPENSE-TITLE-01: Lịch sử chi tiêu cho phép tên chi tiêu hiển thị dài gần sát mép ô mới rút gọn dấu ...', () => {
+    const expSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ExpenseSplitterView.tsx'), 'utf8');
+    assert.ok(expSrc.includes('min-w-0 w-full'));
+    assert.ok(expSrc.includes('min-w-0 flex-1 text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-teal-700 transition-colors truncate'));
+  });
+
+  test('TC-UX-EXPENSE-NO-SHARELINK-01: Bỏ hoàn toàn Link mời / ShareTripLinkModal trong tab Chi tiêu', () => {
+    const expSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ExpenseSplitterView.tsx'), 'utf8');
+    assert.ok(!expSrc.includes('ShareTripLinkModal'));
+    assert.ok(!expSrc.includes('showShareLinkModal'));
+    assert.ok(!expSrc.includes('Link mời'));
+    assert.ok(!expSrc.includes('Mời nhanh bằng đường link chia sẻ'));
+  });
+
+  test('TC-UX-VAULT-NO-BANNER-01: Bỏ banner thông báo PIN (Lịch sử bảo mật) khỏi TravelVaultView', () => {
+    const vaultSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/TravelVaultView.tsx'), 'utf8');
+    assert.ok(!vaultSrc.includes('recentPinNotification'));
+    assert.ok(!vaultSrc.includes('Latest PIN Announcement Banner'));
+  });
+
+  test('TC-UX-VAULT-IMAGE-01: Mục Vé & Giấy tờ hỗ trợ tải lên, nén an toàn, xem trước và phóng to ảnh vé', () => {
+    const typesSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/types.ts'), 'utf8');
+    const vaultSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/TravelVaultView.tsx'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+
+    assert.ok(typesSrc.includes('imageUrl?: string'));
+    assert.ok(vaultSrc.includes('vault-ticket-image-input'));
+    assert.ok(vaultSrc.includes('handleTicketImageUpload'));
+    assert.ok(vaultSrc.includes('compressImage'));
+    assert.ok(vaultSrc.includes('validateImageUploadFile'));
+    assert.ok(vaultSrc.includes('viewingTicketDoc'));
+    assert.ok(appSrc.includes('newDoc.imageUrl'));
+  });
+
+  test('TC-CLEAN-NO-DEMO-01: Loại bỏ hoàn toàn tài khoản mẫu sẵn trên giao diện đăng nhập, AuthContext và dữ liệu test/mẫu tự động seed', () => {
+    const authScreenSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AuthScreen.tsx'), 'utf8');
+    const authModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AuthModal.tsx'), 'utf8');
+    const authCtxSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/context/AuthContext.tsx'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const sampleTripsSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/data/sampleTrips.ts'), 'utf8');
+    const savedPlacesSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/data/savedPlacesData.ts'), 'utf8');
+
+    assert.ok(!authScreenSrc.includes('DEMO_ACCOUNTS'));
+    assert.ok(!authScreenSrc.includes('Dùng thử nhanh không cần đăng ký'));
+    assert.ok(!authScreenSrc.includes('linhchi@tripmate.app'));
+    assert.ok(!authModalSrc.includes('DEMO_USERS'));
+    assert.ok(!authModalSrc.includes('Dùng thử nhanh không cần đăng ký'));
+    assert.ok(!authModalSrc.includes('linhchi@tripmate.app'));
+    assert.ok(!authCtxSrc.includes('DEMO_EMAILS'));
+    assert.ok(!authCtxSrc.includes('DEMO_PHONES_BY_EMAIL'));
+    assert.ok(!authCtxSrc.includes('mặc định: 123456'));
+    assert.ok(authCtxSrc.includes('isLegacyTestOrDemoUserDoc'));
+    assert.ok(!appSrc.includes('SAMPLE_TRIPS'));
+    assert.ok(!appSrc.includes('INITIAL_SAVED_PLACES'));
+    assert.ok(sampleTripsSrc.includes('SAMPLE_TRIPS: Trip[] = []'));
+    assert.ok(savedPlacesSrc.includes('initialSavedPlaces: SavedPlace[] = []'));
+  });
 });
+

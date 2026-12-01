@@ -52,6 +52,7 @@ export interface ExpenseFundComputation {
   totalSpent: number;
   paidByFundTotal: number;
   fundRemaining: number;
+  fundSettlementBalance: number;
   contributorsCount: number;
   fundHolderId: string;
   memberStats: MemberFinancialStat[];
@@ -60,13 +61,20 @@ export interface ExpenseFundComputation {
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
+const normalizeZero = (n: number): number => {
+  const r = round2(n);
+  return Math.abs(r) < 0.005 ? 0 : r;
+};
 
 /**
  * Computes accurate group fund balances and both Detailed and Splitwise-simplified settlements.
- * Accounts for `fundRemaining = totalContributed - paidByFundTotal` physically held by `fundHolderId`
- * so the Treasurer properly refunds remaining pool money to positive-balance members.
+ * Treats the Group Fund ('fund') itself as a participating entity (`fundSettlementBalance = -fundRemaining`)
+ * rather than attributing group fund debt/surplus to the individual Treasurer (`fundHolderId`).
  */
-export function computeExpenseFundSettlements(trip: Trip): ExpenseFundComputation {
+export function computeExpenseFundSettlements(
+  trip: Trip,
+  language: 'vi' | 'en' = 'vi'
+): ExpenseFundComputation {
   const currency = trip.currency || 'VND';
   const members = Array.isArray(trip.members) ? trip.members : [];
   const fundHolderId = trip.fundHolderId || members[0]?.id || '';
@@ -111,7 +119,8 @@ export function computeExpenseFundSettlements(trip: Trip): ExpenseFundComputatio
   const paidByFundTotal = unifiedRecords
     .filter((r) => r.paidBy === 'fund')
     .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-  const fundRemaining = round2(totalContributed - paidByFundTotal);
+  const fundRemaining = normalizeZero(totalContributed - paidByFundTotal);
+  const fundSettlementBalance = normalizeZero(-fundRemaining);
   const contributorsCount = members.filter((m) => (Number(m.contributedAmount) || 0) > 0).length;
 
   const memberStats: MemberFinancialStat[] = members.map((member) => {
@@ -133,37 +142,37 @@ export function computeExpenseFundSettlements(trip: Trip): ExpenseFundComputatio
       }
     });
 
-    const remainingBalance = round2(contributed + paidExtra - used);
-    // The Treasurer physically holds `fundRemaining`. Their net settlement balance relative to clearing
-    // the trip ledger and distributing idle pool funds is `remainingBalance - fundRemaining`.
-    const netSettlementBalance =
-      member.id === fundHolderId
-        ? round2(remainingBalance - fundRemaining)
-        : remainingBalance;
+    const remainingBalance = normalizeZero(contributed + paidExtra - used);
 
     return {
       member,
       contributed,
-      paidExtra: round2(paidExtra),
-      used: round2(used),
+      paidExtra: normalizeZero(paidExtra),
+      used: normalizeZero(used),
       remainingBalance,
-      netSettlementBalance,
+      netSettlementBalance: remainingBalance,
     };
   });
 
+  const getEntityName = (id: string): string => {
+    if (id === 'fund') return language === 'en' ? 'Group Fund' : 'Quỹ';
+    return memberById.get(id)?.name || id;
+  };
+
   const makeTransfer = (fromId: string, toId: string, amount: number): TripSettlementTransfer => ({
     fromId,
-    fromName: memberById.get(fromId)?.name || fromId,
+    fromName: getEntityName(fromId),
     toId,
-    toName: memberById.get(toId)?.name || toId,
+    toName: getEntityName(toId),
     amount: round2(amount),
     currency,
   });
 
   // 1. Detailed settlements (non-simplified):
-  // - Consumers with negative netSettlementBalance (not Treasurer refunding pool) pay direct payers first,
-  //   or reimburse the Treasurer for fund-paid deficit.
-  // - If Treasurer still holds excess pool cash (`netSettlementBalance < 0`), Treasurer refunds positive-balance creditors.
+  // - Consumers with negative netSettlementBalance pay direct personal payers (or 'fund' if fund is overdrawn) first,
+  //   then settle remaining debt with positive-balance creditors.
+  // - If 'fund' holds remaining cash (`fundSettlementBalance < -0.01`, i.e., fundRemaining > 0.01),
+  //   'fund' owes and distributes that cash to positive-balance creditors.
   const detailedSettlements: TripSettlementTransfer[] = [];
   {
     const credMap = new Map<string, number>();
@@ -172,12 +181,15 @@ export function computeExpenseFundSettlements(trip: Trip): ExpenseFundComputatio
         credMap.set(s.member.id, s.netSettlementBalance);
       }
     });
+    if (fundSettlementBalance > 0.01) {
+      credMap.set('fund', fundSettlementBalance);
+    }
 
     const consumerDebtors = memberStats
-      .filter((s) => s.remainingBalance < -0.01 && s.netSettlementBalance < -0.01)
+      .filter((s) => s.netSettlementBalance < -0.01)
       .map((s) => ({
         id: s.member.id,
-        debtAmount: Math.min(Math.abs(s.remainingBalance), Math.abs(s.netSettlementBalance)),
+        debtAmount: Math.abs(s.netSettlementBalance),
       }));
 
     const paidForDebtorByPayer: Record<string, Record<string, number>> = {};
@@ -186,7 +198,7 @@ export function computeExpenseFundSettlements(trip: Trip): ExpenseFundComputatio
     });
 
     unifiedRecords.forEach((exp) => {
-      const payerId = exp.paidBy === 'fund' ? fundHolderId : exp.paidBy;
+      const payerId = exp.paidBy;
       if (!payerId) return;
 
       consumerDebtors.forEach((d) => {
@@ -207,20 +219,10 @@ export function computeExpenseFundSettlements(trip: Trip): ExpenseFundComputatio
       });
     });
 
-    let treasurerExtraCashDebt = (() => {
-      const thStat = memberStats.find((s) => s.member.id === fundHolderId);
-      if (!thStat || thStat.netSettlementBalance >= -0.01) return 0;
-      const thConsumerDebt = thStat.remainingBalance < -0.01
-        ? Math.min(Math.abs(thStat.remainingBalance), Math.abs(thStat.netSettlementBalance))
-        : 0;
-      return Math.max(0, round2(Math.abs(thStat.netSettlementBalance) - thConsumerDebt));
-    })();
-
-    // Step A: Consumer debtors settle direct expenses + fund share
+    // Step A: Consumer debtors settle direct expenses (and overdrawn fund if 'fund' is a creditor)
     consumerDebtors.forEach((d) => {
       let remDebt = d.debtAmount;
 
-      // Prioritize direct personal payers first (excluding group fund collection unless needed)
       const payersForD = Object.entries(paidForDebtorByPayer[d.id] || {})
         .sort(([, a], [, b]) => b - a);
 
@@ -233,15 +235,6 @@ export function computeExpenseFundSettlements(trip: Trip): ExpenseFundComputatio
             detailedSettlements.push(makeTransfer(d.id, payerId, amt));
             remDebt = round2(remDebt - amt);
             credMap.set(payerId, round2(credAvail - amt));
-          }
-        } else if (payerId === fundHolderId && d.id !== fundHolderId && fundHolderId) {
-          // Consumer debtor owes the group fund (held by Treasurer), so transfer goes to Treasurer first,
-          // which increases Treasurer's pool to refund positive creditors in Step B.
-          const amt = Math.min(remDebt, paidAmt);
-          if (amt > 0.01) {
-            detailedSettlements.push(makeTransfer(d.id, fundHolderId, amt));
-            remDebt = round2(remDebt - amt);
-            treasurerExtraCashDebt = round2(treasurerExtraCashDebt + amt);
           }
         }
       }
@@ -260,31 +253,38 @@ export function computeExpenseFundSettlements(trip: Trip): ExpenseFundComputatio
       }
     });
 
-    // Step B: Treasurer refunds remaining held fund cash to positive-balance members
-    if (treasurerExtraCashDebt > 0.01 && fundHolderId) {
-      let remRefund = treasurerExtraCashDebt;
+    // Step B: Group Fund ('fund') settles its remaining held cash to positive-balance members
+    if (fundSettlementBalance < -0.01) {
+      let remFundDebt = Math.abs(fundSettlementBalance);
       for (const [credId, credAvail] of credMap.entries()) {
-        if (remRefund <= 0.01) break;
-        if (credId === fundHolderId || credAvail <= 0.01) continue;
-        const amt = Math.min(remRefund, credAvail);
+        if (remFundDebt <= 0.01) break;
+        if (credId === 'fund' || credAvail <= 0.01) continue;
+        const amt = Math.min(remFundDebt, credAvail);
         if (amt > 0.01) {
-          detailedSettlements.push(makeTransfer(fundHolderId, credId, amt));
-          remRefund = round2(remRefund - amt);
+          detailedSettlements.push(makeTransfer('fund', credId, amt));
+          remFundDebt = round2(remFundDebt - amt);
           credMap.set(credId, round2(credAvail - amt));
         }
       }
     }
   }
 
-  // 2. Splitwise greedy minimization on `netSettlementBalance` (minimizes total bank transfers)
+  // 2. Splitwise greedy minimization across all entities (members + 'fund')
   const simplifiedSettlements: TripSettlementTransfer[] = [];
   {
     const dList = memberStats
       .filter((s) => s.netSettlementBalance < -0.01)
       .map((s) => ({ id: s.member.id, amount: Math.abs(s.netSettlementBalance) }));
+    if (fundSettlementBalance < -0.01) {
+      dList.push({ id: 'fund', amount: Math.abs(fundSettlementBalance) });
+    }
+
     const cList = memberStats
       .filter((s) => s.netSettlementBalance > 0.01)
       .map((s) => ({ id: s.member.id, amount: s.netSettlementBalance }));
+    if (fundSettlementBalance > 0.01) {
+      cList.push({ id: 'fund', amount: fundSettlementBalance });
+    }
 
     while (dList.length > 0 && cList.length > 0) {
       dList.sort((a, b) => b.amount - a.amount);
@@ -310,6 +310,7 @@ export function computeExpenseFundSettlements(trip: Trip): ExpenseFundComputatio
     totalSpent,
     paidByFundTotal,
     fundRemaining,
+    fundSettlementBalance,
     contributorsCount,
     fundHolderId,
     memberStats,
@@ -320,16 +321,17 @@ export function computeExpenseFundSettlements(trip: Trip): ExpenseFundComputatio
 
 /**
  * Computes recorded expenses and simplified Splitwise-style settlements for a trip,
- * accounting for group fund remaining held by the treasurer.
+ * treating the Group Fund ('fund') as its own entity.
  */
 export function computeTripDeletionSummary(
   trip: Trip,
-  actor?: Partial<UserProfile> | null
+  actor?: Partial<UserProfile> | null,
+  language: 'vi' | 'en' = 'vi'
 ): TripDeletionSummary {
   const currency = trip.currency || 'VND';
   const members = Array.isArray(trip.members) ? trip.members : [];
   const otherMembers = members.filter((m) => !isMemberMatchingUser(m, actor));
-  const computed = computeExpenseFundSettlements(trip);
+  const computed = computeExpenseFundSettlements(trip, language);
   const recordedExpensesCount = (trip.expenses || []).length +
     (trip.days || []).reduce(
       (sum, d) => sum + (d.activities || []).filter((a) => a.isCompleted && !(trip.expenses || []).some((e) => e.activityId === a.id)).length,

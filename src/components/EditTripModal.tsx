@@ -27,7 +27,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
   trip,
   onUpdateTrip,
 }) => {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const isVi = lang === 'vi';
 
   const [title, setTitle] = useState(trip?.title || '');
@@ -186,6 +186,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
             <input
               type="text"
               required
+              placeholder={t('newTrip.titlePlaceholder')}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full text-xs p-2.5 sm:p-3 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden transition-all"
@@ -201,6 +202,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
               <input
                 type="text"
                 required
+                placeholder={t('newTrip.destPlaceholder')}
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
                 className="w-full text-xs p-2.5 sm:p-3 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden transition-all"
@@ -214,6 +216,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
               </label>
               <input
                 type="text"
+                placeholder={t('newTrip.countryPlaceholder')}
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
                 className="w-full text-xs p-2.5 sm:p-3 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden transition-all"
@@ -229,6 +232,8 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
                 type="date"
                 required
                 value={startDate}
+                placeholder={isVi ? 'dd/mm/yyyy' : 'mm/dd/yyyy'}
+                data-empty={!startDate ? 'true' : 'false'}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="w-full text-xs p-2.5 sm:p-3 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden transition-all"
               />
@@ -243,6 +248,8 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
                 type="date"
                 required
                 value={endDate}
+                placeholder={isVi ? 'dd/mm/yyyy' : 'mm/dd/yyyy'}
+                data-empty={!endDate ? 'true' : 'false'}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="w-full text-xs p-2.5 sm:p-3 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden transition-all"
               />
@@ -258,6 +265,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
                 min="0"
                 max="100000000000"
                 step="any"
+                placeholder={t('newTrip.budgetPlaceholder')}
                 value={budgetTotal}
                 onChange={(e) => {
                   const val = e.target.value;

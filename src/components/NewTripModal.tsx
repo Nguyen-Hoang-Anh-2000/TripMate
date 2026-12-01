@@ -24,10 +24,22 @@ import { buildDefaultAvatar } from '../utils/avatarSyncUtils';
 import { normalizeText } from '../utils/itineraryPlannerUtils';
 import { InterestsComboSelect } from './InterestsComboSelect';
 
+export interface PendingTripInvitePayload {
+  uid?: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  invitationId: string;
+}
+
 interface NewTripModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreateTrip: (newTrip: Trip, openAiArchitect?: boolean) => void;
+  onCreateTrip: (
+    newTrip: Trip,
+    openAiArchitect?: boolean,
+    pendingInvitees?: PendingTripInvitePayload[]
+  ) => void;
 }
 
 interface PendingInviteDraft {
@@ -440,36 +452,35 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
       contributedAmount: 0,
     };
 
-    const invitedTripMembers: TripMember[] = invitedMembers.map((inv, idx) => {
-      const memberId = `m-${nowTs}-${idx + 1}`;
+    const pendingRegisteredInvites: PendingTripInvitePayload[] = [];
+    const offlineTripMembers: TripMember[] = [];
+
+    invitedMembers.forEach((inv, idx) => {
       if (inv.isRegistered && inv.uid) {
-        return {
+        pendingRegisteredInvites.push({
+          uid: inv.uid,
+          name: inv.name,
+          ...(inv.email ? { email: inv.email } : {}),
+          ...(inv.phone ? { phone: inv.phone } : {}),
+          invitationId: `inv-${nowTs}-${idx + 1}`,
+        });
+      } else {
+        const memberId = `m-${nowTs}-${idx + 1}`;
+        offlineTripMembers.push({
           id: memberId,
           name: inv.name,
           avatar: inv.avatar || buildDefaultAvatar(inv.name),
           ...(inv.email ? { email: inv.email } : {}),
           ...(inv.phone ? { phone: inv.phone } : {}),
-          uid: inv.uid,
-          isRegistered: true,
-          invitationStatus: 'pending',
-          invitationId: `inv-${nowTs}-${idx + 1}`,
+          isRegistered: false,
+          invitationStatus: 'offline',
           contributedAmount: 0,
-        };
+        });
       }
-      return {
-        id: memberId,
-        name: inv.name,
-        avatar: inv.avatar || buildDefaultAvatar(inv.name),
-        ...(inv.email ? { email: inv.email } : {}),
-        ...(inv.phone ? { phone: inv.phone } : {}),
-        isRegistered: false,
-        invitationStatus: 'offline',
-        contributedAmount: 0,
-      };
     });
 
     const finalMembers = shouldIncludeCreator
-      ? [creatorMember, ...invitedTripMembers]
+      ? [creatorMember, ...offlineTripMembers]
       : [];
 
     const inferredCountry = inferCountryFromDestination(destination.trim(), isVi);
@@ -501,7 +512,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
     };
 
     // If user checked "Tạo lịch trình gợi ý", pass openAiArchitect: true so the AI Itinerary modal opens
-    onCreateTrip(newTrip, openAiItinerary);
+    onCreateTrip(newTrip, openAiItinerary, pendingRegisteredInvites);
     resetForm();
     onClose();
   };
@@ -538,6 +549,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               <input
                 type="text"
                 required
+                placeholder={t('newTrip.titlePlaceholder')}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="w-full text-xs p-2.5 sm:p-3 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden transition-all"
@@ -550,6 +562,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 <input
                   type="text"
                   required
+                  placeholder={t('newTrip.destPlaceholder')}
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}
                   className="w-full text-xs p-2.5 sm:p-3 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden transition-all"
@@ -562,6 +575,8 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                   type="date"
                   required
                   value={startDate}
+                  placeholder={isVi ? 'dd/mm/yyyy' : 'mm/dd/yyyy'}
+                  data-empty={!startDate ? 'true' : 'false'}
                   onChange={(e) => {
                     const newStart = e.target.value;
                     setStartDate(newStart);
@@ -580,6 +595,8 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                   required
                   min={startDate || undefined}
                   value={endDate}
+                  placeholder={isVi ? 'dd/mm/yyyy' : 'mm/dd/yyyy'}
+                  data-empty={!endDate ? 'true' : 'false'}
                   onChange={(e) => {
                     const newEnd = e.target.value;
                     if (startDate && newEnd && newEnd < startDate) {
@@ -618,6 +635,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">{t('newTrip.fieldCountry')}</label>
                   <input
                     type="text"
+                    placeholder={t('newTrip.countryPlaceholder')}
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-hidden transition-all"
@@ -631,6 +649,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                     min="0"
                     max="100000000000"
                     step="any"
+                    placeholder={t('newTrip.budgetPlaceholder')}
                     value={budgetTotal}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -751,6 +770,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                         }
                       }
                     }}
+                    placeholder={isVi ? 'Tìm hoặc nhập tên, email hoặc SĐT bạn đồng hành...' : 'Search or enter name, email, or phone...'}
                     aria-label={isVi ? 'Tên, email hoặc SĐT bạn đồng hành' : 'Name, email, or phone'}
                     className="w-full min-w-0 px-2.5 py-2.5 sm:py-3 text-xs bg-transparent text-slate-800 focus:outline-hidden"
                   />
@@ -1030,7 +1050,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 onChange={(e) => setWantSuggestedItinerary(e.target.checked)}
                 className="w-4 h-4 rounded-md border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer shrink-0 accent-teal-600"
               />
-              <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <div className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-teal-600 shrink-0" />
                 <span>{isVi ? 'Tạo lịch trình gợi ý' : 'Generate suggested itinerary'}</span>
               </div>

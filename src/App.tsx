@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { SAMPLE_TRIPS } from './data/sampleTrips';
 import { Trip, ActivityItem, Expense, PackingItem, TravelDocument, SavedPlace, TripMember, CategoryType } from './types';
-import { INITIAL_SAVED_PLACES } from './data/savedPlacesData';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
@@ -122,7 +120,7 @@ function AppContent() {
     return initial[0]?.id || '';
   });
   const [activeTab, setActiveTab] = useState<TabType>('itinerary');
-  const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>(INITIAL_SAVED_PLACES);
+  const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
 
   // Modals & Panels
   const [isNewTripModalOpen, setIsNewTripModalOpen] = useState(false);
@@ -398,26 +396,9 @@ function AppContent() {
         async (snapshot) => {
           if (isCancelled) return;
           if (snapshot.empty) {
-            const alreadySeeded = localStorage.getItem('tripmate_firestore_seeded') === '1';
-            if (!alreadySeeded && deletedTripIdsRef.current.size === 0) {
-              localStorage.setItem('tripmate_firestore_seeded', '1');
-              // Seed initial sample trips into Firestore once so they are shared and persistent
-              for (const st of SAMPLE_TRIPS) {
-                try {
-                  const seedTrip = stripUndefinedDeep({ ...st, creatorId: st.creatorId || 'm1' });
-                  await setDoc(doc(db, 'trips', st.id), seedTrip, { merge: true });
-                } catch (seedErr) {
-                  handleFirestoreError(seedErr, OperationType.WRITE, `trips/${st.id}`);
-                }
-              }
-            }
             setTrips([]);
             saveCachedTripsForUser(userProfile.id, []);
           } else {
-            try {
-              localStorage.setItem('tripmate_firestore_seeded', '1');
-            } catch {}
-
             const seenIds = new Set<string>();
             const remoteTrips: Trip[] = [];
             const tripsNeedingTypoCleanup: Trip[] = [];
@@ -450,8 +431,7 @@ function AppContent() {
                   (lt) =>
                     !remoteIds.has(lt.id) &&
                     !deletedTripIdsRef.current.has(lt.id) &&
-                    lt.id.startsWith('trip-') &&
-                    !SAMPLE_TRIPS.some((s) => s.id === lt.id)
+                    lt.id.startsWith('trip-')
                 ),
                 userProfile
               );
@@ -531,6 +511,29 @@ function AppContent() {
             : `🎉 You have officially joined the trip! Full itinerary, expenses and map unlocked.`
         );
         setTimeout(() => setInvitationToast(null), 5000);
+      } else if (!accept && responderProfile) {
+        setTrips((prevTrips) => {
+          const nextTrips = prevTrips.map((t) => {
+            if (t.id !== tripId) return t;
+            const cleanedMembers = (t.members || []).filter(
+              (m) => !(m.invitationStatus === 'pending' && m.invitationId === invitationId)
+            );
+            return {
+              ...t,
+              members: cleanedMembers,
+              ...(detail.declineNotification
+                ? {
+                    notifications: [
+                      detail.declineNotification,
+                      ...(t.notifications || []).filter((n) => n.id !== detail.declineNotification.id),
+                    ],
+                  }
+                : {}),
+            };
+          });
+          saveCachedTripsForUser(responderProfile.id, nextTrips);
+          return nextTrips;
+        });
       }
     };
 
@@ -1325,6 +1328,7 @@ function AppContent() {
               : trip.members.map((m) => m.id),
           date: newDoc.date || getLocalDateString(),
           receiptNote: `${newDoc.docType} (${newDoc.codeOrNumber || ''})`.trim(),
+          ...(newDoc.imageUrl ? { receiptImageUrl: newDoc.imageUrl } : {}),
         };
 
         updatedExpenses = [expenseItem, ...trip.expenses];
@@ -1375,6 +1379,7 @@ function AppContent() {
               : trip.members.map((m) => m.id),
           date: mergedDoc.date || getLocalDateString(),
           receiptNote: `${mergedDoc.docType} (${mergedDoc.codeOrNumber || ''})`.trim(),
+          ...(mergedDoc.imageUrl ? { receiptImageUrl: mergedDoc.imageUrl } : {}),
         };
 
         const existingExpIdx = updatedExpenses.findIndex((e) => e.id === targetExpenseId);
@@ -1575,9 +1580,21 @@ function AppContent() {
   };
 
   // 6. Create New Trip
-  const handleCreateTrip = (newTrip: Trip, openAiArchitect: boolean = false) => {
+  const handleCreateTrip = (
+    newTrip: Trip,
+    openAiArchitect: boolean = false,
+    pendingInvitees: Array<{ uid?: string; name: string; email?: string; phone?: string; invitationId?: string }> = []
+  ) => {
+    const legacyPendingMembers = (newTrip.members || []).filter(
+      (m) => m.invitationStatus === 'pending' && m.invitationId && (m.uid || m.email || m.phone)
+    );
+    const cleanedInitialMembers = (newTrip.members || []).filter(
+      (m) => m.invitationStatus !== 'pending'
+    );
+
     const tripToSave: Trip = stripUndefinedDeep({
       ...newTrip,
+      members: cleanedInitialMembers,
       shareCode: newTrip.shareCode || generateTripShareCode(),
       creatorId: userProfile?.id || newTrip.creatorId || 'guest',
       ...(userProfile?.displayName || newTrip.creatorName
@@ -1596,11 +1613,20 @@ function AppContent() {
     persistTripToFirestore(tripToSave);
 
     // Send Firestore invitations for any registered members selected in NewTripModal
-    const pendingInviteMembers = (tripToSave.members || []).filter(
-      (m) => m.invitationStatus === 'pending' && m.invitationId && (m.uid || m.email || m.phone)
-    );
-    if (pendingInviteMembers.length > 0) {
-      pendingInviteMembers.forEach((member) => {
+    // Note: Invited users are NOT added to trip.members / Expenses tab until they accept.
+    const allInviteesToSend = [
+      ...pendingInvitees,
+      ...legacyPendingMembers.map((m) => ({
+        uid: m.uid,
+        name: m.name,
+        email: m.email,
+        phone: m.phone,
+        invitationId: m.invitationId,
+      })),
+    ].filter((inv) => inv.invitationId && (inv.uid || inv.email || inv.phone));
+
+    if (allInviteesToSend.length > 0) {
+      allInviteesToSend.forEach((member) => {
         const invId = member.invitationId!;
         const invPayload = stripUndefinedDeep({
           tripId: tripToSave.id,
@@ -1612,6 +1638,7 @@ function AppContent() {
             tripToSave.creatorName ||
             userProfile?.displayName ||
             (isVi ? 'Trưởng đoàn' : 'Trip Leader'),
+          inviteeName: member.name,
           inviteeEmail: member.email,
           inviteePhone: member.phone || '',
           inviteeUid: member.uid,
@@ -1623,11 +1650,11 @@ function AppContent() {
         );
       });
 
-      const invitedNames = pendingInviteMembers.map((m) => m.name).join(', ');
+      const invitedNames = allInviteesToSend.map((m) => m.name).join(', ');
       setAppNotice(
         isVi
-          ? `✉️ Đã tạo chuyến đi và gửi lời mời tham gia qua app tới: ${invitedNames}.`
-          : `✉️ Created trip and sent in-app invitations to: ${invitedNames}.`
+          ? `✉️ Đã tạo chuyến đi và gửi lời mời tham gia qua app tới: ${invitedNames}. Họ sẽ được thêm vào tab Chi tiêu khi đồng ý.`
+          : `✉️ Created trip and sent in-app invitations to: ${invitedNames}. They will appear in Expenses once accepted.`
       );
       setTimeout(() => setAppNotice(null), 5000);
     }
@@ -1770,14 +1797,14 @@ function AppContent() {
   const deleteTripSummary = React.useMemo(() => {
     const target = tripPendingDelete || activeTrip;
     if (!target) return null;
-    return computeTripDeletionSummary(target, userProfile);
-  }, [tripPendingDelete, activeTrip, userProfile]);
+    return computeTripDeletionSummary(target, userProfile, isVi ? 'vi' : 'en');
+  }, [tripPendingDelete, activeTrip, userProfile, isVi]);
 
   const confirmDeleteActiveTrip = async () => {
     const targetTrip = tripPendingDelete || activeTrip;
     if (!targetTrip || isDeletingTrip) return;
 
-    const summary = computeTripDeletionSummary(targetTrip, userProfile);
+    const summary = computeTripDeletionSummary(targetTrip, userProfile, isVi ? 'vi' : 'en');
     if (summary.hasRecordedExpenses && !confirmExpenseSettlementAck) {
       return;
     }

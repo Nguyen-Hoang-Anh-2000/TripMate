@@ -1013,6 +1013,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                   <input
                     type="number"
                     min="1"
+                    placeholder="3"
                     value={durationDays}
                     onChange={(e) => {
                       const val = parseInt(e.target.value);

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
   Compass, Mail, Phone, User, ArrowRight, Sparkles, CheckCircle2, 
-  Globe, Lock, AlertCircle, ArrowLeft, Eye, EyeOff, Camera, ChevronDown
+  Globe, Lock, AlertCircle, ArrowLeft, Eye, EyeOff, Camera
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -9,13 +9,6 @@ import { ForgotPasswordFlow } from './ForgotPasswordFlow';
 import { compressAvatarImage } from '../utils/imageUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
 import { validateOptionalPhoneNumber } from '../utils/phoneUtils';
-
-const DEMO_ACCOUNTS = [
-  { name: 'Perry Nguyễn', email: 'perrynguyen10@gmail.com', phone: '0901234567', roleVi: 'Trưởng đoàn', roleEn: 'Trip Leader', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Perry' },
-  { name: 'Linh Chi', email: 'linhchi@tripmate.app', phone: '0912345678', roleVi: 'Thành viên nhóm', roleEn: 'Group Member', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=LinhChi' },
-  { name: 'Minh Quân', email: 'minhquan@tripmate.app', phone: '0987654321', roleVi: 'Thành viên nhóm', roleEn: 'Group Member', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=MinhQuan' },
-  { name: 'Khánh Vy', email: 'khanhvy@tripmate.app', phone: '0933221100', roleVi: 'Thành viên nhóm', roleEn: 'Group Member', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=KhanhVy' },
-];
 
 export const AuthScreen: React.FC = () => {
   const { loginWithGoogle, loginWithEmailAndPhone, isLoading } = useAuth();
@@ -41,7 +34,6 @@ export const AuthScreen: React.FC = () => {
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showDemoAccounts, setShowDemoAccounts] = useState(false);
 
   const hasPendingShareLink = React.useMemo(() => {
     try {
@@ -125,17 +117,6 @@ export const AuthScreen: React.FC = () => {
       setErrorMessage(res.message);
     } else {
       setSuccessMessage(isVi ? 'Đăng ký thành công! Đang chuyển vào ứng dụng...' : 'Registration successful! Entering app...');
-    }
-  };
-
-  const handleDemoLogin = async (demo: typeof DEMO_ACCOUNTS[0]) => {
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    setIsSubmitting(true);
-    const res = await loginWithEmailAndPhone(demo.email, demo.name, demo.phone, false, '123456');
-    setIsSubmitting(false);
-    if (!res.success && res.message) {
-      setErrorMessage(res.message);
     }
   };
 
@@ -309,6 +290,7 @@ export const AuthScreen: React.FC = () => {
                     <input
                       type="text"
                       required
+                      placeholder={isVi ? 'name@example.com hoặc 09xx...' : 'name@example.com or phone'}
                       value={loginIdentifier}
                       onChange={(e) => setLoginIdentifier(e.target.value)}
                       className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
@@ -338,6 +320,7 @@ export const AuthScreen: React.FC = () => {
                     <input
                       type={showLoginPassword ? 'text' : 'password'}
                       required
+                      placeholder="••••••"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
@@ -362,46 +345,6 @@ export const AuthScreen: React.FC = () => {
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </form>
-
-              {/* Collapsible Quick Demo Without Signing Up */}
-              <div className="pt-3.5 mt-3.5 border-t border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setShowDemoAccounts((prev) => !prev)}
-                  className="w-full flex items-center justify-center gap-1.5 text-[11px] text-slate-400 hover:text-white py-1.5 cursor-pointer transition-colors"
-                >
-                  <span className="font-medium">{isVi ? 'Dùng thử nhanh không cần đăng ký' : 'Quick demo without signing up'}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${showDemoAccounts ? 'rotate-180' : ''}`} />
-                </button>
-                {showDemoAccounts && (
-                  <div className="mt-2.5 space-y-2 animate-in fade-in duration-150">
-                    <div className="text-[10px] text-slate-400 flex justify-end">
-                      <span>{isVi ? 'Mật khẩu: 123456' : 'Password: 123456'}</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      {DEMO_ACCOUNTS.map((demo) => (
-                        <button
-                          key={demo.email}
-                          type="button"
-                          onClick={() => handleDemoLogin(demo)}
-                          disabled={isSubmitting}
-                          className="p-2 text-left rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 min-w-0"
-                        >
-                          <img
-                            src={demo.avatar}
-                            alt={demo.name}
-                            className="w-7 h-7 rounded-full object-cover border border-teal-500/50 shrink-0"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[11px] font-bold text-white truncate">{demo.name}</div>
-                            <div className="text-[9px] text-teal-300/80 truncate">{isVi ? demo.roleVi : demo.roleEn}</div>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
             </div>
           )}
 
@@ -505,6 +448,7 @@ export const AuthScreen: React.FC = () => {
                       type="text"
                       required
                       maxLength={150}
+                      placeholder={isVi ? 'VD: Nguyễn Văn A' : 'e.g. Alex Morgan'}
                       value={registerName}
                       onChange={(e) => setRegisterName(e.target.value)}
                       className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
@@ -522,6 +466,7 @@ export const AuthScreen: React.FC = () => {
                       type="email"
                       required
                       maxLength={120}
+                      placeholder="name@example.com"
                       value={registerEmail}
                       onChange={(e) => setRegisterEmail(e.target.value)}
                       className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
@@ -541,6 +486,7 @@ export const AuthScreen: React.FC = () => {
                     <input
                       type="tel"
                       maxLength={30}
+                      placeholder="09xx xxx xxx"
                       value={registerPhone}
                       onChange={(e) => {
                         setRegisterPhone(e.target.value);
@@ -576,6 +522,7 @@ export const AuthScreen: React.FC = () => {
                       required
                       minLength={6}
                       maxLength={64}
+                      placeholder={isVi ? 'Ít nhất 6 ký tự' : 'At least 6 characters'}
                       value={registerPassword}
                       onChange={(e) => setRegisterPassword(e.target.value)}
                       className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
