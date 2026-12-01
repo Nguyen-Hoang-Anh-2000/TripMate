@@ -2905,5 +2905,15 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(sampleTripsSrc.includes('SAMPLE_TRIPS: Trip[] = []'));
     assert.ok(savedPlacesSrc.includes('initialSavedPlaces: SavedPlace[] = []'));
   });
+
+  test('TC-AUTH-GOOGLE-01: Google Sign-In phân biệt rõ lỗi auth/unauthorized-domain, auth/popup-blocked (fallback redirect ngoài iframe) & lỗi mạng', () => {
+    const authCtxSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/context/AuthContext.tsx'), 'utf8');
+    assert.ok(authCtxSrc.includes('signInWithRedirect'));
+    assert.ok(authCtxSrc.includes('getRedirectResult'));
+    assert.ok(authCtxSrc.includes("code === 'auth/unauthorized-domain'"));
+    assert.ok(authCtxSrc.includes('Authorized domains'));
+    assert.ok(authCtxSrc.includes("code === 'auth/popup-blocked'"));
+    assert.ok(authCtxSrc.includes("code === 'auth/popup-closed-by-user'"));
+  });
 });
 

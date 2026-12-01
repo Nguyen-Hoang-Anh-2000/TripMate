@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { 
   User, 
-  signInWithPopup, 
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut as firebaseSignOut, 
   onAuthStateChanged
 } from 'firebase/auth';
@@ -176,7 +178,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-    // 2. Firebase Auth state listener
+    // 2. Handle any pending Google redirect sign-in result (when popup was blocked on mobile/PWA)
+    getRedirectResult(auth)
+      .then(async (res) => {
+        if (res?.user) {
+          await syncUserProfile(res.user);
+          setIsAuthModalOpen(false);
+        }
+      })
+      .catch((err) => {
+        console.warn('Google redirect sign-in check:', err?.code || err);
+      });
+
+    // 3. Firebase Auth state listener
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       if (user) {
@@ -328,6 +342,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Login with Google
   const loginWithGoogle = async (): Promise<{ success: boolean; message?: string }> => {
     const vi = isViLang();
+    const inIframe = (() => {
+      try {
+        return typeof window !== 'undefined' && window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+
     try {
       const res = await signInWithPopup(auth, googleProvider);
       if (res.user) {
@@ -335,13 +357,70 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsAuthModalOpen(false);
       }
       return { success: true };
-    } catch (err) {
-      console.error('Google sign-in error:', err);
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+      console.error('Google sign-in error:', code || err);
+
+      if (code === 'auth/unauthorized-domain') {
+        return {
+          success: false,
+          message: vi
+            ? `Tên miền "${hostname}" chưa được cấp phép đăng nhập Google trên Firebase. Vui lòng vào Firebase Console → Authentication → Settings → Authorized domains và thêm "${hostname}".`
+            : `Domain "${hostname}" is not authorized for Google Sign-In. Add "${hostname}" under Firebase Console → Authentication → Settings → Authorized domains.`,
+        };
+      }
+
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        if (!inIframe) {
+          try {
+            await signInWithRedirect(auth, googleProvider);
+            return { success: true };
+          } catch (redirectErr: any) {
+            const redirectCode = String(redirectErr?.code || '');
+            return {
+              success: false,
+              message: vi
+                ? `Trình duyệt đang chặn cửa sổ đăng nhập Google (${redirectCode || code}). Vui lòng bật cho phép Pop-up trong cài đặt Safari/trình duyệt hoặc đăng nhập bằng Email/SĐT.`
+                : `Browser blocked the Google sign-in window (${redirectCode || code}). Please allow pop-ups in browser settings or use Email/Phone sign-in.`,
+            };
+          }
+        }
+        return {
+          success: false,
+          message: vi
+            ? 'Không thể mở popup Google trong khung xem trước. Bạn có thể mở ứng dụng ở tab mới hoặc sử dụng "Đăng nhập bằng Email/SĐT".'
+            : 'Unable to open Google sign-in popup in preview mode. Open in a new tab or use Email/Phone sign-in.',
+        };
+      }
+
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return {
+          success: false,
+          message: vi
+            ? 'Cửa sổ đăng nhập Google đã bị đóng trước khi hoàn tất. Vui lòng thử lại.'
+            : 'Google sign-in popup was closed before completion. Please try again.',
+        };
+      }
+
+      if (code === 'auth/network-request-failed') {
+        return {
+          success: false,
+          message: vi
+            ? 'Lỗi kết nối mạng khi đăng nhập Google. Vui lòng kiểm tra Internet và thử lại.'
+            : 'Network error during Google sign-in. Please check your connection and try again.',
+        };
+      }
+
       return {
         success: false,
-        message: vi
-          ? 'Không thể mở popup Google trong khung xem trước. Bạn có thể sử dụng tính năng "Đăng nhập bằng Email/SĐT".'
-          : 'Unable to open Google sign-in popup in preview mode. Please use Email/Phone sign-in instead.',
+        message: inIframe
+          ? vi
+            ? `Không thể mở popup Google trong khung xem trước (${code || 'error'}). Bạn có thể dùng "Đăng nhập bằng Email/SĐT".`
+            : `Unable to open Google sign-in popup in preview mode (${code || 'error'}). Please use Email/Phone sign-in.`
+          : vi
+          ? `Đăng nhập Google không thành công (${code || err?.message || 'unknown'}). Vui lòng thử lại hoặc dùng Email/SĐT.`
+          : `Google sign-in failed (${code || err?.message || 'unknown'}). Please try again or use Email/Phone sign-in.`,
       };
     }
   };
