@@ -198,7 +198,21 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(() => {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const cached = localStorage.getItem('tripmate_user_profile');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && parsed.id && !isLegacyTestOrDemoUserDoc(parsed.id, parsed)) {
+          return parsed as UserProfile;
+        }
+      }
+    } catch {
+      // Ignore parse failure
+    }
+    return null;
+  });
   const [isLoading, setIsLoading] = useState(true);
   const inAppBrowserInfo = React.useMemo(() => detectInAppBrowser(), []);
   const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
@@ -234,6 +248,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const resolvedNormPhone = normalizePhoneNumber(resolvedPhone);
         profile = {
           ...data,
+          id: user.uid,
           displayName: customName || data.displayName || displayName,
           phone: resolvedPhone,
           normalizedPhone: resolvedNormPhone || data.normalizedPhone || '',

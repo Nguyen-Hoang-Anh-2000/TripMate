@@ -12,6 +12,7 @@
         "normalizedPhone": { "type": "string", "maxLength": 30 },
         "avatar": { "type": "string", "maxLength": 60000 },
         "passwordHash": { "type": "string", "maxLength": 128 },
+        "savedPlaces": { "type": "array" },
         "createdAt": { "type": "string", "maxLength": 50 }
       },
       "required": ["id", "displayName", "email"]
@@ -106,7 +107,8 @@
         "source": { "type": "string", "maxLength": 200 },
         "openTime": { "type": "string", "maxLength": 20 },
         "closeTime": { "type": "string", "maxLength": 20 },
-        "createdAt": { "type": "string", "maxLength": 50 }
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
       },
       "required": ["id", "ownerId", "cityName", "name", "category"]
     }

@@ -60,7 +60,14 @@ import {
   getUserSavedPlacesCacheKey,
   sanitizeSavedPlaceForFirestore,
   mergeSavedPlacesWithRemote,
+  mergeSavedPlaceSources,
 } from '../src/utils/savedPlacesPersistence';
+import {
+  getActiveTripStorageKey,
+  getActiveTabStorageKey,
+  stripHeavyImagesForLocalStorageFallback,
+  mergeTripListsPreservingOrder,
+} from '../src/utils/persistentCache';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import type { SavedPlace, Trip, TripInvitation, TripNotification } from '../src/types';
@@ -3027,6 +3034,135 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(authScreenSrc.includes('Mở bằng trình duyệt'));
     assert.ok(authModalSrc.includes('inAppBrowserInfo.isInApp'));
   });
+
+  test('TC-PERSIST-RELOAD-01: Giữ nguyên chuyến đi đang mở, tab đang xem và toàn bộ dữ liệu thêm/sửa (địa điểm, lịch trình, chi tiêu, vé) khi reload trang', () => {
+    assert.equal(getActiveTripStorageKey('u-99'), 'tripmate_active_trip_u-99');
+    assert.equal(getActiveTabStorageKey('u-99'), 'tripmate_active_tab_u-99');
+    assert.equal(getActiveTripStorageKey(''), null);
+
+    // 1. Editing a saved place updates timestamp & wins over stale remote snapshot
+    const editedLocalPlace: SavedPlace = {
+      id: 'place-edit-1',
+      ownerId: 'u-99',
+      cityName: 'Đà Lạt',
+      name: 'Cà Phê Túi Mơ To (Đã sửa)',
+      category: 'food',
+      rating: 5,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-02T12:00:00.000Z',
+    };
+    const staleRemotePlace: SavedPlace = {
+      id: 'place-edit-1',
+      ownerId: 'u-99',
+      cityName: 'Đà Lạt',
+      name: 'Cà Phê Túi Mơ To (Cũ)',
+      category: 'food',
+      rating: 4,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-02T09:00:00.000Z',
+    };
+    const mergedPlaces = mergeSavedPlacesWithRemote({
+      prevPlaces: [editedLocalPlace],
+      remotePlaces: [staleRemotePlace],
+      deletedPlaceIds: new Set(),
+      pendingSyncIds: new Set(),
+    });
+    assert.equal(mergedPlaces.length, 1);
+    assert.equal(mergedPlaces[0].name, 'Cà Phê Túi Mơ To (Đã sửa)');
+
+    // 2. Multi-source recovery merges user doc backup + IndexedDB + localStorage cleanly
+    const fromUserBackup: SavedPlace = {
+      id: 'place-backup-1',
+      ownerId: 'u-99',
+      cityName: 'Nha Trang',
+      name: 'Bãi Dài',
+      category: 'sightseeing',
+      createdAt: '2026-12-02T08:00:00.000Z',
+      updatedAt: '2026-12-02T08:00:00.000Z',
+    };
+    const recovered = mergeSavedPlaceSources([[editedLocalPlace], [fromUserBackup]], new Set());
+    assert.equal(recovered.length, 2);
+
+    // 3. Preserving trip order & keeping newer local trip edits over older remote snapshot
+    const localTripA: Trip = {
+      id: 'trip-a',
+      title: 'Hà Nội',
+      destination: 'Hà Nội',
+      country: 'Vietnam',
+      startDate: '2026-12-10',
+      endDate: '2026-12-12',
+      coverImage: '',
+      budgetTotal: 5000000,
+      currency: 'VND',
+      members: [],
+      days: [],
+      expenses: [],
+      packingList: [],
+      documents: [],
+      updatedAt: '2026-12-02T10:00:00.000Z',
+    };
+    const localTripB: Trip = {
+      ...localTripA,
+      id: 'trip-b',
+      title: 'Đà Lạt (Đã sửa tên)',
+      destination: 'Đà Lạt',
+      updatedAt: '2026-12-02T14:00:00.000Z',
+    };
+    const remoteTripB: Trip = {
+      ...localTripB,
+      title: 'Đà Lạt (Bản cũ)',
+      updatedAt: '2026-12-02T11:00:00.000Z',
+    };
+    const mergedTrips = mergeTripListsPreservingOrder({
+      prevTrips: [localTripA, localTripB],
+      incomingTrips: [remoteTripB, localTripA],
+      deletedTripIds: new Set(),
+      pendingTripSyncIds: new Set(),
+    });
+    assert.deepEqual(
+      mergedTrips.map((t) => t.id),
+      ['trip-a', 'trip-b']
+    );
+    assert.equal(mergedTrips[1].title, 'Đà Lạt (Đã sửa tên)');
+
+    // 4. Heavy base64 fallback strips oversized images while keeping trip edits intact
+    const bigBase64 = 'data:image/jpeg;base64,' + 'A'.repeat(50000);
+    const stripped = stripHeavyImagesForLocalStorageFallback([
+      {
+        ...localTripB,
+        coverImage: bigBase64,
+        documents: [
+          {
+            id: 'doc-1',
+            title: 'Vé máy bay',
+            docType: 'Flight Ticket',
+            codeOrNumber: 'VN123',
+            urlOrFilename: bigBase64,
+            imageUrl: bigBase64,
+          },
+        ],
+      },
+    ]);
+    assert.equal(stripped[0].title, 'Đà Lạt (Đã sửa tên)');
+    assert.equal(stripped[0].coverImage, '');
+    assert.equal(stripped[0].documents[0].codeOrNumber, 'VN123');
+    assert.equal(stripped[0].documents[0].imageUrl, '');
+
+    // 5. Verify App.tsx, AuthContext.tsx, and SavedPlacesView.tsx integration
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const authCtxSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/context/AuthContext.tsx'), 'utf8');
+    const placesViewSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SavedPlacesView.tsx'), 'utf8');
+
+    assert.ok(appSrc.includes('selectActiveTrip'));
+    assert.ok(appSrc.includes('selectActiveTab'));
+    assert.ok(appSrc.includes('mirrorSavedPlacesToUserDoc'));
+    assert.ok(appSrc.includes('idbGet'));
+    assert.ok(appSrc.includes('idbSet'));
+    assert.ok(appSrc.includes('mergeTripListsPreservingOrder'));
+    assert.ok(authCtxSrc.includes("localStorage.getItem('tripmate_user_profile')"));
+    assert.ok(placesViewSrc.includes('prevActiveTripIdRef'));
+  });
 });
+
 
 

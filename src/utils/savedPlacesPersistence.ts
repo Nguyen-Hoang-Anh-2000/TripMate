@@ -17,6 +17,8 @@ export const sanitizeSavedPlaceForFirestore = (
   const safeOwnerId = String(ownerId || place.ownerId || 'guest')
     .replace(/[^a-zA-Z0-9_-]/g, '_')
     .slice(0, 128);
+  const createdIso = String(place.createdAt || new Date().toISOString()).slice(0, 50);
+  const updatedIso = String(place.updatedAt || place.createdAt || createdIso).slice(0, 50);
 
   const normalized: SavedPlace = {
     id: safeId || `place-${Date.now()}`,
@@ -48,10 +50,24 @@ export const sanitizeSavedPlaceForFirestore = (
     ...(place.closeTime !== undefined && String(place.closeTime).trim()
       ? { closeTime: String(place.closeTime).trim().slice(0, 20) }
       : {}),
-    createdAt: String(place.createdAt || new Date().toISOString()).slice(0, 50),
+    createdAt: createdIso,
+    updatedAt: updatedIso,
   };
 
   return stripUndefinedDeep(normalized);
+};
+
+const getPlaceTimestampMs = (place: SavedPlace): number => {
+  const ts = new Date(place.updatedAt || place.createdAt || 0).getTime();
+  return Number.isFinite(ts) ? ts : 0;
+};
+
+export const sortSavedPlaces = (places: SavedPlace[]): SavedPlace[] => {
+  return [...places].sort((a, b) => {
+    const timeDiff = new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    if (!Number.isNaN(timeDiff) && timeDiff !== 0) return timeDiff;
+    return (b.rating || 0) - (a.rating || 0);
+  });
 };
 
 export const mergeSavedPlacesWithRemote = ({
@@ -73,19 +89,46 @@ export const mergeSavedPlacesWithRemote = ({
     byId.set(rp.id, rp);
   });
 
-  // 2. Overlay any locally-created or locally-edited pending items so reloads or in-flight writes never lose data
+  // 2. Overlay any locally-created or locally-edited items (pending, newer updatedAt, or local place-*)
   prevPlaces.forEach((lp) => {
     if (!lp?.id || deletedPlaceIds.has(lp.id)) return;
-    if (!byId.has(lp.id) || pendingSyncIds.has(lp.id)) {
+    const existingRemote = byId.get(lp.id);
+    if (!existingRemote) {
       if (pendingSyncIds.has(lp.id) || lp.id.startsWith('place-')) {
         byId.set(lp.id, lp);
       }
+      return;
+    }
+    if (pendingSyncIds.has(lp.id) || getPlaceTimestampMs(lp) > getPlaceTimestampMs(existingRemote)) {
+      byId.set(lp.id, lp);
     }
   });
 
-  return Array.from(byId.values()).sort((a, b) => {
-    const timeDiff = new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
-    if (!Number.isNaN(timeDiff) && timeDiff !== 0) return timeDiff;
-    return (b.rating || 0) - (a.rating || 0);
+  return sortSavedPlaces(Array.from(byId.values()));
+};
+
+export const mergeSavedPlaceSources = (
+  sources: SavedPlace[][],
+  deletedPlaceIds: Set<string>,
+  pendingSyncIds: Set<string> = new Set()
+): SavedPlace[] => {
+  const byId = new Map<string, SavedPlace>();
+  sources.forEach((list) => {
+    if (!Array.isArray(list)) return;
+    list.forEach((place) => {
+      if (!place?.id || deletedPlaceIds.has(place.id)) return;
+      const existing = byId.get(place.id);
+      if (!existing) {
+        byId.set(place.id, place);
+        return;
+      }
+      if (
+        (pendingSyncIds.has(place.id) && !pendingSyncIds.has(existing.id)) ||
+        getPlaceTimestampMs(place) > getPlaceTimestampMs(existing)
+      ) {
+        byId.set(place.id, place);
+      }
+    });
   });
+  return sortSavedPlaces(Array.from(byId.values()));
 };

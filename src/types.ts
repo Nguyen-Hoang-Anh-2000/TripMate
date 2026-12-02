@@ -202,6 +202,7 @@ export interface Trip {
   interests?: string[];
   vaultPin?: VaultPinSecurity;
   notifications?: TripNotification[];
+  updatedAt?: string;
 }
 
 export interface SavedPlace {
@@ -219,6 +220,7 @@ export interface SavedPlace {
   openTime?: string;
   closeTime?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface AIItineraryPrompt {

@@ -45,10 +45,14 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedRating, setSelectedRating] = useState<number | 'all'>('all');
+  const prevActiveTripIdRef = useRef<string | undefined>(activeTrip?.id);
 
   useEffect(() => {
-    setSelectedCity(matchingTripCity);
-  }, [activeTrip?.id]);
+    if (prevActiveTripIdRef.current !== activeTrip?.id) {
+      prevActiveTripIdRef.current = activeTrip?.id;
+      setSelectedCity(matchingTripCity);
+    }
+  }, [activeTrip?.id, matchingTripCity]);
 
   // Compact Filters popover state (City, Category, Rating)
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
@@ -239,6 +243,9 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
       });
     }
 
+    if (selectedCity !== 'all' && selectedCity.toLowerCase() !== finalCity.toLowerCase()) {
+      setSelectedCity(finalCity);
+    }
     setIsAddModalOpen(false);
   };
 
