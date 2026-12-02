@@ -124,6 +124,8 @@ service cloud.firestore {
     function isValidSavedPlace(data) {
       return data.id is string && data.id.size() > 0 && data.id.size() <= 128
         && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 150))
+        && (!('tripId' in data) || (data.tripId is string && data.tripId.size() <= 128))
         && data.cityName is string && data.cityName.size() > 0 && data.cityName.size() <= 150
         && data.name is string && data.name.size() > 0 && data.name.size() <= 200
         && data.category is string && data.category.size() > 0 && data.category.size() <= 50
@@ -135,7 +137,8 @@ service cloud.firestore {
         && (!('source' in data) || (data.source is string && data.source.size() <= 200))
         && (!('openTime' in data) || (data.openTime is string && data.openTime.size() <= 20))
         && (!('closeTime' in data) || (data.closeTime is string && data.closeTime.size() <= 20))
-        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50));
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50));
     }
 
     match /saved_places/{placeId} {

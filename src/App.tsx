@@ -39,6 +39,7 @@ import {
   sanitizeSavedPlaceForFirestore,
   mergeSavedPlacesWithRemote,
   mergeSavedPlaceSources,
+  mergeAccessibleTripSavedPlaces,
 } from './utils/savedPlacesPersistence';
 import {
   idbGet,
@@ -179,6 +180,8 @@ function AppContent() {
   };
 
   const [trips, setTrips] = useState<Trip[]>(() => loadCachedTripsForUser(userProfile));
+  const tripsRef = React.useRef<Trip[]>(trips);
+  tripsRef.current = trips;
   const [activeTripId, setActiveTripId] = useState<string>(() => {
     const initial = loadCachedTripsForUser(userProfile);
     const storedId = loadActiveTripIdForUser(userProfile?.id);
@@ -191,6 +194,19 @@ function AppContent() {
   );
   const savedPlacesRef = React.useRef<SavedPlace[]>(savedPlaces);
   savedPlacesRef.current = savedPlaces;
+
+  const effectiveSavedPlaces = React.useMemo(
+    () =>
+      mergeAccessibleTripSavedPlaces({
+        userPlaces: savedPlaces,
+        trips,
+        localDeletedPlaceIds: deletedPlaceIdsRef.current,
+        pendingSyncIds: pendingPlaceSyncIdsRef.current,
+      }),
+    [savedPlaces, trips]
+  );
+  const effectiveSavedPlacesRef = React.useRef<SavedPlace[]>(effectiveSavedPlaces);
+  effectiveSavedPlacesRef.current = effectiveSavedPlaces;
 
   const selectActiveTrip = (nextTripId: string) => {
     setActiveTripId(nextTripId);
@@ -1726,6 +1742,54 @@ function AppContent() {
     const targetId = generatedData.targetTripId || activeTrip?.id;
     if (!targetId) return;
     const selectedTabs: string[] = generatedData.selectedTabs || ['itinerary'];
+    const targetTripObj = tripsRef.current.find((t) => t.id === targetId) || activeTrip;
+
+    // Pre-build AI Saved Places so they are persisted both in the shared Trip doc and in user saved_places
+    let rawNewPlaces: SavedPlace[] = [];
+    if (selectedTabs.includes('places') && generatedData.savedPlaces && Array.isArray(generatedData.savedPlaces)) {
+      const ownerId = userProfile?.id;
+      const nowIso = new Date().toISOString();
+      const baseTs = Date.now();
+      const existingKeys = new Set(
+        effectiveSavedPlacesRef.current.map(
+          (p) => `${p.name.toLowerCase().trim()}_${p.cityName.toLowerCase().trim()}`
+        )
+      );
+
+      rawNewPlaces = generatedData.savedPlaces
+        .filter(
+          (p: any) =>
+            p?.name &&
+            !existingKeys.has(
+              `${(p.name || '').toLowerCase().trim()}_${(p.cityName || targetTripObj?.destination || '').toLowerCase().trim()}`
+            )
+        )
+        .map((p: any, idx: number) =>
+          sanitizeSavedPlaceForFirestore(
+            {
+              id: `place-gen-${baseTs}-${idx}`,
+              ownerId,
+              ...(userProfile?.displayName ? { ownerName: userProfile.displayName } : {}),
+              tripId: targetId,
+              cityName: p.cityName || targetTripObj?.destination || '',
+              name: p.name,
+              category: p.category || 'sightseeing',
+              address: p.address || '',
+              estimatedCost: typeof p.estimatedCost === 'number' ? p.estimatedCost : undefined,
+              currency: p.currency || targetTripObj?.currency || 'USD',
+              rating: typeof p.rating === 'number' ? p.rating : 4.8,
+              notes: p.notes || '',
+              source: p.source || (isVi ? 'AI gợi ý sao cao' : 'AI Top Rated'),
+              openTime: p.openTime,
+              closeTime: p.closeTime,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            },
+            ownerId || 'guest'
+          )
+        )
+        .sort((a: SavedPlace, b: SavedPlace) => (b.rating || 0) - (a.rating || 0));
+    }
 
     setTrips((prevTrips) => {
       const nextTrips = prevTrips.map((trip) => {
@@ -1845,6 +1909,23 @@ function AppContent() {
           updatedTrip.documents = [...newDocs, ...updatedTrip.documents];
         }
 
+        // 5. Merge AI Saved Places directly into shared Trip document for all group members
+        if (selectedTabs.includes('places') && rawNewPlaces.length > 0) {
+          const existingTripPlaces = Array.isArray(updatedTrip.savedPlaces) ? updatedTrip.savedPlaces : [];
+          const existingTripIds = new Set(existingTripPlaces.map((p) => p.id));
+          const existingTripKeys = new Set(
+            existingTripPlaces.map((p) => `${p.name.toLowerCase().trim()}_${p.cityName.toLowerCase().trim()}`)
+          );
+          const tripAdded = rawNewPlaces.filter(
+            (np) =>
+              !existingTripIds.has(np.id) &&
+              !existingTripKeys.has(`${np.name.toLowerCase().trim()}_${np.cityName.toLowerCase().trim()}`)
+          );
+          if (tripAdded.length > 0) {
+            updatedTrip.savedPlaces = [...tripAdded, ...existingTripPlaces];
+          }
+        }
+
         if (generatedData.destinationTitle && (!updatedTrip.title || updatedTrip.title.startsWith('Chuyến đi'))) {
           updatedTrip.title = generatedData.destinationTitle;
         }
@@ -1858,63 +1939,25 @@ function AppContent() {
       return nextTrips;
     });
 
-    // 5. Apply Saved Places (Persistent across reloads via localStorage + IndexedDB + Firestore saved_places + user doc backup)
-    if (selectedTabs.includes('places') && generatedData.savedPlaces && Array.isArray(generatedData.savedPlaces)) {
+    // Also persist AI Saved Places to user saved_places collection + per-user cache/backup
+    if (selectedTabs.includes('places') && rawNewPlaces.length > 0) {
       const ownerId = userProfile?.id;
-      const nowIso = new Date().toISOString();
-      const baseTs = Date.now();
-      const existingKeys = new Set(
+      const prevKeys = new Set(
         savedPlacesRef.current.map((p) => `${p.name.toLowerCase().trim()}_${p.cityName.toLowerCase().trim()}`)
       );
-
-      const rawNewPlaces: SavedPlace[] = generatedData.savedPlaces
-        .filter(
-          (p: any) =>
-            p?.name &&
-            !existingKeys.has(
-              `${(p.name || '').toLowerCase().trim()}_${(p.cityName || activeTrip?.destination || '').toLowerCase().trim()}`
-            )
-        )
-        .map((p: any, idx: number) =>
-          sanitizeSavedPlaceForFirestore(
-            {
-              id: `place-gen-${baseTs}-${idx}`,
-              ownerId,
-              cityName: p.cityName || activeTrip?.destination || '',
-              name: p.name,
-              category: p.category || 'sightseeing',
-              address: p.address || '',
-              estimatedCost: typeof p.estimatedCost === 'number' ? p.estimatedCost : undefined,
-              currency: p.currency || activeTrip?.currency || 'USD',
-              rating: typeof p.rating === 'number' ? p.rating : 4.8,
-              notes: p.notes || '',
-              source: p.source || (isVi ? 'AI gợi ý sao cao' : 'AI Top Rated'),
-              openTime: p.openTime,
-              closeTime: p.closeTime,
-              createdAt: nowIso,
-              updatedAt: nowIso,
-            },
-            ownerId || 'guest'
-          )
-        )
-        .sort((a: SavedPlace, b: SavedPlace) => (b.rating || 0) - (a.rating || 0));
-
-      if (rawNewPlaces.length > 0) {
-        const prevKeys = new Set(
-          savedPlacesRef.current.map((p) => `${p.name.toLowerCase().trim()}_${p.cityName.toLowerCase().trim()}`)
-        );
-        const dedupedNew = rawNewPlaces.filter(
-          (np) => !prevKeys.has(`${np.name.toLowerCase().trim()}_${np.cityName.toLowerCase().trim()}`)
-        );
+      const dedupedNew = rawNewPlaces.filter(
+        (np) => !prevKeys.has(`${np.name.toLowerCase().trim()}_${np.cityName.toLowerCase().trim()}`)
+      );
+      if (dedupedNew.length > 0) {
         const nextMerged = [...dedupedNew, ...savedPlacesRef.current];
         saveCachedSavedPlacesForUser(ownerId, nextMerged);
         mirrorSavedPlacesToUserDoc(ownerId, nextMerged);
         setSavedPlaces(nextMerged);
-
-        rawNewPlaces.forEach((np) => {
-          persistSavedPlaceToFirestore(np, ownerId);
-        });
       }
+
+      rawNewPlaces.forEach((np) => {
+        persistSavedPlaceToFirestore(np, ownerId);
+      });
     }
   };
 
@@ -2239,15 +2282,18 @@ function AppContent() {
     }
   };
 
-  // 7. Saved Places Handlers (Thêm, Sửa, Xóa, Sắp xếp vào Lịch trình - 4-layer persistent local/IDB/Firestore)
+  // 7. Saved Places Handlers (Thêm, Sửa, Xóa, Sắp xếp vào Lịch trình - 4-layer + Shared Trip real-time sync)
   const handleAddSavedPlace = (place: Omit<SavedPlace, 'id' | 'createdAt'>) => {
     const ownerId = userProfile?.id || 'guest';
     const nowIso = new Date().toISOString();
+    const targetTripId = place.tripId || activeTrip?.id;
     const newPlace = sanitizeSavedPlaceForFirestore(
       {
         ...place,
         id: `place-${Date.now()}`,
         ownerId,
+        ...(userProfile?.displayName ? { ownerName: userProfile.displayName } : {}),
+        ...(targetTripId ? { tripId: targetTripId } : {}),
         createdAt: nowIso,
         updatedAt: nowIso,
       },
@@ -2258,30 +2304,97 @@ function AppContent() {
     mirrorSavedPlacesToUserDoc(userProfile?.id, next);
     setSavedPlaces(next);
     persistSavedPlaceToFirestore(newPlace, ownerId);
+
+    if (targetTripId) {
+      setTrips((prevTrips) => {
+        const nextTrips = prevTrips.map((t) => {
+          if (t.id !== targetTripId) return t;
+          const existingTripPlaces = Array.isArray(t.savedPlaces) ? t.savedPlaces : [];
+          const nextDeletedIds = Array.isArray(t.deletedPlaceIds)
+            ? t.deletedPlaceIds.filter((delId) => delId !== newPlace.id)
+            : undefined;
+          const updatedTrip: Trip = stripUndefinedDeep({
+            ...t,
+            savedPlaces: [newPlace, ...existingTripPlaces.filter((p) => p.id !== newPlace.id)],
+            ...(nextDeletedIds ? { deletedPlaceIds: nextDeletedIds } : {}),
+            updatedAt: nowIso,
+          });
+          persistTripToFirestore(updatedTrip);
+          return updatedTrip;
+        });
+        saveCachedTripsForUser(userProfile?.id, nextTrips);
+        return nextTrips;
+      });
+    }
   };
 
   const handleEditSavedPlace = (id: string, updated: Partial<SavedPlace>) => {
     const ownerId = userProfile?.id || 'guest';
     const nowIso = new Date().toISOString();
-    let updatedPlace: SavedPlace | null = null;
-    const next = savedPlacesRef.current.map((p) => {
-      if (p.id !== id) return p;
-      updatedPlace = sanitizeSavedPlaceForFirestore(
-        { ...p, ...updated, id, updatedAt: nowIso },
-        p.ownerId || ownerId
-      );
-      return updatedPlace;
-    });
-    saveCachedSavedPlacesForUser(userProfile?.id, next);
-    mirrorSavedPlacesToUserDoc(userProfile?.id, next);
-    setSavedPlaces(next);
+    const existingPlace = effectiveSavedPlacesRef.current.find((p) => p.id === id);
+    if (!existingPlace) return;
 
-    if (updatedPlace) {
-      persistSavedPlaceToFirestore(updatedPlace, (updatedPlace as SavedPlace).ownerId || ownerId);
+    const preservedOwnerId = existingPlace.ownerId || ownerId;
+    const nextCity = (updated.cityName ?? existingPlace.cityName ?? '').trim().toLowerCase();
+    const activeDest = (activeTrip?.destination || '').trim().toLowerCase();
+    const isActiveTripMatch = Boolean(
+      activeTrip &&
+        ((Array.isArray(activeTrip.savedPlaces) && activeTrip.savedPlaces.some((p) => p.id === id)) ||
+          (activeDest && nextCity === activeDest))
+    );
+    const targetTripId = updated.tripId || existingPlace.tripId || (isActiveTripMatch ? activeTrip?.id : undefined);
+
+    const updatedPlace = sanitizeSavedPlaceForFirestore(
+      {
+        ...existingPlace,
+        ...updated,
+        id,
+        ownerId: preservedOwnerId,
+        ...(targetTripId ? { tripId: targetTripId } : {}),
+        updatedAt: nowIso,
+      },
+      preservedOwnerId
+    );
+
+    const isInUserPlaces = savedPlacesRef.current.some((p) => p.id === id);
+    if (isInUserPlaces) {
+      const next = savedPlacesRef.current.map((p) => (p.id === id ? updatedPlace : p));
+      saveCachedSavedPlacesForUser(userProfile?.id, next);
+      mirrorSavedPlacesToUserDoc(userProfile?.id, next);
+      setSavedPlaces(next);
     }
+
+    persistSavedPlaceToFirestore(updatedPlace, preservedOwnerId);
+
+    setTrips((prevTrips) => {
+      let anyUpdated = false;
+      const nextTrips = prevTrips.map((t) => {
+        const hasPlaceInTrip = Array.isArray(t.savedPlaces) && t.savedPlaces.some((p) => p.id === id);
+        if (t.id !== targetTripId && !hasPlaceInTrip) return t;
+        anyUpdated = true;
+        const existingTripPlaces = Array.isArray(t.savedPlaces) ? t.savedPlaces : [];
+        const nextTripPlaces = hasPlaceInTrip
+          ? existingTripPlaces.map((p) => (p.id === id ? updatedPlace : p))
+          : [updatedPlace, ...existingTripPlaces];
+        const updatedTrip: Trip = stripUndefinedDeep({
+          ...t,
+          savedPlaces: nextTripPlaces,
+          updatedAt: nowIso,
+        });
+        persistTripToFirestore(updatedTrip);
+        return updatedTrip;
+      });
+      if (anyUpdated) {
+        saveCachedTripsForUser(userProfile?.id, nextTrips);
+      }
+      return anyUpdated ? nextTrips : prevTrips;
+    });
   };
 
   const handleDeleteSavedPlace = (id: string) => {
+    const nowIso = new Date().toISOString();
+    const existingPlace = effectiveSavedPlacesRef.current.find((p) => p.id === id);
+
     deletedPlaceIdsRef.current.add(id);
     persistIdSet('tripmate_deleted_place_ids', deletedPlaceIdsRef.current);
     pendingPlaceSyncIdsRef.current.delete(id);
@@ -2294,6 +2407,32 @@ function AppContent() {
 
     deleteDoc(doc(db, 'saved_places', id)).catch((err) => {
       handleFirestoreError(err, OperationType.DELETE, `saved_places/${id}`);
+    });
+
+    setTrips((prevTrips) => {
+      let anyUpdated = false;
+      const nextTrips = prevTrips.map((t) => {
+        const hasPlaceInTrip = Array.isArray(t.savedPlaces) && t.savedPlaces.some((p) => p.id === id);
+        if (t.id !== existingPlace?.tripId && !hasPlaceInTrip) return t;
+        anyUpdated = true;
+        const nextTripPlaces = Array.isArray(t.savedPlaces)
+          ? t.savedPlaces.filter((p) => p.id !== id)
+          : [];
+        const prevDeleted = Array.isArray(t.deletedPlaceIds) ? t.deletedPlaceIds : [];
+        const nextDeleted = Array.from(new Set([...prevDeleted, id])).slice(-200);
+        const updatedTrip: Trip = stripUndefinedDeep({
+          ...t,
+          savedPlaces: nextTripPlaces,
+          deletedPlaceIds: nextDeleted,
+          updatedAt: nowIso,
+        });
+        persistTripToFirestore(updatedTrip);
+        return updatedTrip;
+      });
+      if (anyUpdated) {
+        saveCachedTripsForUser(userProfile?.id, nextTrips);
+      }
+      return anyUpdated ? nextTrips : prevTrips;
     });
   };
 
@@ -2619,7 +2758,7 @@ function AppContent() {
           {activeTab === 'itinerary' && (
             <ItineraryView
               trip={activeTrip}
-              savedPlaces={savedPlaces}
+              savedPlaces={effectiveSavedPlaces}
               onAddActivity={handleAddActivity}
               onEditActivity={handleEditActivity}
               onToggleActivityCheck={handleToggleActivityCheck}
@@ -2642,7 +2781,7 @@ function AppContent() {
 
           {activeTab === 'places' && (
             <SavedPlacesView
-              savedPlaces={savedPlaces}
+              savedPlaces={effectiveSavedPlaces}
               activeTrip={activeTrip}
               trips={trips}
               onAddPlace={handleAddSavedPlace}
@@ -2762,7 +2901,7 @@ function AppContent() {
           }}
           onApplyGeneratedItinerary={handleApplyGeneratedItinerary}
           targetTrip={aiTargetTrip || activeTrip}
-          savedPlaces={savedPlaces}
+          savedPlaces={effectiveSavedPlaces}
           initialDestination={aiTargetTrip ? aiTargetTrip.destination : activeTrip.destination}
           initialDurationDays={aiTargetTrip ? aiTargetTrip.days.length : (activeTrip.days?.length || 3)}
           initialBudget={aiTargetTrip ? aiTargetTrip.budgetTotal : activeTrip.budgetTotal}

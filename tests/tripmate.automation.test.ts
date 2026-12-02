@@ -61,6 +61,7 @@ import {
   sanitizeSavedPlaceForFirestore,
   mergeSavedPlacesWithRemote,
   mergeSavedPlaceSources,
+  mergeAccessibleTripSavedPlaces,
 } from '../src/utils/savedPlacesPersistence';
 import {
   getActiveTripStorageKey,
@@ -3161,8 +3162,149 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(appSrc.includes('mergeTripListsPreservingOrder'));
     assert.ok(authCtxSrc.includes("localStorage.getItem('tripmate_user_profile')"));
     assert.ok(placesViewSrc.includes('prevActiveTripIdRef'));
+    assert.ok(!placesViewSrc.includes('Edit3'));
+    assert.ok(placesViewSrc.includes('onClick={() => handleOpenEdit(place)}'));
+    assert.ok(placesViewSrc.includes('e.stopPropagation()'));
+  });
+
+  test('TC-SHARED-PLACES-01: Địa điểm thêm/sửa/xóa bởi 1 thành viên đồng bộ real-time cho các thành viên khác cùng chuyến đi nhưng cách ly với người ngoài', () => {
+    const memberA = {
+      id: 'user-a',
+      displayName: 'Minh Anh',
+      email: 'a@example.com',
+      avatar: '',
+      createdAt: '2026-12-01T00:00:00Z',
+    };
+    const memberB = {
+      id: 'user-b',
+      displayName: 'Hoàng Nam',
+      email: 'b@example.com',
+      avatar: '',
+      createdAt: '2026-12-01T00:00:00Z',
+    };
+    const outsider = {
+      id: 'user-c',
+      displayName: 'Người ngoài',
+      email: 'c@example.com',
+      avatar: '',
+      createdAt: '2026-12-01T00:00:00Z',
+    };
+
+    const placeAddedByA: SavedPlace = sanitizeSavedPlaceForFirestore(
+      {
+        id: 'place-shared-1',
+        ownerId: memberA.id,
+        ownerName: memberA.displayName,
+        tripId: 'trip-shared-dalat',
+        cityName: 'Đà Lạt',
+        name: 'Tiệm Cà Phê Hoàng Hôn',
+        category: 'food',
+        rating: 5,
+        createdAt: '2026-12-02T10:00:00.000Z',
+        updatedAt: '2026-12-02T10:00:00.000Z',
+      },
+      memberA.id
+    );
+    assert.equal(placeAddedByA.tripId, 'trip-shared-dalat');
+    assert.equal(placeAddedByA.ownerName, 'Minh Anh');
+
+    const sharedTrip: Trip = {
+      id: 'trip-shared-dalat',
+      title: 'Đà Lạt Nhóm Bạn',
+      destination: 'Đà Lạt',
+      country: 'Vietnam',
+      startDate: '2026-12-20',
+      endDate: '2026-12-23',
+      coverImage: '',
+      budgetTotal: 8000000,
+      currency: 'VND',
+      creatorId: memberA.id,
+      memberUids: [memberA.id, memberB.id],
+      members: [
+        { id: 'm1', uid: memberA.id, name: memberA.displayName, avatar: '', invitationStatus: 'accepted' },
+        { id: 'm2', uid: memberB.id, name: memberB.displayName, avatar: '', invitationStatus: 'accepted' },
+      ],
+      days: [],
+      expenses: [],
+      packingList: [],
+      documents: [],
+      savedPlaces: [placeAddedByA],
+      updatedAt: '2026-12-02T10:00:00.000Z',
+    };
+
+    // 1. Member B (who has empty personal savedPlaces) sees Member A's shared place via accessible trips
+    const memberBTrips = filterTripsForUser([sharedTrip], memberB);
+    assert.equal(memberBTrips.length, 1);
+    const memberBPlaces = mergeAccessibleTripSavedPlaces({
+      userPlaces: [],
+      trips: memberBTrips,
+      localDeletedPlaceIds: new Set(),
+    });
+    assert.equal(memberBPlaces.length, 1);
+    assert.equal(memberBPlaces[0].name, 'Tiệm Cà Phê Hoàng Hôn');
+    assert.equal(memberBPlaces[0].ownerName, 'Minh Anh');
+
+    // 2. Outsider cannot access sharedTrip, so outsider does NOT see Member A's place
+    const outsiderTrips = filterTripsForUser([sharedTrip], outsider);
+    assert.equal(outsiderTrips.length, 0);
+    const outsiderPlaces = mergeAccessibleTripSavedPlaces({
+      userPlaces: [],
+      trips: outsiderTrips,
+      localDeletedPlaceIds: new Set(),
+    });
+    assert.equal(outsiderPlaces.length, 0);
+
+    // 3. Member B edits the shared place -> newer updatedAt wins for Member A while preserving creator ownerId
+    const editedByB: SavedPlace = {
+      ...placeAddedByA,
+      name: 'Tiệm Cà Phê Hoàng Hôn (Đã chốt 16h)',
+      updatedAt: '2026-12-02T11:30:00.000Z',
+    };
+    const tripAfterBEdit: Trip = {
+      ...sharedTrip,
+      savedPlaces: [editedByB],
+      updatedAt: '2026-12-02T11:30:00.000Z',
+    };
+    const memberAPlacesAfterBEdit = mergeAccessibleTripSavedPlaces({
+      userPlaces: [placeAddedByA],
+      trips: [tripAfterBEdit],
+      localDeletedPlaceIds: new Set(),
+    });
+    assert.equal(memberAPlacesAfterBEdit.length, 1);
+    assert.equal(memberAPlacesAfterBEdit[0].name, 'Tiệm Cà Phê Hoàng Hôn (Đã chốt 16h)');
+    assert.equal(memberAPlacesAfterBEdit[0].ownerId, memberA.id);
+
+    // 4. Member B deletes the shared place -> trip.deletedPlaceIds hides it even from Member A's local userPlaces
+    const tripAfterBDelete: Trip = {
+      ...tripAfterBEdit,
+      savedPlaces: [],
+      deletedPlaceIds: [placeAddedByA.id],
+      updatedAt: '2026-12-02T12:00:00.000Z',
+    };
+    const memberAPlacesAfterBDelete = mergeAccessibleTripSavedPlaces({
+      userPlaces: [placeAddedByA],
+      trips: [tripAfterBDelete],
+      localDeletedPlaceIds: new Set(),
+    });
+    assert.equal(memberAPlacesAfterBDelete.length, 0);
+
+    // 5. Verify wiring in App.tsx, SavedPlacesView.tsx, firebase-blueprint.json & firestore.rules
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const placesViewSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SavedPlacesView.tsx'), 'utf8');
+    const blueprintSrc = fs.readFileSync(path.join(ROOT_DIR, 'firebase-blueprint.json'), 'utf8');
+    const rulesSrc = fs.readFileSync(path.join(ROOT_DIR, 'firestore.rules'), 'utf8');
+
+    assert.ok(appSrc.includes('mergeAccessibleTripSavedPlaces'));
+    assert.ok(appSrc.includes('effectiveSavedPlaces'));
+    assert.ok(appSrc.includes('deletedPlaceIds: nextDeleted'));
+    assert.ok(placesViewSrc.includes('place.ownerName'));
+    assert.ok(blueprintSrc.includes('"savedPlaces": { "type": "array" }'));
+    assert.ok(blueprintSrc.includes('"deletedPlaceIds": { "type": "array" }'));
+    assert.ok(rulesSrc.includes("('tripId' in data)"));
+    assert.ok(rulesSrc.includes("('ownerName' in data)"));
   });
 });
+
 
 
 

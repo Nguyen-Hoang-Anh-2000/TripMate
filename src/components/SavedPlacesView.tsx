@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { SavedPlace, CategoryType, Trip } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import {
-  MapPin, Plus, Search, Edit3, Trash2, CalendarPlus, ExternalLink,
+  MapPin, Plus, Search, Trash2, CalendarPlus, ExternalLink,
   Star, Tag, Building2, Coffee, Camera, Utensils, Hotel, Car, ShoppingBag,
   Sparkles, Filter, X, Check, ChevronDown, Clock, AlertCircle
 } from 'lucide-react';
@@ -510,7 +510,17 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
               return (
                 <div
                   key={place.id}
-                  className="bg-white rounded-2xl border border-slate-200 shadow-2xs hover:shadow-xs transition-all p-4 flex flex-col justify-between space-y-3 group"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleOpenEdit(place)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleOpenEdit(place);
+                    }
+                  }}
+                  aria-label={isVi ? `Chỉnh sửa địa điểm ${place.name}` : `Edit place ${place.name}`}
+                  className="bg-white rounded-2xl border border-slate-200 hover:border-teal-300 shadow-2xs hover:shadow-xs transition-all p-4 flex flex-col justify-between space-y-3 group cursor-pointer text-left"
                 >
                   {/* Header info */}
                   <div className="space-y-2">
@@ -526,6 +536,11 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                         {/^sp-\d+$/i.test(place.id) && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/80">
                             {isVi ? 'Gợi ý mẫu' : 'Sample Pick'}
+                          </span>
+                        )}
+                        {place.ownerName && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/70 truncate max-w-[140px]">
+                            {place.ownerName}
                           </span>
                         )}
                       </div>
@@ -588,6 +603,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                       href={mapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
                       className="p-2 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors text-xs font-semibold flex items-center gap-1 cursor-pointer"
                       title={isVi ? 'Xem trên Google Maps' : 'View on Google Maps'}
                     >
@@ -597,20 +613,13 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                     </a>
 
                     <div className="flex items-center gap-1">
-                      {/* Edit */}
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEdit(place)}
-                        className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-                        title={isVi ? 'Chỉnh sửa' : 'Edit place'}
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-
                       {/* Delete */}
                       <button
                         type="button"
-                        onClick={() => setPlaceToDelete(place)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPlaceToDelete(place);
+                        }}
                         className="p-2 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
                         title={isVi ? 'Xóa địa điểm' : 'Delete place'}
                       >
@@ -620,7 +629,10 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                       {/* Schedule to Itinerary */}
                       <button
                         type="button"
-                        onClick={() => handleOpenSchedule(place)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenSchedule(place);
+                        }}
                         className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-2xs transition-colors flex items-center gap-1 cursor-pointer"
                         title={isVi ? 'Xếp vào lịch trình' : 'Schedule to trip'}
                       >

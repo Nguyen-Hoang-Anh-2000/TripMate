@@ -202,12 +202,16 @@ export interface Trip {
   interests?: string[];
   vaultPin?: VaultPinSecurity;
   notifications?: TripNotification[];
+  savedPlaces?: SavedPlace[];
+  deletedPlaceIds?: string[];
   updatedAt?: string;
 }
 
 export interface SavedPlace {
   id: string;
   ownerId?: string;
+  ownerName?: string;
+  tripId?: string;
   cityName: string; // e.g. "Đà Lạt", "Vũng Tàu", "Đà Nẵng", "Tokyo"
   name: string;
   category: CategoryType;

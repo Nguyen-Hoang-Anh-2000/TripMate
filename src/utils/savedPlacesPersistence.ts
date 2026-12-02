@@ -1,4 +1,4 @@
-import { SavedPlace } from '../types';
+import { SavedPlace, Trip } from '../types';
 import { stripUndefinedDeep } from './firestoreSanitizer';
 
 export const getUserSavedPlacesCacheKey = (userId?: string | null): string | null => {
@@ -17,12 +17,23 @@ export const sanitizeSavedPlaceForFirestore = (
   const safeOwnerId = String(ownerId || place.ownerId || 'guest')
     .replace(/[^a-zA-Z0-9_-]/g, '_')
     .slice(0, 128);
+  const safeTripId = place.tripId
+    ? String(place.tripId)
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 128)
+    : '';
+  const safeOwnerName =
+    place.ownerName !== undefined && String(place.ownerName).trim()
+      ? String(place.ownerName).trim().slice(0, 150)
+      : '';
   const createdIso = String(place.createdAt || new Date().toISOString()).slice(0, 50);
   const updatedIso = String(place.updatedAt || place.createdAt || createdIso).slice(0, 50);
 
   const normalized: SavedPlace = {
     id: safeId || `place-${Date.now()}`,
     ownerId: safeOwnerId || 'guest',
+    ...(safeOwnerName ? { ownerName: safeOwnerName } : {}),
+    ...(safeTripId ? { tripId: safeTripId } : {}),
     cityName: String(place.cityName || '').trim().slice(0, 150) || 'Global',
     name: String(place.name || '').trim().slice(0, 200) || 'Saved Place',
     category: String(place.category || 'sightseeing').trim().slice(0, 50) || 'sightseeing',
@@ -131,4 +142,44 @@ export const mergeSavedPlaceSources = (
     });
   });
   return sortSavedPlaces(Array.from(byId.values()));
+};
+
+/**
+ * Merges the signed-in user's own saved places with places shared across any accessible trips.
+ * Honors both local tombstones and per-trip `deletedPlaceIds` so group additions, edits, and
+ * deletions sync consistently across all participating trip members while preserving trip isolation.
+ */
+export const mergeAccessibleTripSavedPlaces = ({
+  userPlaces,
+  trips,
+  localDeletedPlaceIds,
+  pendingSyncIds = new Set<string>(),
+}: {
+  userPlaces: SavedPlace[];
+  trips: Trip[];
+  localDeletedPlaceIds: Set<string>;
+  pendingSyncIds?: Set<string>;
+}): SavedPlace[] => {
+  const combinedDeleted = new Set<string>(localDeletedPlaceIds);
+  const tripPlaceLists: SavedPlace[][] = [];
+
+  trips.forEach((trip) => {
+    if (!trip?.id) return;
+    if (Array.isArray(trip.deletedPlaceIds)) {
+      trip.deletedPlaceIds.forEach((id) => {
+        if (typeof id === 'string' && id) combinedDeleted.add(id);
+      });
+    }
+    if (Array.isArray(trip.savedPlaces) && trip.savedPlaces.length > 0) {
+      tripPlaceLists.push(
+        trip.savedPlaces.map((p) => (p.tripId ? p : { ...p, tripId: trip.id }))
+      );
+    }
+  });
+
+  return mergeSavedPlaceSources(
+    [userPlaces, ...tripPlaceLists],
+    combinedDeleted,
+    pendingSyncIds
+  );
 };
