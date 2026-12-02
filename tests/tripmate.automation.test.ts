@@ -2483,6 +2483,7 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(appSrc.includes('JoinTripByLinkModal'));
     assert.ok(authSrc.includes('tripmate_pending_share_join'));
     assert.ok(shareModalSrc.includes('buildTripShareUrl'));
+    assert.ok(!shareModalSrc.includes('Tham gia chỉ với 1 lần nhấn link'));
     assert.ok(joinModalSrc.includes('Tham gia chuyến đi'));
     assert.ok(rulesSrc.includes("'shareCode' in data"));
     assert.ok(blueprintSrc.includes('"shareCode"'));

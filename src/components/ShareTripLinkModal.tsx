@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link2, Copy, Check, RefreshCw, X, Users, ShieldCheck } from 'lucide-react';
+import { Link2, Copy, Check, RefreshCw, X, ShieldCheck } from 'lucide-react';
 import { Trip } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { buildTripShareUrl, generateTripShareCode } from '../utils/tripAccessUtils';
@@ -81,20 +81,6 @@ export const ShareTripLinkModal: React.FC<ShareTripLinkModalProps> = ({
         </div>
 
         <div className="p-5 space-y-4">
-          <div className="p-3 bg-teal-50/70 border border-teal-200 rounded-xl text-xs text-teal-950 space-y-1">
-            <div className="font-bold flex items-center gap-1.5 text-teal-800">
-              <Users className="w-3.5 h-3.5" />
-              <span>
-                {isVi ? 'Tham gia chỉ với 1 lần nhấn link' : 'Join with a single link click'}
-              </span>
-            </div>
-            <p className="text-[11px] text-teal-900/90 leading-relaxed">
-              {isVi
-                ? 'Gửi đường dẫn này qua Zalo, Messenger hoặc SMS. Bạn bè mở link và đăng nhập là tham gia ngay, với tiền góp quỹ ban đầu mặc định là 0đ.'
-                : 'Send this link via chat or SMS. Friends who open and sign in can join right away with an initial fund contribution of 0.'}
-            </p>
-          </div>
-
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
               {isVi ? 'Đường dẫn mời tham gia chuyến đi' : 'Trip Invite Link'}
