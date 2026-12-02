@@ -56,6 +56,11 @@ import {
   convertCurrencyWithRate,
   formatExchangeRateText,
 } from '../src/utils/currencyExchangeUtils';
+import {
+  getUserSavedPlacesCacheKey,
+  sanitizeSavedPlaceForFirestore,
+  mergeSavedPlacesWithRemote,
+} from '../src/utils/savedPlacesPersistence';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import type { SavedPlace, Trip, TripInvitation, TripNotification } from '../src/types';
@@ -2576,16 +2581,17 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(tabBarSrc.includes('fixed bottom-0 left-0 right-0'));
   });
 
-  test('TC-AI-PREVIEW-SELECT-01: AIItineraryModal Bước 2 cho phép bỏ chọn hoặc xóa bớt từng hoạt động, đồ đạc, địa điểm & vé trước khi áp dụng', () => {
+  test('TC-AI-PREVIEW-SELECT-01: AIItineraryModal Bước 2 cho phép tick/untick từng hoạt động, đồ đạc, địa điểm & vé trước khi áp dụng và bỏ icon xóa', () => {
     const aiModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AIItineraryModal.tsx'), 'utf8');
     assert.ok(aiModalSrc.includes('excludedActivityIds'));
     assert.ok(aiModalSrc.includes('excludedPackingIds'));
     assert.ok(aiModalSrc.includes('excludedPlaceIds'));
     assert.ok(aiModalSrc.includes('excludedDocumentIds'));
-    assert.ok(aiModalSrc.includes('handleRemoveActivity'));
-    assert.ok(aiModalSrc.includes('handleRemovePackingItem'));
-    assert.ok(aiModalSrc.includes('handleRemoveSavedPlace'));
-    assert.ok(aiModalSrc.includes('handleRemoveDocument'));
+    assert.ok(!aiModalSrc.includes('Trash2'));
+    assert.ok(!aiModalSrc.includes('handleRemoveActivity'));
+    assert.ok(!aiModalSrc.includes('handleRemovePackingItem'));
+    assert.ok(!aiModalSrc.includes('handleRemoveSavedPlace'));
+    assert.ok(!aiModalSrc.includes('handleRemoveDocument'));
     assert.ok(aiModalSrc.includes('handleToggleAllDayActivities'));
     assert.ok(aiModalSrc.includes('handleToggleAllPacking'));
     assert.ok(aiModalSrc.includes('filteredDays'));
@@ -2933,5 +2939,93 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(viteSrc.includes('cleanupOutdatedCaches: true'));
     assert.ok(viteSrc.includes('navigateFallbackDenylist'));
   });
+
+  test('TC-PERSIST-PLACES-01: Địa điểm thêm thủ công và bằng AI được lưu bền vững vào localStorage + Firestore saved_places qua các lần reload', () => {
+    assert.equal(getUserSavedPlacesCacheKey('u123'), 'tripmate_saved_places_u123');
+    assert.equal(getUserSavedPlacesCacheKey(''), null);
+
+    // 1. Sanitization clamps long fields within firestore.rules / firebase-blueprint.json bounds & strips undefined
+    const oversizedPlace: SavedPlace = {
+      id: 'place-gen-123',
+      cityName: 'Đà Lạt '.repeat(40),
+      name: 'Quán Cà Phê '.repeat(40),
+      category: 'food',
+      address: undefined,
+      notes: 'Ghi chú '.repeat(500),
+      rating: 4.9,
+      createdAt: '2026-12-02T00:00:00.000Z',
+    };
+    const sanitized = sanitizeSavedPlaceForFirestore(oversizedPlace, 'usr_abc');
+    assert.equal(sanitized.ownerId, 'usr_abc');
+    assert.ok(sanitized.cityName.length <= 150);
+    assert.ok(sanitized.name.length <= 200);
+    assert.ok((sanitized.notes || '').length <= 2000);
+    assert.equal('address' in sanitized, false);
+
+    // 2. Merge preserves pending local places (e.g. reload before server flush) & filters deleted tombstones
+    const localPending: SavedPlace = {
+      id: 'place-gen-pending',
+      ownerId: 'usr_abc',
+      cityName: 'Đà Lạt',
+      name: 'Tiệm Bánh AI',
+      category: 'food',
+      rating: 4.9,
+      createdAt: '2026-12-02T10:00:00.000Z',
+    };
+    const remoteDeleted: SavedPlace = {
+      id: 'place-deleted-1',
+      ownerId: 'usr_abc',
+      cityName: 'Đà Lạt',
+      name: 'Quán Đã Xóa',
+      category: 'food',
+      createdAt: '2026-12-01T10:00:00.000Z',
+    };
+    const remoteKept: SavedPlace = {
+      id: 'place-remote-1',
+      ownerId: 'usr_abc',
+      cityName: 'Nha Trang',
+      name: 'Tháp Bà Ponagar',
+      category: 'sightseeing',
+      createdAt: '2026-12-01T08:00:00.000Z',
+    };
+
+    const merged = mergeSavedPlacesWithRemote({
+      prevPlaces: [localPending],
+      remotePlaces: [remoteDeleted, remoteKept],
+      deletedPlaceIds: new Set(['place-deleted-1']),
+      pendingSyncIds: new Set(['place-gen-pending']),
+    });
+    assert.equal(merged.length, 2);
+    assert.equal(merged[0].id, 'place-gen-pending');
+    assert.equal(merged[1].id, 'place-remote-1');
+
+    // 3. App.tsx, firebase-blueprint.json & firestore.rules wiring checks
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const blueprintSrc = fs.readFileSync(path.join(ROOT_DIR, 'firebase-blueprint.json'), 'utf8');
+    const rulesSrc = fs.readFileSync(path.join(ROOT_DIR, 'firestore.rules'), 'utf8');
+
+    assert.ok(appSrc.includes('loadCachedSavedPlacesForUser'));
+    assert.ok(appSrc.includes('saveCachedSavedPlacesForUser'));
+    assert.ok(appSrc.includes('persistSavedPlaceToFirestore'));
+    assert.ok(appSrc.includes("collection(db, 'saved_places')"));
+    assert.ok(appSrc.includes('pendingTripSyncIdsRef'));
+    assert.ok(blueprintSrc.includes('"/saved_places/{placeId}"'));
+    assert.ok(rulesSrc.includes('match /saved_places/{placeId}'));
+    assert.ok(rulesSrc.includes('isValidSavedPlace'));
+  });
+
+  test('TC-AUTH-WEBVIEW-01: Phát hiện trình duyệt nội bộ Facebook Messenger / Zalo / WebView và hướng dẫn mở trình duyệt ngoài', () => {
+    const authCtxSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/context/AuthContext.tsx'), 'utf8');
+    const authScreenSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AuthScreen.tsx'), 'utf8');
+    const authModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AuthModal.tsx'), 'utf8');
+
+    assert.ok(authCtxSrc.includes('detectInAppBrowser'));
+    assert.ok(authCtxSrc.includes('FBAN\\/Messenger'));
+    assert.ok(authCtxSrc.includes('disallowed_useragent'));
+    assert.ok(authScreenSrc.includes('inAppBrowserInfo.isInApp'));
+    assert.ok(authScreenSrc.includes('Mở bằng trình duyệt'));
+    assert.ok(authModalSrc.includes('inAppBrowserInfo.isInApp'));
+  });
 });
+
 

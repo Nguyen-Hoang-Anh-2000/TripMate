@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
   Compass, Mail, Phone, User, ArrowRight, Sparkles, CheckCircle2, 
-  Globe, Lock, AlertCircle, ArrowLeft, Eye, EyeOff, Camera
+  Globe, Lock, AlertCircle, ArrowLeft, Eye, EyeOff, Camera, Copy, ExternalLink
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -11,8 +11,9 @@ import { validateImageUploadFile } from '../utils/fileValidationUtils';
 import { validateOptionalPhoneNumber } from '../utils/phoneUtils';
 
 export const AuthScreen: React.FC = () => {
-  const { loginWithGoogle, loginWithEmailAndPhone, googleAuthError, clearGoogleAuthError } = useAuth();
+  const { loginWithGoogle, loginWithEmailAndPhone, googleAuthError, clearGoogleAuthError, inAppBrowserInfo } = useAuth();
   const { lang, setLang, isVi } = useLanguage();
+  const [copiedInAppLink, setCopiedInAppLink] = useState(false);
 
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
   
@@ -235,6 +236,38 @@ export const AuthScreen: React.FC = () => {
               {isVi
                 ? 'Bạn đã mở đường link mời tham gia chuyến đi. Hãy đăng nhập hoặc đăng ký tài khoản để vào nhóm ngay!'
                 : 'You opened a trip invite link. Sign in or create an account to join the trip right away!'}
+            </div>
+          )}
+
+          {/* In-app Browser (Messenger / Facebook / Zalo) Warning Banner */}
+          {inAppBrowserInfo.isInApp && mode === 'login' && (
+            <div className="mb-4 p-3 bg-amber-500/10 border border-amber-400/30 rounded-xl text-amber-200 text-xs space-y-2 leading-relaxed">
+              <div className="flex items-start gap-2">
+                <ExternalLink className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <span>
+                  {isVi
+                    ? `Bạn đang mở từ trình duyệt nội bộ của ${inAppBrowserInfo.appName}. Google chặn đăng nhập tại đây — hãy bấm "⋯" → "Mở bằng trình duyệt" (Chrome / Safari) hoặc đăng nhập bằng Email/SĐT bên dưới.`
+                    : `Opened inside ${inAppBrowserInfo.appName}'s in-app browser, which blocks Google Sign-In. Tap "⋯" → "Open in browser" (Chrome / Safari) or use Email/Phone below.`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(window.location.href);
+                    setCopiedInAppLink(true);
+                    setTimeout(() => setCopiedInAppLink(false), 2500);
+                  } catch {}
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 text-[11px] font-semibold transition-colors cursor-pointer"
+              >
+                <Copy className="w-3 h-3" />
+                <span>
+                  {copiedInAppLink
+                    ? isVi ? 'Đã sao chép link!' : 'Link copied!'
+                    : isVi ? 'Sao chép link để mở Chrome / Safari' : 'Copy link for Chrome / Safari'}
+                </span>
+              </button>
             </div>
           )}
 

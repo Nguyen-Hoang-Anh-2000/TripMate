@@ -87,6 +87,28 @@
         "readAt": { "type": "string", "maxLength": 50 }
       },
       "required": ["id", "type", "tripId", "tripTitle", "title", "message", "actorId", "status"]
+    },
+    "SavedPlace": {
+      "title": "Saved Place",
+      "description": "User bookmarked or AI-generated place saved across sessions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "cityName": { "type": "string", "maxLength": 150 },
+        "name": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 50 },
+        "address": { "type": "string", "maxLength": 300 },
+        "estimatedCost": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "rating": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "source": { "type": "string", "maxLength": 200 },
+        "openTime": { "type": "string", "maxLength": 20 },
+        "closeTime": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "ownerId", "cityName", "name", "category"]
     }
   },
   "firestore": {
@@ -105,6 +127,10 @@
     "/user_notifications/{notificationId}": {
       "schema": "UserNotification",
       "description": "Collection of persistent notifications for trip members including deletion & debt settlements"
+    },
+    "/saved_places/{placeId}": {
+      "schema": "SavedPlace",
+      "description": "Collection of user-saved and AI-generated places"
     }
   }
 }

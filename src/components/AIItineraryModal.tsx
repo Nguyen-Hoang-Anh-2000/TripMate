@@ -11,7 +11,6 @@ import {
   RotateCw,
   Star,
   AlertTriangle,
-  Trash2,
 } from 'lucide-react';
 import { AIItineraryPrompt, Trip, PackingItem, SavedPlace, TravelDocument } from '../types';
 import { useLanguage } from '../context/LanguageContext';
@@ -1186,36 +1185,6 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                 });
               };
 
-              const handleRemoveActivity = (dayNum: number, activityId: string) => {
-                setPreviewResult((prev: any) => {
-                  if (!prev) return prev;
-                  return {
-                    ...prev,
-                    days: (prev.days || []).map((d: any) => {
-                      if (d.dayNumber !== dayNum) return d;
-                      return {
-                        ...d,
-                        activities: (d.activities || []).filter(
-                          (a: any, idx: number) => getActivityId(dayNum, a, idx) !== activityId
-                        ),
-                      };
-                    }),
-                  };
-                });
-                setExcludedActivityIds((prev) => {
-                  if (!prev.has(activityId)) return prev;
-                  const next = new Set(prev);
-                  next.delete(activityId);
-                  return next;
-                });
-                setExpandedActivityIds((prev) => {
-                  if (!prev.has(activityId)) return prev;
-                  const next = new Set(prev);
-                  next.delete(activityId);
-                  return next;
-                });
-              };
-
               const handleToggleAllDayActivities = (dayObj: any) => {
                 const acts = dayObj?.activities || [];
                 if (acts.length === 0) return;
@@ -1234,24 +1203,6 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                 });
               };
 
-              const handleRemovePackingItem = (itemId: string) => {
-                setPreviewResult((prev: any) => {
-                  if (!prev) return prev;
-                  return {
-                    ...prev,
-                    packingItems: (prev.packingItems || []).filter(
-                      (item: any, idx: number) => getPackingId(item, idx) !== itemId
-                    ),
-                  };
-                });
-                setExcludedPackingIds((prev) => {
-                  if (!prev.has(itemId)) return prev;
-                  const next = new Set(prev);
-                  next.delete(itemId);
-                  return next;
-                });
-              };
-
               const handleToggleAllPacking = () => {
                 const items = previewResult.packingItems || [];
                 if (items.length === 0) return;
@@ -1260,48 +1211,12 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                 setExcludedPackingIds(allSelected ? new Set(ids) : new Set());
               };
 
-              const handleRemoveSavedPlace = (placeId: string) => {
-                setPreviewResult((prev: any) => {
-                  if (!prev) return prev;
-                  return {
-                    ...prev,
-                    savedPlaces: (prev.savedPlaces || []).filter(
-                      (place: any, idx: number) => getPlaceId(place, idx) !== placeId
-                    ),
-                  };
-                });
-                setExcludedPlaceIds((prev) => {
-                  if (!prev.has(placeId)) return prev;
-                  const next = new Set(prev);
-                  next.delete(placeId);
-                  return next;
-                });
-              };
-
               const handleToggleAllPlaces = () => {
                 const items = previewResult.savedPlaces || [];
                 if (items.length === 0) return;
                 const ids = items.map((place: any, idx: number) => getPlaceId(place, idx));
                 const allSelected = ids.every((id: string) => !excludedPlaceIds.has(id));
                 setExcludedPlaceIds(allSelected ? new Set(ids) : new Set());
-              };
-
-              const handleRemoveDocument = (docId: string) => {
-                setPreviewResult((prev: any) => {
-                  if (!prev) return prev;
-                  return {
-                    ...prev,
-                    documents: (prev.documents || []).filter(
-                      (doc: any, idx: number) => getDocumentId(doc, idx) !== docId
-                    ),
-                  };
-                });
-                setExcludedDocumentIds((prev) => {
-                  if (!prev.has(docId)) return prev;
-                  const next = new Set(prev);
-                  next.delete(docId);
-                  return next;
-                });
               };
 
               const handleToggleAllDocuments = () => {
@@ -1534,15 +1449,6 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                                           )}
                                         </button>
 
-                                        <button
-                                          type="button"
-                                          onClick={() => handleRemoveActivity(selectedDay.dayNumber, activityKey)}
-                                          title={isVi ? 'Xóa hoạt động này' : 'Remove this activity'}
-                                          aria-label={isVi ? 'Xóa hoạt động' : 'Remove activity'}
-                                          className="mt-0.5 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
-                                        >
-                                          <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
                                       </li>
                                     );
                                   })}
@@ -1610,20 +1516,9 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                                       {item.name}
                                     </span>
                                   </button>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <span className="text-[11px] text-slate-500">
-                                      {getPackingCategoryDisplay(item.category, isVi)}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleRemovePackingItem(itemId)}
-                                      title={isVi ? 'Xóa món này' : 'Remove item'}
-                                      aria-label={isVi ? 'Xóa món đồ' : 'Remove item'}
-                                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
+                                  <span className="text-[11px] text-slate-500 shrink-0">
+                                    {getPackingCategoryDisplay(item.category, isVi)}
+                                  </span>
                                 </div>
                               );
                             })}
@@ -1689,18 +1584,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                                     {place.name}
                                   </span>
                                 </button>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <span className="text-amber-600 font-medium text-[11px]">★ {place.rating}</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveSavedPlace(placeId)}
-                                    title={isVi ? 'Xóa địa điểm này' : 'Remove place'}
-                                    aria-label={isVi ? 'Xóa địa điểm' : 'Remove place'}
-                                    className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
+                                <span className="text-amber-600 font-medium text-[11px] shrink-0">★ {place.rating}</span>
                               </div>
                               <div className="text-[11px] text-slate-500 truncate pl-6">{place.address}</div>
                               <div className="text-[11px] text-slate-600 line-clamp-2 pl-6">{place.notes}</div>
@@ -1773,22 +1657,11 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                                   </div>
                                 </div>
                               </button>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                {doc.cost ? (
-                                  <div className="font-semibold text-teal-700">
-                                    {formatMoney(doc.cost, targetTrip?.currency || 'USD', lang)}
-                                  </div>
-                                ) : null}
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveDocument(docId)}
-                                  title={isVi ? 'Xóa chứng từ này' : 'Remove document'}
-                                  aria-label={isVi ? 'Xóa chứng từ' : 'Remove document'}
-                                  className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
+                              {doc.cost ? (
+                                <div className="font-semibold text-teal-700 shrink-0">
+                                  {formatMoney(doc.cost, targetTrip?.currency || 'USD', lang)}
+                                </div>
+                              ) : null}
                             </div>
                           );
                         })}

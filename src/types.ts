@@ -206,6 +206,7 @@ export interface Trip {
 
 export interface SavedPlace {
   id: string;
+  ownerId?: string;
   cityName: string; // e.g. "Đà Lạt", "Vũng Tàu", "Đà Nẵng", "Tokyo"
   name: string;
   category: CategoryType;

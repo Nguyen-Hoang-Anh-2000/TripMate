@@ -119,5 +119,36 @@ service cloud.firestore {
         && (!('readAt' in incoming()) || (incoming().readAt is string && incoming().readAt.size() <= 64));
       allow delete: if isValidId(notificationId);
     }
+
+    // 5. Saved Places collection (User manual + AI places)
+    function isValidSavedPlace(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.cityName is string && data.cityName.size() > 0 && data.cityName.size() <= 150
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 50
+        && (!('address' in data) || (data.address is string && data.address.size() <= 300))
+        && (!('estimatedCost' in data) || (data.estimatedCost is number))
+        && (!('currency' in data) || (data.currency is string && data.currency.size() <= 10))
+        && (!('rating' in data) || (data.rating is number))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+        && (!('source' in data) || (data.source is string && data.source.size() <= 200))
+        && (!('openTime' in data) || (data.openTime is string && data.openTime.size() <= 20))
+        && (!('closeTime' in data) || (data.closeTime is string && data.closeTime.size() <= 20))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50));
+    }
+
+    match /saved_places/{placeId} {
+      allow get: if isValidId(placeId);
+      allow list: if true;
+      allow create: if isValidId(placeId)
+        && isValidSavedPlace(incoming())
+        && incoming().id == placeId;
+      allow update: if isValidId(placeId)
+        && isValidSavedPlace(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId;
+      allow delete: if isValidId(placeId);
+    }
   }
 }

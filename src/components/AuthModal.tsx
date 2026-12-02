@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X, Phone, Mail, User, ShieldCheck, KeyRound, Lock, Eye, EyeOff,
-  AlertCircle, CheckCircle2, ArrowLeft, ChevronRight, Sparkles, Camera, Loader2, Globe
+  AlertCircle, CheckCircle2, ArrowLeft, ChevronRight, Sparkles, Camera, Loader2, Globe, ExternalLink
 } from 'lucide-react';
 import { useAuth, RFC_EMAIL_REGEX } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -21,6 +21,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const {
     loginWithGoogle,
     loginWithEmailAndPhone,
+    inAppBrowserInfo,
     googleAuthError,
     clearGoogleAuthError,
     updateUserAvatar,
@@ -631,6 +632,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                   {/* Google Sign In */}
                   {guestMode === 'login' && (
                     <>
+                      {inAppBrowserInfo.isInApp && (
+                        <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-start gap-2">
+                          <ExternalLink className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                          <span>
+                            {isVi
+                              ? `Trình duyệt trong ${inAppBrowserInfo.appName} chặn đăng nhập Google. Vui lòng bấm "⋯" → "Mở bằng trình duyệt" (Chrome / Safari) hoặc đăng nhập Email/SĐT.`
+                              : `${inAppBrowserInfo.appName}'s in-app browser blocks Google Sign-In. Tap "⋯" → "Open in browser" (Chrome / Safari) or use Email/Phone.`}
+                          </span>
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={async () => {

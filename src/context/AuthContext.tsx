@@ -26,6 +26,44 @@ import { applyAcceptedInvitationToMembers, applyDeclinedInvitationToTripData } f
 
 const GOOGLE_REDIRECT_PENDING_KEY = 'tripmate_google_redirect_pending';
 
+export interface InAppBrowserInfo {
+  isInApp: boolean;
+  appName: 'Messenger' | 'Facebook' | 'Instagram' | 'Zalo' | 'TikTok' | 'Line' | 'In-App Browser' | null;
+}
+
+export const detectInAppBrowser = (userAgentInput?: string): InAppBrowserInfo => {
+  const ua =
+    userAgentInput !== undefined
+      ? userAgentInput
+      : typeof navigator !== 'undefined'
+      ? navigator.userAgent || ''
+      : '';
+  if (!ua) return { isInApp: false, appName: null };
+
+  if (/Messenger|FBAN\/Messenger/i.test(ua)) {
+    return { isInApp: true, appName: 'Messenger' };
+  }
+  if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) {
+    return { isInApp: true, appName: 'Facebook' };
+  }
+  if (/Instagram/i.test(ua)) {
+    return { isInApp: true, appName: 'Instagram' };
+  }
+  if (/Zalo/i.test(ua)) {
+    return { isInApp: true, appName: 'Zalo' };
+  }
+  if (/TikTok|musical_ly|BytedanceWebview/i.test(ua)) {
+    return { isInApp: true, appName: 'TikTok' };
+  }
+  if (/Line\//i.test(ua)) {
+    return { isInApp: true, appName: 'Line' };
+  }
+  if (/;\s*wv\)/i.test(ua)) {
+    return { isInApp: true, appName: 'In-App Browser' };
+  }
+  return { isInApp: false, appName: null };
+};
+
 const isRunningInIframe = (): boolean => {
   try {
     return typeof window !== 'undefined' && window.self !== window.top;
@@ -131,6 +169,7 @@ interface AuthContextType {
   currentUser: User | null;
   userProfile: UserProfile | null;
   isLoading: boolean;
+  inAppBrowserInfo: InAppBrowserInfo;
   googleAuthError: string | null;
   clearGoogleAuthError: () => void;
   loginWithGoogle: () => Promise<{ success: boolean; message?: string }>;
@@ -161,6 +200,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const inAppBrowserInfo = React.useMemo(() => detectInAppBrowser(), []);
   const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
   const [invitations, setInvitations] = useState<TripInvitation[]>([]);
   const [userNotifications, setUserNotifications] = useState<UserTripNotification[]>([]);
@@ -457,7 +497,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const loginWithGoogle = async (): Promise<{ success: boolean; message?: string }> => {
     const vi = isViLang();
     const inIframe = isRunningInIframe();
+    const inAppInfo = detectInAppBrowser();
     setGoogleAuthError(null);
+
+    if (inAppInfo.isInApp) {
+      const appLabel = inAppInfo.appName || 'In-App Browser';
+      const msg = vi
+        ? `Bạn đang mở TripMate trong trình duyệt nội bộ của ${appLabel}. Google chặn đăng nhập trong WebView (lỗi disallowed_useragent / chặn Pop-up). Hãy bấm dấu "⋯" → "Mở bằng trình duyệt" (Chrome / Safari), hoặc đăng nhập bằng Email/SĐT bên dưới.`
+        : `You opened TripMate inside ${appLabel}'s in-app browser. Google blocks sign-in inside embedded WebViews (disallowed_useragent / blocked pop-up). Tap "⋯" → "Open in browser" (Chrome / Safari), or sign in with Email/Phone below.`;
+      setGoogleAuthError(msg);
+      return { success: false, message: msg };
+    }
 
     try {
       const res = await signInWithPopup(auth, googleProvider);
@@ -1222,6 +1272,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         currentUser,
         userProfile,
         isLoading,
+        inAppBrowserInfo,
         googleAuthError,
         clearGoogleAuthError,
         loginWithGoogle,
