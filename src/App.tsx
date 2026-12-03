@@ -2506,8 +2506,8 @@ function AppContent() {
   }
 
   const tabs = [
-    { id: 'itinerary', label: t('tab.itinerary'), icon: <Compass className="w-4 h-4" /> },
     { id: 'expenses', label: t('tab.expenses'), icon: <CreditCard className="w-4 h-4" /> },
+    { id: 'itinerary', label: t('tab.itinerary'), icon: <Compass className="w-4 h-4" /> },
     { id: 'map', label: t('tab.map'), icon: <MapIcon className="w-4 h-4" /> },
     { id: 'places', label: t('tab.places'), mobileLabel: isVi ? 'Địa điểm' : 'Places', icon: <BookmarkCheck className="w-4 h-4" /> },
     { id: 'vault', label: t('tab.vault'), mobileLabel: isVi ? 'Vé' : 'Vault', icon: <ShieldCheck className="w-4 h-4" /> },

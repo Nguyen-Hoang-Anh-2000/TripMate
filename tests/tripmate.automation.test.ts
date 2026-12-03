@@ -1529,6 +1529,12 @@ describe('UI Regression & Security Rules Verification', () => {
     assert.ok(expenseView.includes('computeExpenseFundSettlements'));
     assert.ok(expenseView.includes("'percent'"));
     assert.ok(expenseView.includes('img.vietqr.io'));
+    assert.ok(!expenseView.includes('max-w-[140px] text-[11px] font-semibold text-slate-700'));
+    assert.ok(expenseView.includes('Người giữ quỹ:'));
+    const addExpBtnIdx = expenseView.indexOf("<span>{isVi ? 'Thêm' : 'Add'}</span>");
+    const scanRecBtnIdx = expenseView.indexOf("<span>{isVi ? 'Quét' : 'Scan'}</span>");
+    const fxBtnIdx = expenseView.indexOf("<span>{isVi ? 'Tỷ giá' : 'FX'}</span>");
+    assert.ok(addExpBtnIdx !== -1 && scanRecBtnIdx !== -1 && fxBtnIdx !== -1 && addExpBtnIdx < scanRecBtnIdx && scanRecBtnIdx < fxBtnIdx);
   });
 });
 
@@ -2033,6 +2039,9 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     // 6. Banner "AI" label, Weather badge without "AccuWeather", and Mobile Bottom Nav swapping places <-> vault
     assert.ok(appSrc.includes("mobileMoreTabIds={['vault', 'packing']}"));
     assert.ok(appSrc.includes("mobileLabel: isVi ? 'Địa điểm' : 'Places'"));
+    const expensesTabIdx = appSrc.indexOf("{ id: 'expenses', label: t('tab.expenses')");
+    const itineraryTabIdx = appSrc.indexOf("{ id: 'itinerary', label: t('tab.itinerary')");
+    assert.ok(expensesTabIdx !== -1 && itineraryTabIdx !== -1 && expensesTabIdx < itineraryTabIdx);
     assert.ok(appSrc.includes('<span className="text-[11px] font-bold tracking-wide text-white whitespace-nowrap">\n                  AI\n                </span>'));
     const weatherSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/RealtimeWeatherBadge.tsx'), 'utf8');
     assert.ok(!weatherSrc.includes('AccuWeather'));
@@ -3298,6 +3307,8 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(appSrc.includes('effectiveSavedPlaces'));
     assert.ok(appSrc.includes('deletedPlaceIds: nextDeleted'));
     assert.ok(placesViewSrc.includes('place.ownerName'));
+    assert.ok(placesViewSrc.includes('Link'));
+    assert.ok(!placesViewSrc.includes('Nguồn giới thiệu'));
     assert.ok(blueprintSrc.includes('"savedPlaces": { "type": "array" }'));
     assert.ok(blueprintSrc.includes('"deletedPlaceIds": { "type": "array" }'));
     assert.ok(rulesSrc.includes("('tripId' in data)"));

@@ -134,7 +134,7 @@ service cloud.firestore {
         && (!('currency' in data) || (data.currency is string && data.currency.size() <= 10))
         && (!('rating' in data) || (data.rating is number))
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
-        && (!('source' in data) || (data.source is string && data.source.size() <= 200))
+        && (!('source' in data) || (data.source is string && data.source.size() <= 1000))
         && (!('openTime' in data) || (data.openTime is string && data.openTime.size() <= 20))
         && (!('closeTime' in data) || (data.closeTime is string && data.closeTime.size() <= 20))
         && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50))

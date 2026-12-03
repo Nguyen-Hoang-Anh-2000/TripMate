@@ -1536,30 +1536,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setShowQuickFxConverter((prev) => !prev)}
-                className={`px-3 py-2.5 border font-semibold text-xs sm:text-sm rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
-                  showQuickFxConverter
-                    ? 'bg-teal-50 border-teal-300 text-teal-800'
-                    : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-                }`}
-                title={isVi ? 'Công cụ quy đổi ngoại tệ nhanh' : 'Quick Currency Converter'}
-              >
-                <ArrowLeftRight className="w-4 h-4 text-teal-600" />
-                <span>{isVi ? 'Quy đổi' : 'FX'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsReceiptScannerOpen(true)}
-                className="flex-1 sm:flex-initial px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs sm:text-sm rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Camera className="w-4 h-4 text-slate-500" />
-                <span>{isVi ? 'Quét hóa đơn' : 'Scan Receipt'}</span>
-              </button>
-
+            <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => {
@@ -1579,10 +1556,35 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   setAddFormError(null);
                   setShowExpenseForm(true);
                 }}
-                className="flex-1 sm:flex-initial px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer shrink-0"
+                className="px-3 sm:px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+                title={isVi ? 'Thêm chi tiêu' : 'Add Expense'}
               >
-                <Plus className="w-4 h-4" />
-                <span>{isVi ? 'Thêm chi tiêu' : 'Add Expense'}</span>
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>{isVi ? 'Thêm' : 'Add'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsReceiptScannerOpen(true)}
+                className="px-3 sm:px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs sm:text-sm rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                title={isVi ? 'Quét hóa đơn AI' : 'Scan Receipt'}
+              >
+                <Camera className="w-4 h-4 text-slate-500 shrink-0" />
+                <span>{isVi ? 'Quét' : 'Scan'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowQuickFxConverter((prev) => !prev)}
+                className={`px-3 py-2.5 border font-semibold text-xs sm:text-sm rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  showQuickFxConverter
+                    ? 'bg-teal-50 border-teal-300 text-teal-800'
+                    : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+                title={isVi ? 'Công cụ quy đổi tỷ giá nhanh' : 'Quick Currency Converter'}
+              >
+                <ArrowLeftRight className="w-4 h-4 text-teal-600 shrink-0" />
+                <span>{isVi ? 'Tỷ giá' : 'FX'}</span>
               </button>
             </div>
           </div>
@@ -1865,25 +1867,30 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   <strong className="text-slate-700">{formatMoney(totalContributed, trip.currency, lang)}</strong>
                 </span>
               </div>
-              <div className="flex items-end justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className={`text-xl sm:text-2xl font-extrabold leading-tight ${
                   fundRemaining >= 0 ? 'text-emerald-700' : 'text-rose-700'
                 }`}>
                   {formatMoney(fundRemaining, trip.currency, lang)}
                 </span>
                 {onSetFundHolder && trip.members.length > 0 && (
-                  <select
-                    value={fundHolderId}
-                    onChange={(e) => onSetFundHolder(e.target.value)}
-                    className="max-w-[140px] text-[11px] font-semibold text-slate-700 bg-white/90 border border-slate-200 rounded-lg px-2 py-1 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-teal-500 truncate"
-                    title={isVi ? 'Người giữ quỹ' : 'Treasurer'}
-                  >
-                    {trip.members.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {isVi ? `Giữ quỹ: ${m.name}` : `Treasurer: ${m.name}`}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-1.5 max-w-full">
+                    <span className="text-[11px] font-semibold text-slate-600 shrink-0">
+                      {isVi ? 'Giữ quỹ:' : 'Treasurer:'}
+                    </span>
+                    <select
+                      value={fundHolderId}
+                      onChange={(e) => onSetFundHolder(e.target.value)}
+                      className="max-w-full text-[11px] font-bold text-slate-800 bg-white/90 border border-slate-200 rounded-lg px-2 py-1 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-teal-500"
+                      title={isVi ? `Người giữ quỹ: ${fundHolder?.name || ''}` : `Treasurer: ${fundHolder?.name || ''}`}
+                    >
+                      {trip.members.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 )}
               </div>
             </div>
@@ -2018,7 +2025,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                           )}
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-bold text-xs sm:text-sm text-slate-900 truncate">{member.name}</span>
+                              <span className="font-bold text-xs sm:text-sm text-slate-900 break-words">{member.name}</span>
                               {isTreasurer && (
                                 <span className="text-[10px] font-bold text-blue-700 bg-blue-100/90 px-1.5 py-0.2 rounded-full shrink-0 flex items-center gap-0.5">
                                   <ShieldCheck className="w-3 h-3" />

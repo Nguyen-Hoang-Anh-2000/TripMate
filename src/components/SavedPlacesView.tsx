@@ -4,7 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import {
   MapPin, Plus, Search, Trash2, CalendarPlus, ExternalLink,
   Star, Tag, Building2, Coffee, Camera, Utensils, Hotel, Car, ShoppingBag,
-  Sparkles, Filter, X, Check, ChevronDown, Clock, AlertCircle
+  Sparkles, Filter, X, Check, ChevronDown, Clock, AlertCircle, Link2
 } from 'lucide-react';
 import { formatMoney } from '../utils/formatCurrency';
 
@@ -175,7 +175,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
     setFormOpenTime('08:00');
     setFormCloseTime('22:00');
     setFormNotes('');
-    setFormSource(isVi ? 'Bạn bè mách' : 'Friend recommendation');
+    setFormSource('');
     setIsAddModalOpen(true);
   };
 
@@ -567,12 +567,32 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                       )}
                     </div>
 
-                    {/* Notes / Tips (Ai mách) */}
+                    {/* Link (if URL saved in source) */}
+                    {place.source && /^https?:\/\//i.test(place.source.trim()) && (
+                      <a
+                        href={place.source.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1.5 rounded-xl bg-teal-50/80 hover:bg-teal-100/80 border border-teal-200/70 text-[11px] font-semibold text-teal-800 transition-colors"
+                        title={place.source.trim()}
+                      >
+                        <Link2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                        <span className="truncate">{place.source.trim()}</span>
+                        <ExternalLink className="w-3 h-3 text-teal-600 shrink-0" />
+                      </a>
+                    )}
+
+                    {/* Notes / Tips */}
                     {place.notes && (
                       <div className="bg-amber-50/70 border border-amber-200/60 rounded-xl p-2.5 text-xs text-amber-900">
                         <div className="font-semibold text-[11px] flex items-center gap-1 text-amber-800 mb-0.5">
                           <Sparkles className="w-3 h-3 text-amber-600" />
-                          <span>{place.source || (isVi ? 'Ghi chú / Mách nước' : 'Tips & Notes')}</span>
+                          <span>
+                            {place.source && !/^https?:\/\//i.test(place.source.trim())
+                              ? place.source
+                              : (isVi ? 'Ghi chú / Mách nước' : 'Tips & Notes')}
+                          </span>
                         </div>
                         <p className="text-slate-700 line-clamp-3 italic">{place.notes}</p>
                       </div>
@@ -839,14 +859,15 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                   </div>
                 </div>
 
-                {/* Source (Ai mách) */}
+                {/* Link */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {isVi ? 'Nguồn giới thiệu' : 'Source'}
+                    Link
                   </label>
                   <input
-                    type="text"
-                    placeholder={isVi ? 'VD: Bạn bè giới thiệu, TikTok...' : 'e.g. Friend tip, Blog...'}
+                    type="url"
+                    inputMode="url"
+                    placeholder={isVi ? 'VD: https://tiktok.com/... hoặc link bài viết' : 'e.g. https://...'}
                     value={formSource}
                     onChange={(e) => setFormSource(e.target.value)}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500 bg-white"

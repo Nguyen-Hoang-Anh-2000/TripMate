@@ -108,7 +108,7 @@
         "currency": { "type": "string", "maxLength": 10 },
         "rating": { "type": "number" },
         "notes": { "type": "string", "maxLength": 2000 },
-        "source": { "type": "string", "maxLength": 200 },
+        "source": { "type": "string", "maxLength": 1000 },
         "openTime": { "type": "string", "maxLength": 20 },
         "closeTime": { "type": "string", "maxLength": 20 },
         "createdAt": { "type": "string", "maxLength": 50 },

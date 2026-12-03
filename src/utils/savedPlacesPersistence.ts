@@ -53,7 +53,7 @@ export const sanitizeSavedPlaceForFirestore = (
       ? { notes: String(place.notes).trim().slice(0, 2000) }
       : {}),
     ...(place.source !== undefined && String(place.source).trim()
-      ? { source: String(place.source).trim().slice(0, 200) }
+      ? { source: String(place.source).trim().slice(0, 1000) }
       : {}),
     ...(place.openTime !== undefined && String(place.openTime).trim()
       ? { openTime: String(place.openTime).trim().slice(0, 20) }
