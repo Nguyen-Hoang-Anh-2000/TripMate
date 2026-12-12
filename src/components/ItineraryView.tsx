@@ -11,7 +11,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { ThemeEmptyScene } from './ThemeIllustrations';
 import { formatMoney } from '../utils/formatCurrency';
-import { getLocalDateString } from '../utils/dateUtils';
+import { getLocalDateString, parseLocalDateInput } from '../utils/dateUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
 import { CategoryConfig, getSavedCategories, CategorySettingsModal } from './CategorySettingsModal';
 import { SwipeableTabBar } from './SwipeableTabBar';
@@ -94,7 +94,7 @@ export const formatToDDMMYYYY = (dateStr?: string, dayNumber: number = 1, tripSt
       return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
     }
 
-    const p = new Date(dateStr);
+    const p = parseLocalDateInput(dateStr);
     if (!isNaN(p.getTime())) {
       const dd = String(p.getDate()).padStart(2, '0');
       const mm = String(p.getMonth() + 1).padStart(2, '0');
@@ -1535,7 +1535,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
           <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
             
-            <div className="px-5 py-3.5 bg-teal-600 text-white flex items-center justify-between">
+            <div className="px-5 py-3.5 tm-modal-header flex items-center justify-between">
               <div>
                 <h3 className="font-display font-bold text-sm sm:text-base">
                   {isVi ? 'Thêm hoạt động' : 'Add Activity'}
@@ -1543,7 +1543,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
               </div>
               <button
                 onClick={() => setIsAddModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
+                className="p-1.5 rounded-xl hover:bg-white/15 opacity-85 hover:opacity-100 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

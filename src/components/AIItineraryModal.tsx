@@ -501,6 +501,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
       if (selectedTabs.includes('itinerary')) {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 15500);
+        let deadlineTimeoutId: ReturnType<typeof setTimeout> | null = null;
         try {
           const fetchPromise = fetch('/api/gemini/generate-itinerary', {
             method: 'POST',
@@ -522,12 +523,12 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
             }),
           });
 
-          const hardDeadlinePromise = new Promise<null>((resolve) =>
-            setTimeout(() => {
+          const hardDeadlinePromise = new Promise<null>((resolve) => {
+            deadlineTimeoutId = setTimeout(() => {
               controller.abort();
               resolve(null);
-            }, 16000)
-          );
+            }, 16000);
+          });
 
           const res = await Promise.race([fetchPromise, hardDeadlinePromise]);
           const data = res ? await res.json().catch(() => null) : null;
@@ -549,6 +550,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
           console.warn('Backend itinerary call timeout/fallback:', apiErr);
         } finally {
           clearTimeout(timeoutId);
+          if (deadlineTimeoutId !== null) clearTimeout(deadlineTimeoutId);
         }
 
         // Offline/Client Resilient Fallback: prioritize Saved Places + fill shortage (only if allowAutoGenerate is true)

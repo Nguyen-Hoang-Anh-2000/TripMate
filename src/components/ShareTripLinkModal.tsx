@@ -22,12 +22,21 @@ export const ShareTripLinkModal: React.FC<ShareTripLinkModalProps> = ({
   const [regeneratedNotice, setRegeneratedNotice] = useState(false);
 
   const shareCode = trip.shareCode || '';
+  const copiedTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rotatedTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (isOpen && trip?.id && !trip.shareCode) {
       onUpdateTrip(trip.id, { shareCode: generateTripShareCode() });
     }
   }, [isOpen, trip?.id, trip?.shareCode]);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+      if (rotatedTimerRef.current) clearTimeout(rotatedTimerRef.current);
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -45,7 +54,8 @@ export const ShareTripLinkModal: React.FC<ShareTripLinkModalProps> = ({
       // Fallback ignored if clipboard blocked
     }
     setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = setTimeout(() => setCopied(false), 2500);
   };
 
   const handleRotateLink = () => {
@@ -53,28 +63,29 @@ export const ShareTripLinkModal: React.FC<ShareTripLinkModalProps> = ({
     onUpdateTrip(trip.id, { shareCode: nextCode });
     setCopied(false);
     setRegeneratedNotice(true);
-    setTimeout(() => setRegeneratedNotice(false), 3000);
+    if (rotatedTimerRef.current) clearTimeout(rotatedTimerRef.current);
+    rotatedTimerRef.current = setTimeout(() => setRegeneratedNotice(false), 3000);
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
       <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
-        <div className="px-5 py-3.5 bg-teal-600 text-white flex items-center justify-between">
+        <div className="px-5 py-3.5 tm-modal-header flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-              <Link2 className="w-4 h-4 text-white" />
+              <Link2 className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-display font-bold text-sm sm:text-base text-white truncate">
+              <h3 className="font-display font-bold text-sm sm:text-base truncate">
                 {isVi ? 'Mời bạn qua Link chia sẻ' : 'Invite via Share Link'}
               </h3>
-              <p className="text-[11px] text-teal-50/90 truncate">{trip.title}</p>
+              <p className="text-[11px] opacity-85 truncate">{trip.title}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 opacity-85 hover:opacity-100 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -96,7 +107,7 @@ export const ShareTripLinkModal: React.FC<ShareTripLinkModalProps> = ({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="px-3.5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 shrink-0 shadow-xs cursor-pointer"
+                className="px-3.5 py-2.5 tm-btn-primary text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? (isVi ? 'Đã chép' : 'Copied') : (isVi ? 'Sao chép' : 'Copy')}</span>

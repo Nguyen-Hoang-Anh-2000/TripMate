@@ -27,19 +27,19 @@ export const JoinTripByLinkModal: React.FC<JoinTripByLinkModalProps> = ({
   return (
     <div className="fixed inset-0 z-[70] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
       <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
-        <div className="px-5 py-3.5 bg-teal-600 text-white flex items-center justify-between">
+        <div className="px-5 py-3.5 tm-modal-header flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-              <Link2 className="w-4 h-4 text-white" />
+              <Link2 className="w-4 h-4" />
             </div>
-            <h3 className="font-display font-bold text-sm sm:text-base text-white">
+            <h3 className="font-display font-bold text-sm sm:text-base">
               {isVi ? 'Lời mời tham gia chuyến đi' : 'Trip Share Link Invitation'}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 opacity-85 hover:opacity-100 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -106,7 +106,7 @@ export const JoinTripByLinkModal: React.FC<JoinTripByLinkModalProps> = ({
                 type="button"
                 disabled={isJoining}
                 onClick={onConfirmJoin}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white shadow-xs cursor-pointer transition-colors flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl text-xs font-bold tm-btn-primary disabled:opacity-50 cursor-pointer transition-colors flex items-center gap-1.5"
               >
                 {isJoining ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

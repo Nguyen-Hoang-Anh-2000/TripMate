@@ -51,16 +51,16 @@ export const InvitationsModal: React.FC<InvitationsModalProps> = ({ isOpen, onCl
         className="bg-white w-full max-w-lg rounded-3xl border border-slate-200 shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-150 flex flex-col"
       >
         {/* Header */}
-        <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between">
+        <div className="px-5 py-4 tm-modal-header flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white/15 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
               <Bell className="w-4 h-4" />
             </div>
             <div>
               <h3 className="font-display font-bold text-sm sm:text-base">
                 {isVi ? 'Lời Mời Tham Gia Chuyến Đi' : 'Trip Invitations'}
               </h3>
-              <p className="text-[11px] text-teal-50/90">
+              <p className="text-[11px] opacity-85">
                 {pendingInvitations.length} {isVi ? 'lời mời đang chờ phản hồi' : 'pending invitations'}
               </p>
             </div>
@@ -68,7 +68,7 @@ export const InvitationsModal: React.FC<InvitationsModalProps> = ({ isOpen, onCl
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 opacity-85 hover:opacity-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -131,7 +131,7 @@ export const InvitationsModal: React.FC<InvitationsModalProps> = ({ isOpen, onCl
                     type="button"
                     onClick={() => handleAccept(inv)}
                     disabled={processingId === inv.id}
-                    className="px-4 py-1.5 bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+                    className="px-4 py-1.5 tm-btn-primary active:scale-[0.98] font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {processingId === inv.id ? (
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />

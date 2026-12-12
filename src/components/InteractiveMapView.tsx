@@ -8,6 +8,15 @@ import { useLanguage } from '../context/LanguageContext';
 import { formatMoney } from '../utils/formatCurrency';
 import { formatToDDMMYYYY } from './ItineraryView';
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 interface InteractiveMapViewProps {
   trip: Trip;
 }
@@ -401,7 +410,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
 
       uMarker.bindPopup(`
         <div style="font-family: inherit; padding: 4px; min-width: 150px;">
-          <strong style="color: #0284c7; font-size: 12px; display: block;">📍 ${userLocation.label}</strong>
+          <strong style="color: #0284c7; font-size: 12px; display: block;">📍 ${escapeHtml(userLocation.label)}</strong>
           <p style="margin: 3px 0 0; color: #64748b; font-size: 11px;">
             ${isVi ? 'Chạm vào bản đồ để đổi vị trí của bạn.' : 'Tap anywhere on map to move your location.'}
           </p>
@@ -463,9 +472,9 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
             max-width: 158px;
             overflow: hidden;
           ">
-            <span style="background: rgba(255,255,255,0.24); padding: 0.5px 4.5px; border-radius: 6px; font-weight: 800; font-size: 10px; flex-shrink: 0;">${badgePrefix}</span>
-            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1;">${act.title}</span>
-            ${distSuffix ? `<span style="flex-shrink: 0; font-size: 10px; opacity: 0.92;">${distSuffix}</span>` : ''}
+            <span style="background: rgba(255,255,255,0.24); padding: 0.5px 4.5px; border-radius: 6px; font-weight: 800; font-size: 10px; flex-shrink: 0;">${escapeHtml(badgePrefix)}</span>
+            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1;">${escapeHtml(act.title)}</span>
+            ${distSuffix ? `<span style="flex-shrink: 0; font-size: 10px; opacity: 0.92;">${escapeHtml(distSuffix)}</span>` : ''}
           </div>
         `,
         iconSize: [158, 26],
@@ -483,29 +492,29 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
         <div style="font-family: inherit; padding: 3px; min-width: 190px;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
             <span style="background: #f1f5f9; color: #334155; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px;">
-              ${isVi ? `Ngày ${dayNumber}` : `Day ${dayNumber}`} • ${act.time}
+              ${isVi ? `Ngày ${dayNumber}` : `Day ${dayNumber}`} • ${escapeHtml(act.time)}
             </span>
             ${
               distanceKm !== undefined
                 ? `<span style="background: #ecfdf5; color: #047857; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px;">
-                    📏 ${formatDistance(distanceKm)}
+                    📏 ${escapeHtml(formatDistance(distanceKm))}
                   </span>`
                 : ''
             }
           </div>
           <strong style="color: #0f172a; font-size: 13px; display: block; margin-bottom: 2px;">
-            ${act.title}
+            ${escapeHtml(act.title)}
           </strong>
-          <p style="margin: 2px 0 6px; color: #64748b; font-size: 11px;">📍 ${act.locationName}</p>
+          <p style="margin: 2px 0 6px; color: #64748b; font-size: 11px;">📍 ${escapeHtml(act.locationName)}</p>
           ${
             act.estimatedCost
               ? `<div style="margin-bottom: 8px; font-size: 11px; font-weight: 700; color: #0d9488;">
-                  💰 ${formatMoney(act.estimatedCost, act.currency || trip.currency, lang)}
+                  💰 ${escapeHtml(formatMoney(act.estimatedCost, act.currency || trip.currency, lang))}
                 </div>`
               : ''
           }
           <a
-            href="${gmapsDirectFromMeLink}"
+            href="${escapeHtml(gmapsDirectFromMeLink)}"
             target="_blank"
             rel="noopener noreferrer"
             style="

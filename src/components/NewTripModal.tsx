@@ -17,7 +17,7 @@ import { Trip, ItineraryDay, TripMember, UserProfile } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase';
-import { getLocalDateString } from '../utils/dateUtils';
+import { getLocalDateString, parseLocalDateInput } from '../utils/dateUtils';
 import { compressImage } from '../utils/imageUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
 import { buildDefaultAvatar } from '../utils/avatarSyncUtils';
@@ -296,8 +296,8 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
   // Calculate day count between start and end date
   const getDaysCount = (startStr: string, endStr: string): number => {
     if (!startStr || !endStr) return 3;
-    const s = new Date(startStr);
-    const e = new Date(endStr);
+    const s = parseLocalDateInput(startStr);
+    const e = parseLocalDateInput(endStr);
     const diff = e.getTime() - s.getTime();
     return Math.max(1, Math.ceil(diff / (1000 * 60 * 60 * 24)) + 1);
   };
@@ -392,7 +392,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
   // Generate completely empty days without any prefilled activities
   const generateEmptyDays = (startStr: string, endStr: string): ItineraryDay[] => {
     const daysCount = getDaysCount(startStr, endStr);
-    const s = new Date(startStr);
+    const s = parseLocalDateInput(startStr);
 
     return Array.from({ length: daysCount }, (_, idx) => {
       const dayNum = idx + 1;

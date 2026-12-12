@@ -4015,7 +4015,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-xs cursor-pointer transition-colors"
+                    className="px-4 py-2 text-xs font-bold tm-btn-primary rounded-xl cursor-pointer transition-colors"
                   >
                     {isVi ? 'Lưu' : 'Save'}
                   </button>
@@ -4092,15 +4092,15 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="relative max-w-2xl max-h-[90vh] bg-slate-900 rounded-2xl overflow-hidden shadow-2xl flex flex-col border border-slate-700"
           >
-            <div className="flex items-center justify-between px-4 py-2.5 bg-teal-600 text-white shrink-0">
+            <div className="flex items-center justify-between px-4 py-2.5 tm-modal-header shrink-0">
               <span className="text-xs font-semibold flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-white" />
+                <Receipt className="w-4 h-4" />
                 <span>{isVi ? 'Ảnh hóa đơn / biên lai chi tiêu' : 'Receipt Image Viewer'}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setViewingReceiptImage(null)}
-                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
+                className="p-1.5 opacity-85 hover:opacity-100 rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -4122,14 +4122,14 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
           <div className="bg-white w-full max-w-4xl max-h-[95vh] rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150 my-auto">
             
             {/* Modal Header Controls (Hidden during print) */}
-            <div className="px-5 py-3.5 bg-teal-600 text-white flex flex-wrap items-center justify-between gap-3 shrink-0 print:hidden">
+            <div className="px-5 py-3.5 tm-modal-header flex flex-wrap items-center justify-between gap-3 shrink-0 print:hidden">
               <div className="flex items-center gap-2 min-w-0">
-                <FileText className="w-5 h-5 text-white shrink-0" />
+                <FileText className="w-5 h-5 shrink-0" />
                 <div>
                   <h3 className="font-display font-bold text-sm sm:text-base leading-tight">
                     {isVi ? 'Hóa Đơn & Quyết Toán Chi Tiêu (Bản In A4)' : 'Expense & Settlement Invoice (A4 Print)'}
                   </h3>
-                  <p className="text-[11px] text-teal-50/90">
+                  <p className="text-[11px] opacity-85">
                     {isVi ? 'Xem trước và in ấn hoặc lưu PDF chất lượng cao' : 'Preview and print or save high-resolution PDF'}
                   </p>
                 </div>
@@ -4139,7 +4139,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 <button
                   type="button"
                   onClick={handlePrintPdf}
-                  className="px-3.5 py-1.5 bg-white hover:bg-teal-50 active:scale-[0.98] text-teal-700 font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 tm-btn-soft active:scale-[0.98] font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                   title={isVi ? 'Mở hộp thoại in của trình duyệt để lưu PDF' : 'Open print dialog to save as PDF'}
                 >
                   <Printer className="w-4 h-4" />
@@ -4149,17 +4149,17 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 <button
                   type="button"
                   onClick={handleDownloadPrintableHtml}
-                  className="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 active:scale-[0.98] border border-white/25 text-white font-semibold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-current/25 font-semibold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                   title={isVi ? 'Tải tệp HTML độc lập có lệnh in sẵn' : 'Download standalone A4 printable HTML'}
                 >
-                  <Download className="w-3.5 h-3.5 text-white" />
+                  <Download className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">{isVi ? 'Tải file in (.html)' : 'Download HTML'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setIsPdfModalOpen(false)}
-                  className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
+                  className="p-1.5 rounded-xl hover:bg-white/15 opacity-85 hover:opacity-100 transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -4473,9 +4473,9 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="bg-white w-full max-w-sm rounded-3xl border border-slate-200 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
           >
-            <div className="px-5 py-3.5 bg-teal-600 text-white flex items-center justify-between">
+            <div className="px-5 py-3.5 tm-modal-header flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-white" />
+                <QrCode className="w-4 h-4" />
                 <h3 className="font-display font-bold text-sm">
                   {isVi ? 'Chuyển khoản nhanh VietQR' : 'VietQR Instant Transfer'}
                 </h3>
@@ -4483,7 +4483,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
               <button
                 type="button"
                 onClick={() => setVietQrTarget(null)}
-                className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white cursor-pointer"
+                className="p-1.5 rounded-xl hover:bg-white/15 opacity-85 hover:opacity-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

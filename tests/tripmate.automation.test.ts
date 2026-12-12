@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { hashStringSHA256 } from '../src/utils/cryptoUtils';
 import { formatMoney } from '../src/utils/formatCurrency';
-import { getLocalDateString } from '../src/utils/dateUtils';
+import { getLocalDateString, parseLocalDateInput } from '../src/utils/dateUtils';
 import {
   mergeSavedAndGeneratedIntoDays,
   normalizeAndEnforceAiDays,
@@ -3427,6 +3427,66 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(aiModalSrc.includes("ownerName: 'AI'"));
     assert.ok(placesViewSrc.includes("place.ownerName === 'AI'"));
     assert.ok(placesViewSrc.includes("^(place-gen|p-auto|p-saved)-"));
+  });
+
+  test('TC-BUGFIX-AUDIT-01: Sửa lỗi timezone YYYY-MM-DD, XSS bản đồ Leaflet, rules users ESLint, dọn timer/StrictMode và đồng bộ theme modal', () => {
+    // 1. Date parsing of bare YYYY-MM-DD strings must stay on exact calendar date even in UTC-08:00
+    const parsed = parseLocalDateInput('2026-12-20');
+    assert.equal(parsed.getFullYear(), 2026);
+    assert.equal(parsed.getMonth(), 11);
+    assert.equal(parsed.getDate(), 20);
+    assert.equal(getLocalDateString('2026-12-20'), '2026-12-20');
+    assert.equal(getLocalDateString('2026-01-01'), '2026-01-01');
+
+    // Verify all trip date callers use parseLocalDateInput
+    ['src/components/NewTripModal.tsx', 'src/components/EditTripModal.tsx', 'src/components/ItineraryView.tsx', 'src/App.tsx'].forEach((rel) => {
+      const content = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
+      assert.ok(content.includes('parseLocalDateInput('), `${rel} must use parseLocalDateInput`);
+    });
+
+    // 2. Leaflet InteractiveMapView HTML escaping against XSS in marker icons and popups
+    const mapSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/InteractiveMapView.tsx'), 'utf8');
+    assert.ok(mapSrc.includes('function escapeHtml('));
+    assert.ok(mapSrc.includes('${escapeHtml(act.title)}'));
+    assert.ok(mapSrc.includes('${escapeHtml(act.locationName)}'));
+    assert.ok(mapSrc.includes('${escapeHtml(userLocation.label)}'));
+    assert.ok(mapSrc.includes('${escapeHtml(gmapsDirectFromMeLink)}'));
+
+    // 3. Firestore rules users collection avoids open read warning and handles legacy missing id
+    const rulesSrc = fs.readFileSync(path.join(ROOT_DIR, 'firestore.rules'), 'utf8');
+    assert.ok(!rulesSrc.includes('allow read: if true;'), 'users collection must not use open allow read: if true;');
+    assert.ok(rulesSrc.includes('allow get: if isValidId(userId);'));
+    assert.ok(rulesSrc.includes('allow list: if resource.data.email is string || request.auth != null;'));
+    assert.ok(rulesSrc.includes("(!('id' in existing()) || incoming().id == existing().id)"));
+
+    // 4. App.tsx & AIItineraryModal timer cleanup & StrictMode purity
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    assert.ok(appSrc.includes('appNoticeTimerRef'));
+    assert.ok(appSrc.includes('invitationToastTimerRef'));
+    assert.ok(appSrc.includes('onlineToastTimerRef'));
+    assert.ok(!appSrc.includes('setTrips((prevTrips) => {'), 'App.tsx must not perform Firestore/cache side effects inside setTrips updaters');
+
+    const aiModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AIItineraryModal.tsx'), 'utf8');
+    assert.ok(aiModalSrc.includes('if (deadlineTimeoutId !== null) clearTimeout(deadlineTimeoutId);'));
+
+    // 5. All remaining modals use theme tokens instead of hardcoded bg-teal-600 text-white headers
+    const themedModalFiles = [
+      'src/components/ReceiptScannerModal.tsx',
+      'src/components/InvitationsModal.tsx',
+      'src/components/JoinTripByLinkModal.tsx',
+      'src/components/ShareTripLinkModal.tsx',
+      'src/components/SpentBreakdownModal.tsx',
+      'src/components/CategorySettingsModal.tsx',
+      'src/components/PackingCategorySettingsModal.tsx',
+      'src/components/SavedPlacesView.tsx',
+      'src/components/TravelVaultView.tsx',
+      'src/components/ExpenseSplitterView.tsx',
+    ];
+    themedModalFiles.forEach((rel) => {
+      const content = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
+      assert.ok(content.includes('tm-modal-header'), `${rel} should use tm-modal-header`);
+      assert.ok(!content.includes('bg-teal-600 text-white flex items-center justify-between'), `${rel} should not keep hardcoded bg-teal-600 header`);
+    });
   });
 });
 

@@ -4,6 +4,7 @@ import { Trip } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { compressImage } from '../utils/imageUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
+import { parseLocalDateInput } from '../utils/dateUtils';
 
 interface EditTripModalProps {
   isOpen: boolean;
@@ -100,8 +101,8 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
 
   const calcDaysCount = (sDate: string, eDate: string) => {
     if (!sDate || !eDate) return 1;
-    const s = new Date(sDate);
-    const e = new Date(eDate);
+    const s = parseLocalDateInput(sDate);
+    const e = parseLocalDateInput(eDate);
     const diffTime = e.getTime() - s.getTime();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
     return diffDays > 0 ? diffDays : 1;

@@ -279,7 +279,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                       alt={userProfile.displayName}
                       className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-teal-500 shadow-xs group-hover:opacity-85 transition-opacity"
                     />
-                    <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-teal-600 text-white border-2 border-white flex items-center justify-center shadow-xs group-hover:bg-teal-700 transition-colors">
+                    <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full tm-btn-primary border-2 border-white flex items-center justify-center transition-opacity group-hover:opacity-90">
                       {isUploadingAvatar ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
                     </span>
                     <input
@@ -537,7 +537,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="flex-1 py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold text-xs transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                      className="flex-1 py-2.5 px-4 tm-btn-primary rounded-xl font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {isSubmitting
                         ? isVi

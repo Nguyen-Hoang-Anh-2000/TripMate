@@ -33,9 +33,10 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if true;
+      allow get: if isValidId(userId);
+      allow list: if resource.data.email is string || request.auth != null;
       allow create: if isValidId(userId) && isValidUser(incoming());
-      allow update: if isValidId(userId) && isValidUser(incoming()) && (incoming().id == existing().id) && (incoming().email == existing().email);
+      allow update: if isValidId(userId) && isValidUser(incoming()) && (!('id' in existing()) || incoming().id == existing().id) && (incoming().email == existing().email);
       allow delete: if false;
     }
 

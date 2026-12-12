@@ -152,16 +152,16 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
       <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="px-5 py-3.5 bg-teal-600 text-white flex items-center justify-between shrink-0">
+        <div className="px-5 py-3.5 tm-modal-header flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <Tag className="w-4 h-4 text-white" />
+            <Tag className="w-4 h-4" />
             <h3 className="font-display font-bold text-sm sm:text-base">
               {isVi ? 'Cấu hình Thể loại' : 'Category Settings'}
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 opacity-85 hover:opacity-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -289,7 +289,7 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSaveNew}
-                  className="px-4 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-lg shadow-xs cursor-pointer flex items-center gap-1"
+                  className="px-4 py-1.5 tm-btn-primary font-bold text-xs rounded-lg cursor-pointer flex items-center gap-1"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>{isVi ? 'Lưu' : 'Save'}</span>
@@ -362,7 +362,7 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleSaveEdit(cat.id)}
-                          className="px-3 py-1 bg-teal-600 text-white font-bold text-xs rounded shadow-xs hover:bg-teal-700 cursor-pointer flex items-center gap-1"
+                          className="px-3 py-1 tm-btn-primary font-bold text-xs rounded cursor-pointer flex items-center gap-1"
                         >
                           <Check className="w-3 h-3" />
                           <span>{isVi ? 'Lưu' : 'Save'}</span>
@@ -438,7 +438,7 @@ export const CategorySettingsModal: React.FC<CategorySettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+            className="px-5 py-2 tm-btn-primary font-bold text-xs rounded-xl transition-colors cursor-pointer"
           >
             {isVi ? 'Đóng' : 'Close'}
           </button>

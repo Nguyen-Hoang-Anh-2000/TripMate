@@ -1422,16 +1422,16 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between shrink-0">
-              <h3 className="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+            <div className="px-5 py-4 tm-modal-header flex items-center justify-between shrink-0">
+              <h3 className="font-bold text-sm sm:text-base flex items-center gap-2">
                 {modalMode === 'add' ? (
                   <>
-                    <Plus className="w-5 h-5 text-white" />
+                    <Plus className="w-5 h-5" />
                     <span>{isVi ? 'Thêm vé / giấy tờ mới' : 'Add Document / Ticket'}</span>
                   </>
                 ) : (
                   <>
-                    <Edit3 className="w-5 h-5 text-white" />
+                    <Edit3 className="w-5 h-5" />
                     <span>{isVi ? 'Chỉnh sửa vé / giấy tờ' : 'Edit Document / Ticket'}</span>
                   </>
                 )}
@@ -1439,7 +1439,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
               <button
                 type="button"
                 onClick={() => setModalMode(null)}
-                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
+                className="p-1.5 opacity-85 hover:opacity-100 rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1955,7 +1955,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+                  className="px-5 py-2 text-xs font-bold tm-btn-primary rounded-xl transition-colors cursor-pointer"
                 >
                   {isVi ? 'Lưu' : 'Save'}
                 </button>
@@ -2013,12 +2013,12 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-sm overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 bg-teal-600 text-white">
+            <div className="flex items-center justify-between px-5 py-4 tm-modal-header">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-white/15 text-white flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center">
                   <KeyRound className="w-4 h-4" />
                 </div>
-                <h4 className="font-semibold text-white text-sm sm:text-base">
+                <h4 className="font-semibold text-sm sm:text-base">
                   {savedPin ? (isVi ? 'Đổi hoặc gỡ mã PIN' : 'Change or Remove PIN') : (isVi ? 'Thiết lập mã PIN 4 số' : 'Setup 4-Digit PIN')}
                 </h4>
               </div>
@@ -2030,7 +2030,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                   setConfirmPin('');
                   setPinModalError(null);
                 }}
-                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
+                className="p-1.5 opacity-85 hover:opacity-100 rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2140,7 +2140,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                 <button
                   type="submit"
                   disabled={newPin.length !== 4 || confirmPin.length !== 4}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 rounded-xl shadow-xs transition-colors cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold tm-btn-primary disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
                 >
                   {isVi ? 'Lưu mã PIN' : 'Save PIN'}
                 </button>
@@ -2158,16 +2158,16 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 bg-teal-600 text-white shrink-0">
+            <div className="flex items-center justify-between px-5 py-4 tm-modal-header shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                   <KeyRound className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-sm sm:text-base leading-tight">
+                  <h4 className="font-bold text-sm sm:text-base leading-tight">
                     {isVi ? 'Quên mã PIN & Khôi phục két vé' : 'Forgot PIN & Vault Recovery'}
                   </h4>
-                  <p className="text-[11px] text-teal-50/90">
+                  <p className="text-[11px] opacity-85">
                     {isCurrentUserCreator
                       ? isVi
                         ? 'Xác thực OTP để đặt lại PIN ngay.'
@@ -2181,7 +2181,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsForgotModalOpen(false)}
-                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
+                className="p-1.5 opacity-85 hover:opacity-100 rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2242,7 +2242,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     onClick={() => handleSendForgotOtp('email')}
                     className={`flex-1 py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       forgotOtpChannel === 'email'
-                        ? 'bg-teal-600 text-white border-teal-600 shadow-2xs'
+                        ? 'tm-btn-primary'
                         : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
                     }`}
                   >
@@ -2254,7 +2254,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     onClick={() => handleSendForgotOtp('phone')}
                     className={`flex-1 py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       forgotOtpChannel === 'phone'
-                        ? 'bg-teal-600 text-white border-teal-600 shadow-2xs'
+                        ? 'tm-btn-primary'
                         : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
                     }`}
                   >
@@ -2353,7 +2353,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     type="button"
                     onClick={handleVerifyForgotOtp}
                     disabled={enteredUserOtp.length !== 6}
-                    className="flex-1 py-2 px-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-xs"
+                    className="flex-1 py-2 px-3 tm-btn-primary disabled:opacity-50 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                   >
                     {isVi ? 'Xác thực OTP' : 'Verify OTP'}
                   </button>
@@ -2402,7 +2402,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                     <button
                       type="button"
                       onClick={handleCreatorApproveForgot}
-                      className="flex-1 py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                      className="flex-1 py-2 px-3 tm-btn-primary rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>{isVi ? 'Đồng ý phê duyệt' : 'Approve Reset'}</span>
@@ -2494,7 +2494,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                   <button
                     type="submit"
                     disabled={resetNewPin.length !== 4 || resetConfirmPin.length !== 4}
-                    className="flex-1 py-2 px-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-xs"
+                    className="flex-1 py-2 px-3 tm-btn-primary disabled:opacity-50 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                   >
                     {isVi ? 'Lưu mã PIN mới' : 'Save New PIN'}
                   </button>
@@ -2514,16 +2514,16 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 bg-teal-600 text-white shrink-0">
+            <div className="flex items-center justify-between px-5 py-4 tm-modal-header shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                   <KeyRound className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-sm sm:text-base leading-tight">
+                  <h4 className="font-bold text-sm sm:text-base leading-tight">
                     {isVi ? 'Gỡ bỏ mã PIN bảo vệ két vé' : 'Remove Vault PIN Protection'}
                   </h4>
-                  <p className="text-[11px] text-teal-50/90">
+                  <p className="text-[11px] opacity-85">
                     {isVi ? 'Nhập mã PIN hiện tại hoặc xác nhận qua OTP' : 'Enter current PIN or verify via OTP'}
                   </p>
                 </div>
@@ -2531,7 +2531,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsRemoveModalOpen(false)}
-                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
+                className="p-1.5 opacity-85 hover:opacity-100 rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2649,7 +2649,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                         onClick={() => handleSendRemoveOtp('email')}
                         className={`flex-1 py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                           removeOtpChannel === 'email'
-                            ? 'bg-teal-600 text-white border-teal-600 shadow-2xs'
+                            ? 'tm-btn-primary'
                             : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
                         }`}
                       >
@@ -2661,7 +2661,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                         onClick={() => handleSendRemoveOtp('phone')}
                         className={`flex-1 py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                           removeOtpChannel === 'phone'
-                            ? 'bg-teal-600 text-white border-teal-600 shadow-2xs'
+                            ? 'tm-btn-primary'
                             : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
                         }`}
                       >
@@ -2755,7 +2755,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                         type="button"
                         onClick={handleVerifyRemoveOtp}
                         disabled={removeEnteredOtp.length !== 6}
-                        className="flex-1 py-2 px-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-xs"
+                        className="flex-1 py-2 px-3 tm-btn-primary disabled:opacity-50 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                       >
                         {isVi ? 'Xác thực OTP' : 'Verify OTP'}
                       </button>
@@ -2831,16 +2831,16 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 bg-teal-600 text-white shrink-0">
+            <div className="flex items-center justify-between px-5 py-4 tm-modal-header shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-sm sm:text-base leading-tight">
+                  <h4 className="font-bold text-sm sm:text-base leading-tight">
                     {isVi ? 'Lịch sử bảo mật & Thông báo mã PIN' : 'PIN Security & Notification History'}
                   </h4>
-                  <p className="text-[11px] text-teal-50/90">
+                  <p className="text-[11px] opacity-85">
                     {isVi ? 'Xem toàn bộ thông báo và sự kiện bảo mật trong chuyến đi' : 'All security announcements in this trip'}
                   </p>
                 </div>
@@ -2848,7 +2848,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsHistoryModalOpen(false)}
-                className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
+                className="p-1.5 opacity-85 hover:opacity-100 rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2941,17 +2941,17 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[92dvh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-teal-600 text-white shrink-0">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 tm-modal-header shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-white/15 text-white flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
                   <ImageIcon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="font-bold text-white text-sm truncate">
+                  <h4 className="font-bold text-sm truncate">
                     {viewingTicketDoc.title}
                   </h4>
                   {viewingTicketDoc.codeOrNumber && (
-                    <p className="text-[11px] font-mono text-teal-50/90 truncate">
+                    <p className="text-[11px] font-mono opacity-85 truncate">
                       {savedPin && !revealedDocCodes[viewingTicketDoc.id]
                         ? '••••••••'
                         : viewingTicketDoc.codeOrNumber}

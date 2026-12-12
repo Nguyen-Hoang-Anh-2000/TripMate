@@ -578,6 +578,11 @@
   color: var(--tm-modal-header-text, #ffffff);
 }
 
+.tm-modal-header .tm-btn-soft,
+.tm-modal-header .tm-btn-soft * {
+  color: var(--tm-ink);
+}
+
 :root[data-theme="13"] .tm-modal-header,
 :root[data-theme="galaxy"] .tm-modal-header {
   border-bottom: 1.5px solid var(--tm-border-strong);

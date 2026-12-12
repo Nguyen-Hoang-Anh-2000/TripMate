@@ -386,7 +386,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                             if (onSelectTrip) onSelectTrip(inv.tripId);
                             onClose();
                           }}
-                          className="flex-1 py-2 px-3 bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white rounded-xl font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                          className="flex-1 py-2 px-3 tm-btn-primary active:scale-[0.98] rounded-xl font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>{isVi ? 'Đồng ý' : 'Accept'}</span>
@@ -578,7 +578,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                             ? 'bg-rose-500 text-white'
                             : isRemoved
                             ? 'bg-slate-200 text-slate-700'
-                            : 'bg-teal-600 text-white'
+                            : 'tm-btn-primary'
                         }`}
                       >
                         {isPending ? (
@@ -664,7 +664,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleApproveRequest(trip, notif)}
-                        className="flex-1 py-1.5 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                        className="flex-1 py-1.5 px-3 tm-btn-primary rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>{isVi ? 'Đồng ý phê duyệt' : 'Approve Request'}</span>

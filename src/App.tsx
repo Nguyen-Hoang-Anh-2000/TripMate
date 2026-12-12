@@ -22,7 +22,7 @@ import { AuthModal } from './components/AuthModal';
 import { NotificationsModal } from './components/NotificationsModal';
 import { AuthScreen } from './components/AuthScreen';
 import { formatMoney } from './utils/formatCurrency';
-import { getLocalDateString } from './utils/dateUtils';
+import { getLocalDateString, parseLocalDateInput } from './utils/dateUtils';
 import { collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, getDoc, query, where } from 'firebase/firestore';
 import { db, stripUndefinedDeep, handleFirestoreError, OperationType } from './firebase';
 import { computeTripDeletionSummary, buildTripDeletionNotifications } from './utils/tripSettlementUtils';
@@ -70,9 +70,6 @@ function AppContent() {
   const { lang, t, isVi } = useLanguage();
   const { theme } = useTheme();
   const [heroBannerFailed, setHeroBannerFailed] = useState(false);
-  useEffect(() => {
-    setHeroBannerFailed(false);
-  }, [theme.id]);
   const { 
     currentUser,
     userProfile, 
@@ -280,9 +277,34 @@ function AppContent() {
     isJoining: false,
   });
 
-  const showAppNotice = (msg: string) => {
+  const appNoticeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const invitationToastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onlineToastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (appNoticeTimerRef.current) clearTimeout(appNoticeTimerRef.current);
+      if (invitationToastTimerRef.current) clearTimeout(invitationToastTimerRef.current);
+      if (onlineToastTimerRef.current) clearTimeout(onlineToastTimerRef.current);
+    };
+  }, []);
+
+  const showAppNotice = (msg: string, durationMs: number = 4000) => {
+    if (appNoticeTimerRef.current) clearTimeout(appNoticeTimerRef.current);
     setAppNotice(msg);
-    setTimeout(() => setAppNotice(null), 4000);
+    appNoticeTimerRef.current = setTimeout(() => {
+      setAppNotice(null);
+      appNoticeTimerRef.current = null;
+    }, durationMs);
+  };
+
+  const showInvitationToast = (msg: string, durationMs: number = 5000) => {
+    if (invitationToastTimerRef.current) clearTimeout(invitationToastTimerRef.current);
+    setInvitationToast(msg);
+    invitationToastTimerRef.current = setTimeout(() => {
+      setInvitationToast(null);
+      invitationToastTimerRef.current = null;
+    }, durationMs);
   };
 
   // Capture ?joinTrip=...&code=... URL params immediately (persisting across login if unauthenticated)
@@ -449,12 +471,11 @@ function AppContent() {
       } catch {}
 
       setJoinLinkState({ isOpen: false, trip: null, code: '', error: null, isJoining: false });
-      setInvitationToast(
+      showInvitationToast(
         isVi
           ? `🎉 Bạn đã tham gia "${updatedTrip.title}" qua link chia sẻ! Tiền góp ban đầu là 0đ.`
           : `🎉 Joined "${updatedTrip.title}" via Share Link! Initial contribution is 0.`
       );
-      setTimeout(() => setInvitationToast(null), 5000);
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `trips/${targetTrip.id}`);
       setJoinLinkState((prev) => ({
@@ -534,29 +555,27 @@ function AppContent() {
         userProfile
       );
       if (accessibleIdb.length === 0) return;
-      setTrips((prevTrips) => {
-        const merged = mergeTripListsPreservingOrder({
-          prevTrips,
-          incomingTrips: accessibleIdb,
-          deletedTripIds: deletedTripIdsRef.current,
-          pendingTripSyncIds: pendingTripSyncIdsRef.current,
-        });
-        saveCachedTripsForUser(uid, merged);
-        return merged;
+      const merged = mergeTripListsPreservingOrder({
+        prevTrips: tripsRef.current,
+        incomingTrips: accessibleIdb,
+        deletedTripIds: deletedTripIdsRef.current,
+        pendingTripSyncIds: pendingTripSyncIdsRef.current,
       });
+      tripsRef.current = merged;
+      setTrips(merged);
+      saveCachedTripsForUser(uid, merged);
     }).catch(() => {});
 
     idbGet<SavedPlace[]>(`saved_places_${uid}`).then((idbPlaces) => {
       if (isCancelled || !Array.isArray(idbPlaces) || idbPlaces.length === 0) return;
-      setSavedPlaces((prevPlaces) => {
-        const merged = mergeSavedPlaceSources(
-          [prevPlaces, idbPlaces],
-          deletedPlaceIdsRef.current,
-          pendingPlaceSyncIdsRef.current
-        );
-        saveCachedSavedPlacesForUser(uid, merged);
-        return merged;
-      });
+      const merged = mergeSavedPlaceSources(
+        [savedPlacesRef.current, idbPlaces],
+        deletedPlaceIdsRef.current,
+        pendingPlaceSyncIdsRef.current
+      );
+      savedPlacesRef.current = merged;
+      setSavedPlaces(merged);
+      saveCachedSavedPlacesForUser(uid, merged);
     }).catch(() => {});
 
     // Async backup recovery from user document in Firestore (protects against missing saved_places rules)
@@ -569,15 +588,14 @@ function AppContent() {
           (p: SavedPlace) => p && p.id && !deletedPlaceIdsRef.current.has(p.id)
         );
         if (validBackup.length === 0) return;
-        setSavedPlaces((prevPlaces) => {
-          const merged = mergeSavedPlaceSources(
-            [prevPlaces, validBackup],
-            deletedPlaceIdsRef.current,
-            pendingPlaceSyncIdsRef.current
-          );
-          saveCachedSavedPlacesForUser(uid, merged);
-          return merged;
-        });
+        const merged = mergeSavedPlaceSources(
+          [savedPlacesRef.current, validBackup],
+          deletedPlaceIdsRef.current,
+          pendingPlaceSyncIdsRef.current
+        );
+        savedPlacesRef.current = merged;
+        setSavedPlaces(merged);
+        saveCachedSavedPlacesForUser(uid, merged);
       })
       .catch(() => {});
 
@@ -597,18 +615,17 @@ function AppContent() {
         async (snapshot) => {
           if (isCancelled) return;
           if (snapshot.empty) {
-            setTrips((prevTrips) => {
-              const pendingLocalTrips = filterTripsForUser(
-                prevTrips.filter(
-                  (lt) =>
-                    !deletedTripIdsRef.current.has(lt.id) &&
-                    (pendingTripSyncIdsRef.current.has(lt.id) || lt.id.startsWith('trip-'))
-                ),
-                userProfile
-              );
-              saveCachedTripsForUser(userProfile.id, pendingLocalTrips);
-              return pendingLocalTrips;
-            });
+            const pendingLocalTrips = filterTripsForUser(
+              tripsRef.current.filter(
+                (lt) =>
+                  !deletedTripIdsRef.current.has(lt.id) &&
+                  (pendingTripSyncIdsRef.current.has(lt.id) || lt.id.startsWith('trip-'))
+              ),
+              userProfile
+            );
+            tripsRef.current = pendingLocalTrips;
+            setTrips(pendingLocalTrips);
+            saveCachedTripsForUser(userProfile.id, pendingLocalTrips);
           } else {
             const seenIds = new Set<string>();
             const remoteTrips: Trip[] = [];
@@ -638,28 +655,26 @@ function AppContent() {
               : accessibleRemoteTrips;
             const remoteById = new Map(tripsWithAvatar.map((rt) => [rt.id, rt]));
 
-            setTrips((prevTrips) => {
-              const mergedTrips = mergeTripListsPreservingOrder({
-                prevTrips,
-                incomingTrips: tripsWithAvatar,
-                deletedTripIds: deletedTripIdsRef.current,
-                pendingTripSyncIds: pendingTripSyncIdsRef.current,
-              });
+            const mergedTrips = mergeTripListsPreservingOrder({
+              prevTrips: tripsRef.current,
+              incomingTrips: tripsWithAvatar,
+              deletedTripIds: deletedTripIdsRef.current,
+              pendingTripSyncIds: pendingTripSyncIdsRef.current,
+            });
+            tripsRef.current = mergedTrips;
+            setTrips(mergedTrips);
+            saveCachedTripsForUser(userProfile.id, mergedTrips);
 
-              // If local trip had newer edits than remote snapshot, re-flush to Firestore
-              mergedTrips.forEach((mt) => {
-                const rt = remoteById.get(mt.id);
-                if (
-                  rt &&
-                  mt.updatedAt &&
-                  (!rt.updatedAt || new Date(mt.updatedAt).getTime() > new Date(rt.updatedAt).getTime())
-                ) {
-                  persistTripToFirestore(mt);
-                }
-              });
-
-              saveCachedTripsForUser(userProfile.id, mergedTrips);
-              return mergedTrips;
+            // If local trip had newer edits than remote snapshot, re-flush to Firestore outside state updater
+            mergedTrips.forEach((mt) => {
+              const rt = remoteById.get(mt.id);
+              if (
+                rt &&
+                mt.updatedAt &&
+                (!rt.updatedAt || new Date(mt.updatedAt).getTime() > new Date(rt.updatedAt).getTime())
+              ) {
+                persistTripToFirestore(mt);
+              }
             });
           }
         },
@@ -698,16 +713,15 @@ function AppContent() {
             }
           });
 
-          setSavedPlaces((prevPlaces) => {
-            const merged = mergeSavedPlacesWithRemote({
-              prevPlaces,
-              remotePlaces,
-              deletedPlaceIds: deletedPlaceIdsRef.current,
-              pendingSyncIds: pendingPlaceSyncIdsRef.current,
-            });
-            saveCachedSavedPlacesForUser(userProfile.id, merged);
-            return merged;
+          const mergedPlaces = mergeSavedPlacesWithRemote({
+            prevPlaces: savedPlacesRef.current,
+            remotePlaces,
+            deletedPlaceIds: deletedPlaceIdsRef.current,
+            pendingSyncIds: pendingPlaceSyncIdsRef.current,
           });
+          savedPlacesRef.current = mergedPlaces;
+          setSavedPlaces(mergedPlaces);
+          saveCachedSavedPlacesForUser(userProfile.id, mergedPlaces);
         },
         (err) => {
           handleFirestoreError(err, OperationType.GET, 'saved_places');
@@ -730,75 +744,75 @@ function AppContent() {
       const { tripId, accept, userProfile: responderProfile, invitationId, updatedTrip: remoteAcceptedTrip } = detail;
 
       if (accept && responderProfile) {
-        setTrips((prevTrips) => {
-          const existsInPrev = prevTrips.some((t) => t.id === tripId);
-          let nextTrips: Trip[];
-          if (existsInPrev) {
-            nextTrips = prevTrips.map((t) => {
-              if (t.id === tripId) {
-                const updatedMembers = applyAcceptedInvitationToMembers(
-                  t.members,
-                  responderProfile,
-                  invitationId
-                );
+        const prevTrips = tripsRef.current;
+        const existsInPrev = prevTrips.some((t) => t.id === tripId);
+        let nextTrips: Trip[];
+        let acceptedTripToPersist: Trip | null = null;
+        if (existsInPrev) {
+          nextTrips = prevTrips.map((t) => {
+            if (t.id === tripId) {
+              const updatedMembers = applyAcceptedInvitationToMembers(
+                t.members,
+                responderProfile,
+                invitationId
+              );
 
-                const memberUids = Array.from(new Set([...(t.memberUids || []), responderProfile.id]));
-                const updatedTrip = {
-                  ...t,
-                  members: updatedMembers,
-                  memberUids,
-                };
+              const memberUids = Array.from(new Set([...(t.memberUids || []), responderProfile.id]));
+              const updatedTrip = {
+                ...t,
+                members: updatedMembers,
+                memberUids,
+              };
+              acceptedTripToPersist = updatedTrip;
+              return updatedTrip;
+            }
+            return t;
+          });
+        } else if (remoteAcceptedTrip && remoteAcceptedTrip.id === tripId) {
+          nextTrips = [remoteAcceptedTrip as Trip, ...prevTrips];
+        } else {
+          nextTrips = prevTrips;
+        }
 
-                // Persist to Firestore
-                setDoc(doc(db, 'trips', updatedTrip.id), stripUndefinedDeep(updatedTrip), { merge: true }).catch((err) =>
-                  handleFirestoreError(err, OperationType.WRITE, `trips/${updatedTrip.id}`)
-                );
-
-                return updatedTrip;
-              }
-              return t;
-            });
-          } else if (remoteAcceptedTrip && remoteAcceptedTrip.id === tripId) {
-            nextTrips = [remoteAcceptedTrip as Trip, ...prevTrips];
-          } else {
-            nextTrips = prevTrips;
-          }
-
-          saveCachedTripsForUser(responderProfile.id, nextTrips);
-          return nextTrips;
-        });
+        tripsRef.current = nextTrips;
+        setTrips(nextTrips);
+        saveCachedTripsForUser(responderProfile.id, nextTrips);
+        if (acceptedTripToPersist) {
+          const tripToSave = acceptedTripToPersist as Trip;
+          setDoc(doc(db, 'trips', tripToSave.id), stripUndefinedDeep(tripToSave), { merge: true }).catch((err) =>
+            handleFirestoreError(err, OperationType.WRITE, `trips/${tripToSave.id}`)
+          );
+        }
 
         // Switch to the accepted trip so the user can immediately explore all information
         selectActiveTrip(tripId);
-        setInvitationToast(
+        showInvitationToast(
           isVi
             ? `🎉 Bạn đã chính thức tham gia chuyến đi! Đã mở toàn bộ lịch trình, chi tiêu và bản đồ.`
             : `🎉 You have officially joined the trip! Full itinerary, expenses and map unlocked.`
         );
-        setTimeout(() => setInvitationToast(null), 5000);
       } else if (!accept && responderProfile) {
-        setTrips((prevTrips) => {
-          const nextTrips = prevTrips.map((t) => {
-            if (t.id !== tripId) return t;
-            const cleanedMembers = (t.members || []).filter(
-              (m) => !(m.invitationStatus === 'pending' && m.invitationId === invitationId)
-            );
-            return {
-              ...t,
-              members: cleanedMembers,
-              ...(detail.declineNotification
-                ? {
-                    notifications: [
-                      detail.declineNotification,
-                      ...(t.notifications || []).filter((n) => n.id !== detail.declineNotification.id),
-                    ],
-                  }
-                : {}),
-            };
-          });
-          saveCachedTripsForUser(responderProfile.id, nextTrips);
-          return nextTrips;
+        const nextTrips = tripsRef.current.map((t) => {
+          if (t.id !== tripId) return t;
+          const cleanedMembers = (t.members || []).filter(
+            (m) => !(m.invitationStatus === 'pending' && m.invitationId === invitationId)
+          );
+          return {
+            ...t,
+            members: cleanedMembers,
+            ...(detail.declineNotification
+              ? {
+                  notifications: [
+                    detail.declineNotification,
+                    ...(t.notifications || []).filter((n) => n.id !== detail.declineNotification.id),
+                  ],
+                }
+              : {}),
+          };
         });
+        tripsRef.current = nextTrips;
+        setTrips(nextTrips);
+        saveCachedTripsForUser(responderProfile.id, nextTrips);
       }
     };
 
@@ -813,17 +827,16 @@ function AppContent() {
     const syncTripsWithUser = (profileSnapshot?: typeof userProfile) => {
       const targetUser = profileSnapshot || userProfile;
       if (!targetUser || !targetUser.avatar) return;
-      setTrips((prevTrips) => {
-        const { nextTrips, changedTripIds } = syncUserAvatarIntoTrips(prevTrips, targetUser);
-        if (changedTripIds.length === 0) return prevTrips;
-        saveCachedTripsForUser(targetUser.id, nextTrips);
-        changedTripIds.forEach((cid) => {
-          const updatedTrip = nextTrips.find((t) => t.id === cid);
-          if (updatedTrip) {
-            persistTripToFirestore(updatedTrip);
-          }
-        });
-        return nextTrips;
+      const { nextTrips, changedTripIds } = syncUserAvatarIntoTrips(tripsRef.current, targetUser);
+      if (changedTripIds.length === 0) return;
+      tripsRef.current = nextTrips;
+      setTrips(nextTrips);
+      saveCachedTripsForUser(targetUser.id, nextTrips);
+      changedTripIds.forEach((cid) => {
+        const updatedTrip = nextTrips.find((t) => t.id === cid);
+        if (updatedTrip) {
+          persistTripToFirestore(updatedTrip);
+        }
       });
     };
 
@@ -875,8 +888,12 @@ function AppContent() {
       const reachable = await probeServerConnectivity();
       if (!isCancelled && (reachable || navigator.onLine)) {
         setIsOnline(true);
+        if (onlineToastTimerRef.current) clearTimeout(onlineToastTimerRef.current);
         setShowOnlineToast(true);
-        setTimeout(() => setShowOnlineToast(false), 3500);
+        onlineToastTimerRef.current = setTimeout(() => {
+          setShowOnlineToast(false);
+          onlineToastTimerRef.current = null;
+        }, 3500);
       }
     };
 
@@ -997,26 +1014,28 @@ function AppContent() {
     }
   };
 
-  // Helper to update active trip & persist to Firestore
+  // Helper to update active trip & persist to Firestore outside state updaters
   const updateActiveTrip = (updater: (prevTrip: Trip) => Trip) => {
     if (!activeTrip) return;
     const targetTripId = activeTrip.id;
-    setTrips((prevTrips) => {
-      const nextTrips = prevTrips.map((t) => {
-        if (t.id === targetTripId) {
-          const updated: Trip = {
-            ...updater(t),
-            updatedAt: new Date().toISOString(),
-          };
-          // Persist to Firestore asynchronously (stripped of undefined)
-          persistTripToFirestore(updated);
-          return updated;
-        }
-        return t;
-      });
-      saveCachedTripsForUser(userProfile?.id, nextTrips);
-      return nextTrips;
+    let updatedTripToPersist: Trip | null = null;
+    const nextTrips = tripsRef.current.map((t) => {
+      if (t.id === targetTripId) {
+        const updated: Trip = {
+          ...updater(t),
+          updatedAt: new Date().toISOString(),
+        };
+        updatedTripToPersist = updated;
+        return updated;
+      }
+      return t;
     });
+    tripsRef.current = nextTrips;
+    setTrips(nextTrips);
+    saveCachedTripsForUser(userProfile?.id, nextTrips);
+    if (updatedTripToPersist) {
+      persistTripToFirestore(updatedTripToPersist);
+    }
   };
 
   // 1. Itinerary Handlers
@@ -1802,153 +1821,156 @@ function AppContent() {
         .sort((a: SavedPlace, b: SavedPlace) => (b.rating || 0) - (a.rating || 0));
     }
 
-    setTrips((prevTrips) => {
-      const nextTrips = prevTrips.map((trip) => {
-        if (trip.id !== targetId) return trip;
+    let aiUpdatedTripToPersist: Trip | null = null;
+    const nextTripsAfterAi = tripsRef.current.map((trip) => {
+      if (trip.id !== targetId) return trip;
 
-        let updatedTrip = { ...trip };
+      const updatedTrip = { ...trip };
 
-        // 1. Apply Itinerary Days
-        if (selectedTabs.includes('itinerary') && generatedData.days && Array.isArray(generatedData.days)) {
-          const s = trip.startDate ? new Date(trip.startDate) : new Date();
-          const newDays = generatedData.days.map((d: any, idx: number) => {
-            const dayNum = d.dayNumber || idx + 1;
-            const dateObj = new Date(s);
-            dateObj.setDate(s.getDate() + idx);
-            const dd = String(dateObj.getDate()).padStart(2, '0');
-            const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
-            const yyyy = dateObj.getFullYear();
-            const formattedDate = `${dd}/${mm}/${yyyy}`;
+      // 1. Apply Itinerary Days
+      if (selectedTabs.includes('itinerary') && generatedData.days && Array.isArray(generatedData.days)) {
+        const s = trip.startDate ? parseLocalDateInput(trip.startDate) : new Date();
+        const newDays = generatedData.days.map((d: any, idx: number) => {
+          const dayNum = d.dayNumber || idx + 1;
+          const dateObj = new Date(s);
+          dateObj.setDate(s.getDate() + idx);
+          const dd = String(dateObj.getDate()).padStart(2, '0');
+          const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+          const yyyy = dateObj.getFullYear();
+          const formattedDate = `${dd}/${mm}/${yyyy}`;
 
-            const rawTitle = (d.title || '').trim();
-            const strippedTitle = rawTitle.replace(/^(ngày|day)\s*\d+[\s:–-]*/i, '').trim();
-            const dayPrefix = isVi ? `Ngày ${dayNum}` : `Day ${dayNum}`;
-            const finalTitle = strippedTitle && strippedTitle.toLowerCase() !== dayPrefix.toLowerCase()
-              ? `${dayPrefix}: ${strippedTitle}`
-              : dayPrefix;
+          const rawTitle = (d.title || '').trim();
+          const strippedTitle = rawTitle.replace(/^(ngày|day)\s*\d+[\s:–-]*/i, '').trim();
+          const dayPrefix = isVi ? `Ngày ${dayNum}` : `Day ${dayNum}`;
+          const finalTitle = strippedTitle && strippedTitle.toLowerCase() !== dayPrefix.toLowerCase()
+            ? `${dayPrefix}: ${strippedTitle}`
+            : dayPrefix;
 
-            return {
-              dayNumber: dayNum,
-              date: isVi ? `Ngày ${dayNum} - ${formattedDate}` : `Day ${dayNum} - ${formattedDate}`,
-              title: finalTitle,
-              summary: '',
-              activities: (d.activities || []).map((a: any, actIdx: number) => ({
-                id: `ai-act-${Date.now()}-${dayNum}-${actIdx}`,
-                time: a.time || '10:00 AM',
-                title: a.title,
-                locationName: a.locationName || trip.destination,
-                category: (a.category as any) || 'sightseeing',
-                estimatedCost: a.estimatedCost || 0,
-                currency: a.currency || trip.currency,
-                notes: a.notes || '',
-                isCompleted: false,
-                ...(typeof a.rating === 'number' ? { rating: a.rating } : {}),
-                ...(typeof a.isFromSavedPlaces === 'boolean' ? { isFromSavedPlaces: a.isFromSavedPlaces } : {}),
-                ...(typeof a.lat === 'number' ? { lat: a.lat } : {}),
-                ...(typeof a.lng === 'number' ? { lng: a.lng } : {}),
-              })),
-            };
-          });
+          return {
+            dayNumber: dayNum,
+            date: isVi ? `Ngày ${dayNum} - ${formattedDate}` : `Day ${dayNum} - ${formattedDate}`,
+            title: finalTitle,
+            summary: '',
+            activities: (d.activities || []).map((a: any, actIdx: number) => ({
+              id: `ai-act-${Date.now()}-${dayNum}-${actIdx}`,
+              time: a.time || '10:00 AM',
+              title: a.title,
+              locationName: a.locationName || trip.destination,
+              category: (a.category as any) || 'sightseeing',
+              estimatedCost: a.estimatedCost || 0,
+              currency: a.currency || trip.currency,
+              notes: a.notes || '',
+              isCompleted: false,
+              ...(typeof a.rating === 'number' ? { rating: a.rating } : {}),
+              ...(typeof a.isFromSavedPlaces === 'boolean' ? { isFromSavedPlaces: a.isFromSavedPlaces } : {}),
+              ...(typeof a.lat === 'number' ? { lat: a.lat } : {}),
+              ...(typeof a.lng === 'number' ? { lng: a.lng } : {}),
+            })),
+          };
+        });
 
-          updatedTrip.days = newDays;
+        updatedTrip.days = newDays;
+      }
+
+      // 2. Apply Packing List
+      if (selectedTabs.includes('packing') && generatedData.packingItems && Array.isArray(generatedData.packingItems)) {
+        const newItems: PackingItem[] = generatedData.packingItems.map((item: any, idx: number) => ({
+          id: `p-gen-${Date.now()}-${idx}`,
+          category: item.category || 'Essentials',
+          name: item.name,
+          quantity: item.quantity || 1,
+          isPacked: false,
+        }));
+        const existingNames = new Set(updatedTrip.packingList.map((i) => i.name.toLowerCase()));
+        const filteredNew = newItems.filter((i) => !existingNames.has(i.name.toLowerCase()));
+        updatedTrip.packingList = [...updatedTrip.packingList, ...filteredNew];
+      }
+
+      // 3. Apply Sample Expenses
+      if (selectedTabs.includes('expenses') && generatedData.expenses && Array.isArray(generatedData.expenses)) {
+        let members = [...updatedTrip.members];
+        if (members.length === 0) {
+          members = [
+            {
+              id: 'm1',
+              ...(userProfile?.id ? { uid: userProfile.id } : {}),
+              name: userProfile?.displayName || (isVi ? 'Bạn (Trưởng nhóm)' : 'Alex Rivera (You)'),
+              ...(userProfile?.email ? { email: userProfile.email } : {}),
+              ...(userProfile?.phone ? { phone: userProfile.phone } : {}),
+              avatar: userProfile?.avatar || buildDefaultAvatar(userProfile?.displayName || 'TripMate'),
+              ...(userProfile?.id ? { isRegistered: true } : {}),
+            },
+          ];
+          updatedTrip.members = members;
+          updatedTrip.fundHolderId = 'm1';
         }
 
-        // 2. Apply Packing List
-        if (selectedTabs.includes('packing') && generatedData.packingItems && Array.isArray(generatedData.packingItems)) {
-          const newItems: PackingItem[] = generatedData.packingItems.map((item: any, idx: number) => ({
-            id: `p-gen-${Date.now()}-${idx}`,
-            category: item.category || 'Essentials',
-            name: item.name,
-            quantity: item.quantity || 1,
-            isPacked: false,
-          }));
-          const existingNames = new Set(updatedTrip.packingList.map((i) => i.name.toLowerCase()));
-          const filteredNew = newItems.filter((i) => !existingNames.has(i.name.toLowerCase()));
-          updatedTrip.packingList = [...updatedTrip.packingList, ...filteredNew];
+        const defaultPayer = members[0].id;
+        const allMemberIds = members.map((m) => m.id);
+
+        const newExpenses: Expense[] = generatedData.expenses.map((exp: any, idx: number) => ({
+          id: `exp-gen-${Date.now()}-${idx}`,
+          title: exp.title,
+          amount: exp.amount,
+          currency: exp.currency || updatedTrip.currency || 'USD',
+          category: exp.category || 'other',
+          paidBy: exp.paidBy || defaultPayer,
+          splitWith: exp.splitWith && exp.splitWith.length > 0 ? exp.splitWith : allMemberIds,
+          date: exp.date || updatedTrip.startDate || getLocalDateString(),
+          receiptNote: exp.receiptNote || (isVi ? 'Dự toán chi tiêu gợi ý từ AI' : 'Suggested expense estimate from AI'),
+        }));
+
+        updatedTrip.expenses = [...newExpenses, ...updatedTrip.expenses];
+      }
+
+      // 4. Apply Travel Documents
+      if (selectedTabs.includes('vault') && generatedData.documents && Array.isArray(generatedData.documents)) {
+        const newDocs: TravelDocument[] = generatedData.documents.map((doc: any, idx: number) => ({
+          id: `doc-gen-${Date.now()}-${idx}`,
+          title: doc.title,
+          docType: doc.docType || 'Other',
+          codeOrNumber: doc.codeOrNumber || '',
+          date: doc.date || updatedTrip.startDate,
+          cost: doc.cost,
+          notes: doc.notes || '',
+          urlOrFilename: doc.urlOrFilename,
+        }));
+
+        updatedTrip.documents = [...newDocs, ...updatedTrip.documents];
+      }
+
+      // 5. Merge AI Saved Places directly into shared Trip document for all group members
+      if (selectedTabs.includes('places') && rawNewPlaces.length > 0) {
+        const existingTripPlaces = Array.isArray(updatedTrip.savedPlaces) ? updatedTrip.savedPlaces : [];
+        const existingTripIds = new Set(existingTripPlaces.map((p) => p.id));
+        const existingTripKeys = new Set(
+          existingTripPlaces.map((p) => `${p.name.toLowerCase().trim()}_${p.cityName.toLowerCase().trim()}`)
+        );
+        const tripAdded = rawNewPlaces.filter(
+          (np) =>
+            !existingTripIds.has(np.id) &&
+            !existingTripKeys.has(`${np.name.toLowerCase().trim()}_${np.cityName.toLowerCase().trim()}`)
+        );
+        if (tripAdded.length > 0) {
+          updatedTrip.savedPlaces = [...tripAdded, ...existingTripPlaces];
         }
+      }
 
-        // 3. Apply Sample Expenses
-        if (selectedTabs.includes('expenses') && generatedData.expenses && Array.isArray(generatedData.expenses)) {
-          let members = [...updatedTrip.members];
-          if (members.length === 0) {
-            members = [
-              {
-                id: 'm1',
-                ...(userProfile?.id ? { uid: userProfile.id } : {}),
-                name: userProfile?.displayName || (isVi ? 'Bạn (Trưởng nhóm)' : 'Alex Rivera (You)'),
-                ...(userProfile?.email ? { email: userProfile.email } : {}),
-                ...(userProfile?.phone ? { phone: userProfile.phone } : {}),
-                avatar: userProfile?.avatar || buildDefaultAvatar(userProfile?.displayName || 'TripMate'),
-                ...(userProfile?.id ? { isRegistered: true } : {}),
-              },
-            ];
-            updatedTrip.members = members;
-            updatedTrip.fundHolderId = 'm1';
-          }
+      if (generatedData.destinationTitle && (!updatedTrip.title || updatedTrip.title.startsWith('Chuyến đi'))) {
+        updatedTrip.title = generatedData.destinationTitle;
+      }
 
-          const defaultPayer = members[0].id;
-          const allMemberIds = members.map((m) => m.id);
-
-          const newExpenses: Expense[] = generatedData.expenses.map((exp: any, idx: number) => ({
-            id: `exp-gen-${Date.now()}-${idx}`,
-            title: exp.title,
-            amount: exp.amount,
-            currency: exp.currency || updatedTrip.currency || 'USD',
-            category: exp.category || 'other',
-            paidBy: exp.paidBy || defaultPayer,
-            splitWith: exp.splitWith && exp.splitWith.length > 0 ? exp.splitWith : allMemberIds,
-            date: exp.date || updatedTrip.startDate || getLocalDateString(),
-            receiptNote: exp.receiptNote || (isVi ? 'Dự toán chi tiêu gợi ý từ AI' : 'Suggested expense estimate from AI'),
-          }));
-
-          updatedTrip.expenses = [...newExpenses, ...updatedTrip.expenses];
-        }
-
-        // 4. Apply Travel Documents
-        if (selectedTabs.includes('vault') && generatedData.documents && Array.isArray(generatedData.documents)) {
-          const newDocs: TravelDocument[] = generatedData.documents.map((doc: any, idx: number) => ({
-            id: `doc-gen-${Date.now()}-${idx}`,
-            title: doc.title,
-            docType: doc.docType || 'Other',
-            codeOrNumber: doc.codeOrNumber || '',
-            date: doc.date || updatedTrip.startDate,
-            cost: doc.cost,
-            notes: doc.notes || '',
-            urlOrFilename: doc.urlOrFilename,
-          }));
-
-          updatedTrip.documents = [...newDocs, ...updatedTrip.documents];
-        }
-
-        // 5. Merge AI Saved Places directly into shared Trip document for all group members
-        if (selectedTabs.includes('places') && rawNewPlaces.length > 0) {
-          const existingTripPlaces = Array.isArray(updatedTrip.savedPlaces) ? updatedTrip.savedPlaces : [];
-          const existingTripIds = new Set(existingTripPlaces.map((p) => p.id));
-          const existingTripKeys = new Set(
-            existingTripPlaces.map((p) => `${p.name.toLowerCase().trim()}_${p.cityName.toLowerCase().trim()}`)
-          );
-          const tripAdded = rawNewPlaces.filter(
-            (np) =>
-              !existingTripIds.has(np.id) &&
-              !existingTripKeys.has(`${np.name.toLowerCase().trim()}_${np.cityName.toLowerCase().trim()}`)
-          );
-          if (tripAdded.length > 0) {
-            updatedTrip.savedPlaces = [...tripAdded, ...existingTripPlaces];
-          }
-        }
-
-        if (generatedData.destinationTitle && (!updatedTrip.title || updatedTrip.title.startsWith('Chuyến đi'))) {
-          updatedTrip.title = generatedData.destinationTitle;
-        }
-
-        updatedTrip.updatedAt = new Date().toISOString();
-        const sanitizedUpdated = stripUndefinedDeep(updatedTrip);
-        persistTripToFirestore(sanitizedUpdated);
-        return sanitizedUpdated;
-      });
-      saveCachedTripsForUser(userProfile?.id, nextTrips);
-      return nextTrips;
+      updatedTrip.updatedAt = new Date().toISOString();
+      const sanitizedUpdated = stripUndefinedDeep(updatedTrip);
+      aiUpdatedTripToPersist = sanitizedUpdated;
+      return sanitizedUpdated;
     });
+    tripsRef.current = nextTripsAfterAi;
+    setTrips(nextTripsAfterAi);
+    saveCachedTripsForUser(userProfile?.id, nextTripsAfterAi);
+    if (aiUpdatedTripToPersist) {
+      persistTripToFirestore(aiUpdatedTripToPersist);
+    }
 
     // Also persist AI Saved Places to user saved_places collection + per-user cache/backup
     if (selectedTabs.includes('places') && rawNewPlaces.length > 0) {
@@ -1997,11 +2019,10 @@ function AppContent() {
       updatedAt: new Date().toISOString(),
     });
 
-    setTrips((prev) => {
-      const next = [tripToSave, ...prev];
-      saveCachedTripsForUser(userProfile?.id, next);
-      return next;
-    });
+    const nextCreatedTrips = [tripToSave, ...tripsRef.current];
+    tripsRef.current = nextCreatedTrips;
+    setTrips(nextCreatedTrips);
+    saveCachedTripsForUser(userProfile?.id, nextCreatedTrips);
 
     // Save to Firestore safely (stripped of undefined)
     persistTripToFirestore(tripToSave);
@@ -2045,12 +2066,12 @@ function AppContent() {
       });
 
       const invitedNames = allInviteesToSend.map((m) => m.name).join(', ');
-      setAppNotice(
+      showAppNotice(
         isVi
           ? `✉️ Đã tạo chuyến đi và gửi lời mời tham gia qua app tới: ${invitedNames}. Họ sẽ được thêm vào tab Chi tiêu khi đồng ý.`
-          : `✉️ Created trip and sent in-app invitations to: ${invitedNames}. They will appear in Expenses once accepted.`
+          : `✉️ Created trip and sent in-app invitations to: ${invitedNames}. They will appear in Expenses once accepted.`,
+        5000
       );
-      setTimeout(() => setAppNotice(null), 5000);
     }
 
     selectActiveTrip(tripToSave.id);
@@ -2069,108 +2090,108 @@ function AppContent() {
 
   // 6c. Update Trip Details (Title, dates, destination, budget, cover...)
   const handleUpdateTrip = (tripId: string, updatedFields: Partial<Trip> & { rearrangeAllDays?: boolean }) => {
-    setTrips((prevTrips) => {
-      const nextTrips = prevTrips.map((t) => {
-        if (t.id !== tripId) return t;
+    let updatedTripToPersist: Trip | null = null;
+    const nextTrips = tripsRef.current.map((t) => {
+      if (t.id !== tripId) return t;
 
-        const start = updatedFields.startDate || t.startDate;
-        const end = updatedFields.endDate || t.endDate;
+      const start = updatedFields.startDate || t.startDate;
+      const end = updatedFields.endDate || t.endDate;
 
-        let newDays = t.days;
-        if (start && end) {
-          const s = new Date(start);
-          const e = new Date(end);
-          const diffTime = e.getTime() - s.getTime();
-          const newDaysCount = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1);
-          const oldDaysCount = t.days.length;
+      let newDays = t.days;
+      if (start && end) {
+        const s = parseLocalDateInput(start);
+        const e = parseLocalDateInput(end);
+        const diffTime = e.getTime() - s.getTime();
+        const newDaysCount = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1);
+        const oldDaysCount = t.days.length;
 
-          if (newDaysCount > oldDaysCount) {
-            if (updatedFields.rearrangeAllDays) {
-              // Collect all existing activities from all previous days
-              const allActivities = t.days.flatMap((d) => d.activities);
-              const actsPerDay = Math.ceil(allActivities.length / newDaysCount);
+        if (newDaysCount > oldDaysCount) {
+          if (updatedFields.rearrangeAllDays) {
+            // Collect all existing activities from all previous days
+            const allActivities = t.days.flatMap((d) => d.activities);
+            const actsPerDay = Math.ceil(allActivities.length / newDaysCount);
 
-              newDays = Array.from({ length: newDaysCount }, (_, idx) => {
-                const dayNum = idx + 1;
-                const dateObj = new Date(s);
-                dateObj.setDate(s.getDate() + idx);
-                const dateStr = getLocalDateString(dateObj);
-
-                const dayActs = actsPerDay > 0
-                  ? allActivities.slice(idx * actsPerDay, (idx + 1) * actsPerDay)
-                  : [];
-
-                return {
-                  dayNumber: dayNum,
-                  date: dateStr,
-                  title: isVi ? `Ngày ${dayNum}` : `Day ${dayNum}`,
-                  summary: '',
-                  activities: dayActs,
-                };
-              });
-            } else {
-              // Keep days 1 to oldDaysCount as they are, append new days (oldDaysCount + 1 to newDaysCount)
-              const addedDays = Array.from({ length: newDaysCount - oldDaysCount }, (_, idx) => {
-                const dayNum = oldDaysCount + idx + 1;
-                const dateObj = new Date(s);
-                dateObj.setDate(s.getDate() + oldDaysCount + idx);
-                const dateStr = getLocalDateString(dateObj);
-
-                return {
-                  dayNumber: dayNum,
-                  date: dateStr,
-                  title: isVi ? `Ngày ${dayNum}` : `Day ${dayNum}`,
-                  summary: '',
-                  activities: [],
-                };
-              });
-              newDays = [...t.days, ...addedDays];
-            }
-          } else if (newDaysCount < oldDaysCount) {
-            // Shortening trip: keep days 1 to newDaysCount, and merge any activities from days > newDaysCount
-            // into the last day (newDaysCount) so NO activities or linked expenses are silently lost!
-            const truncatedDays = t.days.slice(newDaysCount);
-            const extraActivities = truncatedDays.flatMap((d) => d.activities);
-
-            newDays = t.days.slice(0, newDaysCount).map((day, idx) => {
+            newDays = Array.from({ length: newDaysCount }, (_, idx) => {
               const dayNum = idx + 1;
               const dateObj = new Date(s);
               dateObj.setDate(s.getDate() + idx);
               const dateStr = getLocalDateString(dateObj);
 
-              if (dayNum === newDaysCount && extraActivities.length > 0) {
-                return {
-                  ...day,
-                  date: dateStr,
-                  activities: [...day.activities, ...extraActivities],
-                };
-              }
+              const dayActs = actsPerDay > 0
+                ? allActivities.slice(idx * actsPerDay, (idx + 1) * actsPerDay)
+                : [];
+
+              return {
+                dayNumber: dayNum,
+                date: dateStr,
+                title: isVi ? `Ngày ${dayNum}` : `Day ${dayNum}`,
+                summary: '',
+                activities: dayActs,
+              };
+            });
+          } else {
+            // Keep days 1 to oldDaysCount as they are, append new days (oldDaysCount + 1 to newDaysCount)
+            const addedDays = Array.from({ length: newDaysCount - oldDaysCount }, (_, idx) => {
+              const dayNum = oldDaysCount + idx + 1;
+              const dateObj = new Date(s);
+              dateObj.setDate(s.getDate() + oldDaysCount + idx);
+              const dateStr = getLocalDateString(dateObj);
+
+              return {
+                dayNumber: dayNum,
+                date: dateStr,
+                title: isVi ? `Ngày ${dayNum}` : `Day ${dayNum}`,
+                summary: '',
+                activities: [],
+              };
+            });
+            newDays = [...t.days, ...addedDays];
+          }
+        } else if (newDaysCount < oldDaysCount) {
+          // Shortening trip: keep days 1 to newDaysCount, and merge any activities from days > newDaysCount
+          // into the last day (newDaysCount) so NO activities or linked expenses are silently lost!
+          const truncatedDays = t.days.slice(newDaysCount);
+          const extraActivities = truncatedDays.flatMap((d) => d.activities);
+
+          newDays = t.days.slice(0, newDaysCount).map((day, idx) => {
+            const dayNum = idx + 1;
+            const dateObj = new Date(s);
+            dateObj.setDate(s.getDate() + idx);
+            const dateStr = getLocalDateString(dateObj);
+
+            if (dayNum === newDaysCount && extraActivities.length > 0) {
               return {
                 ...day,
                 date: dateStr,
+                activities: [...day.activities, ...extraActivities],
               };
-            });
-          }
+            }
+            return {
+              ...day,
+              date: dateStr,
+            };
+          });
         }
+      }
 
-        const { rearrangeAllDays, ...fieldsToUpdate } = updatedFields;
-        const updatedTrip: Trip = {
-          ...t,
-          ...fieldsToUpdate,
-          days: newDays,
-          updatedAt: new Date().toISOString(),
-        };
+      const { rearrangeAllDays, ...fieldsToUpdate } = updatedFields;
+      const updatedTrip: Trip = {
+        ...t,
+        ...fieldsToUpdate,
+        days: newDays,
+        updatedAt: new Date().toISOString(),
+      };
+      updatedTripToPersist = updatedTrip;
+      return updatedTrip;
+    });
 
-        // Persist to Firestore safely
-        persistTripToFirestore(updatedTrip);
-
-        return updatedTrip;
-      });
-
-        saveCachedTripsForUser(userProfile?.id, nextTrips);
-        return nextTrips;
-      });
-    };
+    tripsRef.current = nextTrips;
+    setTrips(nextTrips);
+    saveCachedTripsForUser(userProfile?.id, nextTrips);
+    if (updatedTripToPersist) {
+      persistTripToFirestore(updatedTripToPersist);
+    }
+  };
 
   // 6d. Delete Active Trip (Only allowed if no activities are completed, with in-app confirm modal)
   const handleDeleteTrip = () => {
@@ -2238,14 +2259,12 @@ function AppContent() {
       // 2. Wait for Firestore deletion confirmation BEFORE reporting success
       await deleteDoc(doc(db, 'trips', targetId));
 
-      const remainingSync = trips.filter((t) => t.id !== targetId);
+      const remainingSync = tripsRef.current.filter((t) => t.id !== targetId);
       const fallbackActiveId = remainingSync[0]?.id || '';
 
-      setTrips((prevTrips) => {
-        const remaining = prevTrips.filter((t) => t.id !== targetId);
-        saveCachedTripsForUser(userProfile?.id, remaining);
-        return remaining;
-      });
+      tripsRef.current = remainingSync;
+      setTrips(remainingSync);
+      saveCachedTripsForUser(userProfile?.id, remainingSync);
 
       selectActiveTrip(
         activeTripId === targetId ? fallbackActiveId : activeTripId
@@ -2317,25 +2336,28 @@ function AppContent() {
     persistSavedPlaceToFirestore(newPlace, ownerId);
 
     if (targetTripId) {
-      setTrips((prevTrips) => {
-        const nextTrips = prevTrips.map((t) => {
-          if (t.id !== targetTripId) return t;
-          const existingTripPlaces = Array.isArray(t.savedPlaces) ? t.savedPlaces : [];
-          const nextDeletedIds = Array.isArray(t.deletedPlaceIds)
-            ? t.deletedPlaceIds.filter((delId) => delId !== newPlace.id)
-            : undefined;
-          const updatedTrip: Trip = stripUndefinedDeep({
-            ...t,
-            savedPlaces: [newPlace, ...existingTripPlaces.filter((p) => p.id !== newPlace.id)],
-            ...(nextDeletedIds ? { deletedPlaceIds: nextDeletedIds } : {}),
-            updatedAt: nowIso,
-          });
-          persistTripToFirestore(updatedTrip);
-          return updatedTrip;
+      let updatedTripForPlace: Trip | null = null;
+      const nextTrips = tripsRef.current.map((t) => {
+        if (t.id !== targetTripId) return t;
+        const existingTripPlaces = Array.isArray(t.savedPlaces) ? t.savedPlaces : [];
+        const nextDeletedIds = Array.isArray(t.deletedPlaceIds)
+          ? t.deletedPlaceIds.filter((delId) => delId !== newPlace.id)
+          : undefined;
+        const updatedTrip: Trip = stripUndefinedDeep({
+          ...t,
+          savedPlaces: [newPlace, ...existingTripPlaces.filter((p) => p.id !== newPlace.id)],
+          ...(nextDeletedIds ? { deletedPlaceIds: nextDeletedIds } : {}),
+          updatedAt: nowIso,
         });
-        saveCachedTripsForUser(userProfile?.id, nextTrips);
-        return nextTrips;
+        updatedTripForPlace = updatedTrip;
+        return updatedTrip;
       });
+      tripsRef.current = nextTrips;
+      setTrips(nextTrips);
+      saveCachedTripsForUser(userProfile?.id, nextTrips);
+      if (updatedTripForPlace) {
+        persistTripToFirestore(updatedTripForPlace);
+      }
     }
   };
 
@@ -2377,29 +2399,30 @@ function AppContent() {
 
     persistSavedPlaceToFirestore(updatedPlace, preservedOwnerId);
 
-    setTrips((prevTrips) => {
-      let anyUpdated = false;
-      const nextTrips = prevTrips.map((t) => {
-        const hasPlaceInTrip = Array.isArray(t.savedPlaces) && t.savedPlaces.some((p) => p.id === id);
-        if (t.id !== targetTripId && !hasPlaceInTrip) return t;
-        anyUpdated = true;
-        const existingTripPlaces = Array.isArray(t.savedPlaces) ? t.savedPlaces : [];
-        const nextTripPlaces = hasPlaceInTrip
-          ? existingTripPlaces.map((p) => (p.id === id ? updatedPlace : p))
-          : [updatedPlace, ...existingTripPlaces];
-        const updatedTrip: Trip = stripUndefinedDeep({
-          ...t,
-          savedPlaces: nextTripPlaces,
-          updatedAt: nowIso,
-        });
-        persistTripToFirestore(updatedTrip);
-        return updatedTrip;
+    const tripsToPersist: Trip[] = [];
+    let anyEditUpdated = false;
+    const nextEditedTrips = tripsRef.current.map((t) => {
+      const hasPlaceInTrip = Array.isArray(t.savedPlaces) && t.savedPlaces.some((p) => p.id === id);
+      if (t.id !== targetTripId && !hasPlaceInTrip) return t;
+      anyEditUpdated = true;
+      const existingTripPlaces = Array.isArray(t.savedPlaces) ? t.savedPlaces : [];
+      const nextTripPlaces = hasPlaceInTrip
+        ? existingTripPlaces.map((p) => (p.id === id ? updatedPlace : p))
+        : [updatedPlace, ...existingTripPlaces];
+      const updatedTrip: Trip = stripUndefinedDeep({
+        ...t,
+        savedPlaces: nextTripPlaces,
+        updatedAt: nowIso,
       });
-      if (anyUpdated) {
-        saveCachedTripsForUser(userProfile?.id, nextTrips);
-      }
-      return anyUpdated ? nextTrips : prevTrips;
+      tripsToPersist.push(updatedTrip);
+      return updatedTrip;
     });
+    if (anyEditUpdated) {
+      tripsRef.current = nextEditedTrips;
+      setTrips(nextEditedTrips);
+      saveCachedTripsForUser(userProfile?.id, nextEditedTrips);
+      tripsToPersist.forEach((ut) => persistTripToFirestore(ut));
+    }
   };
 
   const handleDeleteSavedPlace = (id: string) => {
@@ -2420,31 +2443,32 @@ function AppContent() {
       handleFirestoreError(err, OperationType.DELETE, `saved_places/${id}`);
     });
 
-    setTrips((prevTrips) => {
-      let anyUpdated = false;
-      const nextTrips = prevTrips.map((t) => {
-        const hasPlaceInTrip = Array.isArray(t.savedPlaces) && t.savedPlaces.some((p) => p.id === id);
-        if (t.id !== existingPlace?.tripId && !hasPlaceInTrip) return t;
-        anyUpdated = true;
-        const nextTripPlaces = Array.isArray(t.savedPlaces)
-          ? t.savedPlaces.filter((p) => p.id !== id)
-          : [];
-        const prevDeleted = Array.isArray(t.deletedPlaceIds) ? t.deletedPlaceIds : [];
-        const nextDeleted = Array.from(new Set([...prevDeleted, id])).slice(-200);
-        const updatedTrip: Trip = stripUndefinedDeep({
-          ...t,
-          savedPlaces: nextTripPlaces,
-          deletedPlaceIds: nextDeleted,
-          updatedAt: nowIso,
-        });
-        persistTripToFirestore(updatedTrip);
-        return updatedTrip;
+    const deletedPlaceTripsToPersist: Trip[] = [];
+    let anyDeleteUpdated = false;
+    const nextDeletedTrips = tripsRef.current.map((t) => {
+      const hasPlaceInTrip = Array.isArray(t.savedPlaces) && t.savedPlaces.some((p) => p.id === id);
+      if (t.id !== existingPlace?.tripId && !hasPlaceInTrip) return t;
+      anyDeleteUpdated = true;
+      const nextTripPlaces = Array.isArray(t.savedPlaces)
+        ? t.savedPlaces.filter((p) => p.id !== id)
+        : [];
+      const prevDeleted = Array.isArray(t.deletedPlaceIds) ? t.deletedPlaceIds : [];
+      const nextDeleted = Array.from(new Set([...prevDeleted, id])).slice(-200);
+      const updatedTrip: Trip = stripUndefinedDeep({
+        ...t,
+        savedPlaces: nextTripPlaces,
+        deletedPlaceIds: nextDeleted,
+        updatedAt: nowIso,
       });
-      if (anyUpdated) {
-        saveCachedTripsForUser(userProfile?.id, nextTrips);
-      }
-      return anyUpdated ? nextTrips : prevTrips;
+      deletedPlaceTripsToPersist.push(updatedTrip);
+      return updatedTrip;
     });
+    if (anyDeleteUpdated) {
+      tripsRef.current = nextDeletedTrips;
+      setTrips(nextDeletedTrips);
+      saveCachedTripsForUser(userProfile?.id, nextDeletedTrips);
+      deletedPlaceTripsToPersist.forEach((ut) => persistTripToFirestore(ut));
+    }
   };
 
   const handleScheduleSavedPlaceToTrip = (
@@ -2453,40 +2477,43 @@ function AppContent() {
     place: SavedPlace,
     time: string
   ) => {
-    setTrips((prevTrips) => {
-      const nextTrips = prevTrips.map((t) => {
-        if (t.id === tripId) {
-          const newActivity: ActivityItem = {
-            id: `act-${Date.now()}`,
-            time: time || '10:00 AM',
-            title: place.name,
-            locationName: place.address ? `${place.name}, ${place.address}` : `${place.name}, ${place.cityName}`,
-            category: place.category,
-            estimatedCost: place.estimatedCost || 0,
-            notes: place.notes || '',
-            isCompleted: false,
-          };
+    let scheduledTripToPersist: Trip | null = null;
+    const nextScheduledTrips = tripsRef.current.map((t) => {
+      if (t.id === tripId) {
+        const newActivity: ActivityItem = {
+          id: `act-${Date.now()}`,
+          time: time || '10:00 AM',
+          title: place.name,
+          locationName: place.address ? `${place.name}, ${place.address}` : `${place.name}, ${place.cityName}`,
+          category: place.category,
+          estimatedCost: place.estimatedCost || 0,
+          notes: place.notes || '',
+          isCompleted: false,
+        };
 
-          const updatedDays = t.days.map((d) => {
-            if (d.dayNumber === dayNumber) {
-              return { ...d, activities: [...d.activities, newActivity] };
-            }
-            return d;
-          });
+        const updatedDays = t.days.map((d) => {
+          if (d.dayNumber === dayNumber) {
+            return { ...d, activities: [...d.activities, newActivity] };
+          }
+          return d;
+        });
 
-          const updatedTrip: Trip = {
-            ...t,
-            days: updatedDays,
-            updatedAt: new Date().toISOString(),
-          };
-          persistTripToFirestore(updatedTrip);
-          return updatedTrip;
-        }
-        return t;
-      });
-      saveCachedTripsForUser(userProfile?.id, nextTrips);
-      return nextTrips;
+        const updatedTrip: Trip = {
+          ...t,
+          days: updatedDays,
+          updatedAt: new Date().toISOString(),
+        };
+        scheduledTripToPersist = updatedTrip;
+        return updatedTrip;
+      }
+      return t;
     });
+    tripsRef.current = nextScheduledTrips;
+    setTrips(nextScheduledTrips);
+    saveCachedTripsForUser(userProfile?.id, nextScheduledTrips);
+    if (scheduledTripToPersist) {
+      persistTripToFirestore(scheduledTripToPersist);
+    }
 
     selectActiveTrip(tripId);
     selectActiveTab('itinerary');

@@ -155,16 +155,16 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
       <div className="relative w-full max-w-lg bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[88vh] my-auto overflow-hidden animate-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 bg-teal-600 text-white shrink-0">
+        <div className="flex items-center justify-between px-5 py-4 tm-modal-header shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-white leading-tight">
+              <h3 className="text-base font-semibold leading-tight">
                 {isVi ? 'Quét Hóa Đơn AI (OCR)' : 'AI Receipt Scanner (OCR)'}
               </h3>
-              <p className="text-[11px] text-teal-50/90 font-normal">
+              <p className="text-[11px] opacity-85 font-normal">
                 {isVi ? 'Trích xuất tên quán, số tiền & danh mục.' : 'Auto-extract merchant, total & category.'}
               </p>
             </div>
@@ -172,7 +172,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
+            className="p-1.5 opacity-85 hover:opacity-100 rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -355,7 +355,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
             <button
               type="button"
               onClick={handleApply}
-              className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+              className="px-4 py-2 tm-btn-primary text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{isVi ? 'Áp dụng vào Form chi tiêu' : 'Apply to Expense Form'}</span>

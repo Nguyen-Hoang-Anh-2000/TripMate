@@ -374,7 +374,7 @@ export const ForgotPasswordFlow: React.FC<ForgotPasswordFlowProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 tm-btn-primary active:scale-[0.99] rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <span>
                   {isSubmitting
@@ -486,7 +486,7 @@ export const ForgotPasswordFlow: React.FC<ForgotPasswordFlowProps> = ({
               <button
                 type="button"
                 onClick={handleSendOtp}
-                className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-2.5 px-4 tm-btn-primary active:scale-[0.99] rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>{isVi ? 'Gửi mã OTP xác thực' : 'Send OTP Code'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -524,7 +524,7 @@ export const ForgotPasswordFlow: React.FC<ForgotPasswordFlowProps> = ({
                 <span className={`text-[11px] ${isDark ? 'text-teal-300/80' : 'text-teal-700'}`}>
                   {isVi ? 'Mã xác thực (DEV):' : 'Verification code (DEV):'}
                 </span>
-                <span className="font-mono text-sm font-black tracking-[0.25em] px-2.5 py-1 rounded-lg bg-teal-600 text-white">
+                <span className="font-mono text-sm font-black tracking-[0.25em] px-2.5 py-1 rounded-lg tm-btn-primary">
                   {generatedOtp}
                 </span>
               </div>
@@ -597,7 +597,7 @@ export const ForgotPasswordFlow: React.FC<ForgotPasswordFlowProps> = ({
             <button
               type="submit"
               disabled={otpLocked || otpInput.length < 6}
-              className="flex-1 py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="flex-1 py-2.5 px-4 tm-btn-primary rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <span>{isVi ? 'Xác nhận OTP' : 'Verify OTP'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -679,7 +679,7 @@ export const ForgotPasswordFlow: React.FC<ForgotPasswordFlowProps> = ({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full py-2.5 px-4 tm-btn-primary active:scale-[0.99] rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <span>
               {isSubmitting

@@ -88,9 +88,9 @@ export const SpentBreakdownModal: React.FC<SpentBreakdownModalProps> = ({
       <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 tm-modal-header flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <Receipt className="w-5 h-5 text-white" />
+            <Receipt className="w-5 h-5" />
             <h3 className="font-bold text-sm sm:text-base">
               {isVi ? 'Tổng Hợp Chi Phí Đã Chi' : 'Expense Breakdown'}
             </h3>
@@ -98,7 +98,7 @@ export const SpentBreakdownModal: React.FC<SpentBreakdownModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/15 opacity-85 hover:opacity-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -144,7 +144,7 @@ export const SpentBreakdownModal: React.FC<SpentBreakdownModalProps> = ({
                     className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-full bg-teal-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-full tm-btn-primary font-bold text-xs flex items-center justify-center shrink-0">
                         {member.name.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0 truncate">
@@ -221,7 +221,7 @@ export const SpentBreakdownModal: React.FC<SpentBreakdownModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            className="px-4 py-2 tm-btn-primary rounded-xl text-xs font-bold transition-colors cursor-pointer"
           >
             {isVi ? 'Đóng' : 'Close'}
           </button>
