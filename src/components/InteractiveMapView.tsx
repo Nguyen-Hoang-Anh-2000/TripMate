@@ -665,7 +665,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
   return (
     <div className="space-y-3">
       {/* 1. Mobile-First Clean Header Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 shadow-2xs flex items-center justify-between gap-3 relative z-30">
+      <div className="tm-card rounded-3xl px-3.5 py-2.5 flex items-center justify-between gap-3 relative z-30">
         {/* Left: Merged Google Maps Route Button (Icon Mũi Tên Con Diều) + Destination Title + Stop Count */}
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <a
@@ -673,17 +673,17 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
             target="_blank"
             rel="noopener noreferrer"
             title={isVi ? 'Mở chỉ đường lộ trình trên Google Maps' : 'Open route directions in Google Maps'}
-            className="w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-xs flex items-center justify-center shrink-0 transition-all cursor-pointer group"
+            className="tm-btn-primary w-9 h-9 rounded-xl active:scale-95 flex items-center justify-center shrink-0 transition-all cursor-pointer group"
           >
             <Navigation className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </a>
 
           <div className="min-w-0 flex-1">
-            <h2 className="font-extrabold text-slate-900 text-xs sm:text-sm truncate leading-tight">
+            <h2 className="font-display font-extrabold tm-text-ink text-xs sm:text-sm truncate leading-tight">
               {trip.destination}
             </h2>
-            <p className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 mt-0.5 truncate">
-              <MapPin className="w-3 h-3 text-teal-600 shrink-0" />
+            <p className="text-[11px] font-semibold tm-text-muted flex items-center gap-1 mt-0.5 truncate">
+              <MapPin className="w-3 h-3 tm-text-primary shrink-0" />
               <span>
                 {filteredWaypoints.length} {isVi ? 'địa điểm' : filteredWaypoints.length === 1 ? 'stop' : 'stops'}
               </span>
@@ -775,14 +775,14 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
       {/* 2. Main Map & Waypoints List Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
         {/* Interactive Google Map Box */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-1.5 sm:p-2 shadow-2xs relative overflow-hidden flex flex-col h-[410px] sm:h-[480px] lg:h-[560px]">
+        <div className="lg:col-span-2 tm-card rounded-3xl p-1.5 sm:p-2 relative overflow-hidden flex flex-col h-[410px] sm:h-[480px] lg:h-[560px]">
           {/* Floating Map Mode Switcher (Top Right, Compact) */}
-          <div className="absolute top-3 right-3 z-20 bg-white/95 backdrop-blur-md p-1 rounded-xl border border-slate-200 shadow-md flex items-center gap-0.5 text-xs">
+          <div className="absolute top-3 right-3 z-20 bg-white/95 backdrop-blur-md p-1 rounded-xl border tm-border-theme shadow-md flex items-center gap-0.5 text-xs">
             <button
               type="button"
               onClick={() => setMapMode('google-roadmap')}
               className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer ${
-                mapMode === 'google-roadmap' ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                mapMode === 'google-roadmap' ? 'tm-btn-primary' : 'tm-text-muted hover:bg-[var(--tm-surface-soft)]'
               }`}
             >
               {isVi ? 'Bản đồ' : 'Map'}
@@ -791,7 +791,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
               type="button"
               onClick={() => setMapMode('google-satellite')}
               className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer ${
-                mapMode === 'google-satellite' ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                mapMode === 'google-satellite' ? 'tm-btn-primary' : 'tm-text-muted hover:bg-[var(--tm-surface-soft)]'
               }`}
             >
               {isVi ? 'Vệ tinh' : 'Satellite'}
@@ -800,18 +800,18 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({ trip }) 
               type="button"
               onClick={() => setMapMode('google-terrain')}
               className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer ${
-                mapMode === 'google-terrain' ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                mapMode === 'google-terrain' ? 'tm-btn-primary' : 'tm-text-muted hover:bg-[var(--tm-surface-soft)]'
               }`}
             >
               {isVi ? 'Địa hình' : 'Terrain'}
             </button>
           </div>
 
-          <div ref={mapContainerRef} className="w-full h-full flex-1 rounded-xl"></div>
+          <div ref={mapContainerRef} className="w-full h-full flex-1 rounded-2xl"></div>
         </div>
 
         {/* Side Location List / Mobile Collapsible Bottom Sheet */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs flex flex-col justify-between overflow-hidden lg:max-h-[560px]">
+        <div className="tm-card rounded-3xl p-3.5 flex flex-col justify-between overflow-hidden lg:max-h-[560px]">
           <div className="flex flex-col flex-1 overflow-hidden">
             {/* List Header + Mobile Sheet Toggle + Sort Mode Switcher */}
             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 shrink-0">

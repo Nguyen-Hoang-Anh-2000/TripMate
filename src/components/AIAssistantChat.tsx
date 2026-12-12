@@ -564,16 +564,16 @@ export const AIAssistantChat: React.FC<AIAssistantChatProps> = ({
   };
 
   return (
-    <div className="fixed bottom-20 left-3 right-3 sm:left-auto sm:bottom-4 sm:right-4 z-50 sm:w-[400px] h-[min(560px,78dvh)] sm:h-[min(580px,82dvh)] bg-white rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
+    <div className="fixed bottom-20 left-3 right-3 sm:left-auto sm:bottom-4 sm:right-4 z-50 sm:w-[400px] h-[min(560px,78dvh)] sm:h-[min(580px,82dvh)] tm-card rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
       {/* Header */}
-      <div className="px-4 py-3 bg-teal-600 text-white flex items-center justify-between border-b border-teal-700/20">
+      <div className="px-4 py-3 tm-modal-header text-white flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-white/15 text-white border border-white/20 flex items-center justify-center">
             <Bot className="w-4 h-4 text-white" />
           </div>
           <div>
             <h4 className="font-display font-bold text-xs text-white">{t('aiChat.title')}</h4>
-            <p className="text-[10px] text-teal-50/90">
+            <p className="text-[10px] text-white/85">
               {isVi ? 'AI Agent • Thêm lịch trình & đọc vé' : 'AI Agent • Itinerary & Ticket Reader'}
             </p>
           </div>
@@ -604,8 +604,8 @@ export const AIAssistantChat: React.FC<AIAssistantChatProps> = ({
             <div
               className={`max-w-[90%] p-3 rounded-2xl text-xs leading-relaxed ${
                 msg.sender === 'user'
-                  ? 'bg-teal-600 text-white rounded-br-none shadow-2xs'
-                  : 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-none shadow-2xs'
+                  ? 'tm-btn-primary rounded-br-none'
+                  : 'tm-card-soft tm-text-ink rounded-bl-none'
               }`}
             >
               {msg.attachmentMeta && (
@@ -666,7 +666,7 @@ export const AIAssistantChat: React.FC<AIAssistantChatProps> = ({
                                   onClick={() => handleToggleProposedAction(msg.id, act.id)}
                                   className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 cursor-pointer ${
                                     isChecked
-                                      ? 'bg-teal-600 border-teal-600 text-white'
+                                      ? 'bg-[var(--tm-primary)] border-[var(--tm-primary)] text-white'
                                       : 'bg-white border-slate-300'
                                   }`}
                                 >
@@ -760,7 +760,7 @@ export const AIAssistantChat: React.FC<AIAssistantChatProps> = ({
                         type="button"
                         disabled={(msg.selectedActionIds || []).length === 0}
                         onClick={() => handleConfirmProposedActions(msg.id)}
-                        className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white shadow-2xs cursor-pointer transition-colors flex items-center gap-1"
+                        className="tm-btn-primary px-3 py-1.5 rounded-lg text-[11px] font-bold disabled:opacity-40 cursor-pointer transition-colors flex items-center gap-1"
                       >
                         <Check className="w-3 h-3" />
                         <span>{isVi ? 'Xác nhận thêm' : 'Confirm Add'}</span>
@@ -831,16 +831,16 @@ export const AIAssistantChat: React.FC<AIAssistantChatProps> = ({
                 isVi ? 'Thêm quán Lẩu gà lá é vào tối Ngày 1' : 'Add local dinner spot to Day 1 evening'
               )
             }
-            className="flex-1 px-2 py-1 text-[10px] font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 rounded-lg border border-teal-200/70 transition-colors cursor-pointer truncate text-left"
+            className="flex-1 px-2 py-1 text-[10px] font-semibold tm-badge-primary rounded-lg transition-colors cursor-pointer truncate text-left"
           >
             {isVi ? '⚡ Thử: Thêm vào Ngày 1' : '⚡ Try: Add to Day 1'}
           </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="px-2 py-1 text-[10px] font-semibold bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-800 rounded-lg border border-slate-200/70 transition-colors cursor-pointer shrink-0 flex items-center gap-1"
+            className="px-2 py-1 text-[10px] font-semibold tm-btn-soft rounded-lg transition-colors cursor-pointer shrink-0 flex items-center gap-1"
           >
-            <Paperclip className="w-3 h-3 text-teal-600" />
+            <Paperclip className="w-3 h-3 tm-text-primary" />
             <span>{isVi ? 'Gửi ảnh/PDF vé' : 'Attach Ticket/PDF'}</span>
           </button>
         </div>
@@ -939,7 +939,7 @@ export const AIAssistantChat: React.FC<AIAssistantChatProps> = ({
         <button
           type="submit"
           disabled={(!inputMsg.trim() && !pendingAttachment) || loading}
-          className="p-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl transition-all disabled:opacity-40 shrink-0 shadow-xs cursor-pointer"
+          className="tm-btn-primary p-2.5 rounded-xl transition-all disabled:opacity-40 shrink-0 cursor-pointer"
         >
           <Send className="w-4 h-4" />
         </button>

@@ -420,6 +420,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
     return placesList
       .map((p, idx) => ({
         id: `p-saved-${variation}-${idx + 1}`,
+        ownerName: 'AI',
         cityName: dest,
         name: p.name,
         category: p.category,
@@ -649,6 +650,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
             if (!alreadySaved && !alreadyAdded && a.title) {
               itineraryGeneratedPlaces.push({
                 id: `p-auto-${currentVariation}-${itineraryGeneratedPlaces.length + 1}`,
+                ownerName: 'AI',
                 cityName: destination.trim(),
                 name: a.title,
                 category: a.category || 'sightseeing',
@@ -811,10 +813,10 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="bg-white w-full max-w-2xl rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
+      <div className="tm-card w-full max-w-2xl rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Modal Header */}
-        <div className="px-4 py-3 sm:px-6 sm:py-3.5 bg-teal-600 text-white flex items-center justify-between shrink-0">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 tm-modal-header text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-white/15 text-white border border-white/20 flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4 text-white" />
@@ -823,7 +825,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
               <h3 className="font-display font-bold text-sm sm:text-base text-white">
                 {isVi ? 'Lịch trình AI' : 'AI Itinerary'}
               </h3>
-              <p className="text-[11px] text-teal-50/90 font-medium">
+              <p className="text-[11px] text-white/85 font-medium">
                 {!previewResult
                   ? (isVi ? 'Bước 1: Chọn sở thích & ngân sách' : 'Step 1: Preferences & Budget')
                   : (isVi ? 'Bước 2: Xem trước & Áp dụng' : 'Step 2: Preview & Apply')}
@@ -909,7 +911,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                   type="button"
                   disabled={loading}
                   onClick={handleConfirmAutoFill}
-                  className="flex-1 py-2.5 px-4 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="tm-btn-primary flex-1 py-2.5 px-4 text-xs font-bold disabled:opacity-50 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>{isVi ? 'Đồng ý, tự sinh & tạo lịch trình' : 'Yes, auto-generate & create'}</span>
@@ -921,19 +923,19 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
             <form noValidate onSubmit={handleGenerate} className="space-y-4 sm:space-y-5">
               
               {/* Trip Target Info Card (Destination & Budget already selected) */}
-              <div className="p-3 bg-teal-50/70 border border-teal-200/80 rounded-2xl space-y-2 text-xs">
+              <div className="p-3 tm-card-soft border-[var(--tm-border-strong)] rounded-2xl space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-teal-900 font-semibold truncate">
-                    <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
+                  <div className="flex items-center gap-2 tm-text-ink font-semibold truncate">
+                    <MapPin className="w-4 h-4 tm-text-primary shrink-0" />
                     <span className="truncate">{destination}</span>
-                    <span className="text-teal-400">•</span>
+                    <span className="tm-text-primary">•</span>
                     <span>{durationDays} {isVi ? 'ngày' : durationDays === 1 ? 'day' : 'days'}</span>
                   </div>
-                  <div className="font-bold text-teal-800 shrink-0 bg-white px-2.5 py-1 rounded-xl border border-teal-200/80 shadow-2xs">
+                  <div className="font-bold tm-text-primary shrink-0 bg-[var(--tm-surface)] px-2.5 py-1 rounded-xl border tm-border-theme shadow-2xs">
                     {formatMoney(parseFloat(budgetAmount) || 500, targetTrip?.currency || 'USD', lang)}
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-teal-800/90 leading-snug border-t border-teal-200/60 pt-2">
+                <div className="flex items-center gap-1.5 text-[11px] tm-text-muted leading-snug border-t tm-divider pt-2">
                   <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400 shrink-0" />
                   <span>
                     {rankedMatchingSaved.length > 0
@@ -951,10 +953,10 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <label className="text-xs font-bold text-slate-900">
+                    <label className="text-xs font-bold tm-text-ink">
                       {isVi ? 'Chọn mục gợi ý' : 'Select suggested items'}
                     </label>
-                    <span className="text-[11px] font-semibold text-teal-600 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
+                    <span className="tm-badge-primary text-[11px] font-semibold px-2 py-0.5 rounded-full">
                       {selectedTabs.length}/4
                     </span>
                   </div>
@@ -963,7 +965,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                     <button
                       type="button"
                       onClick={handleSelectAllTabs}
-                      className="text-teal-600 hover:text-teal-700 font-semibold hover:underline cursor-pointer"
+                      className="tm-text-primary font-semibold hover:underline cursor-pointer"
                     >
                       {isVi ? 'Chọn tất cả' : 'Select all'}
                     </button>
@@ -982,21 +984,21 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                         onClick={() => toggleTab(tab.key)}
                         className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2 select-none min-h-[42px] ${
                           isSelected
-                            ? 'bg-teal-50/80 border-teal-500 shadow-2xs ring-1 ring-teal-500/20'
-                            : 'bg-slate-50/60 border-slate-200 hover:bg-slate-100 text-slate-600'
+                            ? 'bg-[var(--tm-primary-soft)] border-[var(--tm-primary)] shadow-2xs ring-1 ring-[var(--tm-primary)]/20'
+                            : 'tm-card-soft hover:bg-[var(--tm-surface)] tm-text-muted'
                         }`}
                       >
                         <div
                           className={`w-4 h-4 rounded flex items-center justify-center shrink-0 transition-colors ${
-                            isSelected ? 'bg-teal-600 text-white' : 'border border-slate-300 bg-white text-transparent'
+                            isSelected ? 'bg-[var(--tm-primary)] text-white' : 'border border-slate-300 bg-white text-transparent'
                           }`}
                         >
                           <Check className="w-3 h-3" />
                         </div>
 
-                        <TabIcon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-teal-600' : 'text-slate-400'}`} />
+                        <TabIcon className={`w-4 h-4 shrink-0 ${isSelected ? 'tm-text-primary' : 'tm-text-muted'}`} />
 
-                        <span className={`text-xs font-medium truncate ${isSelected ? 'text-teal-950 font-semibold' : 'text-slate-700'}`}>
+                        <span className={`text-xs font-medium truncate ${isSelected ? 'tm-text-ink font-semibold' : 'tm-text-muted'}`}>
                           {isVi ? tab.labelVi : tab.labelEn}
                         </span>
                       </div>
@@ -1073,7 +1075,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                 <button
                   type="submit"
                   disabled={loading || selectedTabs.length === 0}
-                  className="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="tm-btn-primary w-full py-3 font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {loading ? (
                     <>
@@ -1685,10 +1687,10 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                   type="button"
                   onClick={handleRegenerate}
                   disabled={loading}
-                  className="py-2.5 px-3 text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200/80 rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="tm-btn-soft py-2.5 px-3 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                   title={isVi ? 'Đổi gợi ý khác' : 'Try alternative suggestion'}
                 >
-                  <RotateCw className={`w-3.5 h-3.5 text-teal-600 ${loading ? 'animate-spin' : ''}`} />
+                  <RotateCw className={`w-3.5 h-3.5 tm-text-primary ${loading ? 'animate-spin' : ''}`} />
                   <span>{isVi ? 'Đổi gợi ý khác' : 'Try another'}</span>
                 </button>
 
@@ -1696,7 +1698,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                   type="button"
                   onClick={handleApply}
                   disabled={totalSelectedAcrossTabs === 0}
-                  className="flex-1 py-2.5 px-4 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-md transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="tm-btn-primary flex-1 py-2.5 px-4 text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
                   <span>

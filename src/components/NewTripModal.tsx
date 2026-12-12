@@ -519,10 +519,10 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="bg-white w-full max-w-xl rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
+      <div className="tm-card w-full max-w-xl rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="px-4 py-3 sm:px-6 sm:py-3.5 bg-teal-600 text-white flex items-center justify-between shrink-0">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 tm-modal-header text-white flex items-center justify-between shrink-0">
           <h3 className="font-display font-bold text-sm sm:text-base">
             {t('newTrip.modalTitle')}
           </h3>
@@ -999,9 +999,9 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 <label className="block text-xs font-semibold text-slate-700">{isVi ? 'Ảnh bìa chuyến đi' : 'Cover Photo'}</label>
                 <label
                   htmlFor="new-trip-cover-upload"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2.5 py-1 rounded-lg cursor-pointer transition-colors"
+                  className="tm-btn-soft inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg cursor-pointer transition-colors"
                 >
-                  <Camera className="w-3.5 h-3.5 text-teal-600" />
+                  <Camera className="w-3.5 h-3.5 tm-text-primary" />
                   <span>{isVi ? 'Tải ảnh' : 'Upload photo'}</span>
                 </label>
                 <input
@@ -1069,7 +1069,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-md transition-colors cursor-pointer flex items-center gap-1.5"
+                className="tm-btn-primary px-5 py-2 font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <span>{isVi ? 'Tạo chuyến đi' : 'Create Trip'}</span>
               </button>

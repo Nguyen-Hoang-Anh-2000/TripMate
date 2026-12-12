@@ -45,6 +45,8 @@ import {
 import { Trip, TravelDocument, VaultPinSecurity, TripNotification } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { ThemeEmptyScene } from './ThemeIllustrations';
 import { hashStringSHA256 } from '../utils/cryptoUtils';
 import { formatTripNotificationI18n } from '../utils/notificationI18n';
 import { compressImage } from '../utils/imageUtils';
@@ -67,6 +69,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
 }) => {
   const { lang } = useLanguage();
   const isVi = lang === 'vi';
+  const { themeId } = useTheme();
 
   // Modals state
   const [modalMode, setModalMode] = useState<'add' | 'edit' | null>(null);
@@ -974,13 +977,13 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
     <div className="space-y-4 relative">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-18 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2 text-xs font-semibold animate-in fade-in slide-in-from-top-4 duration-200 border border-slate-700 max-w-md w-[92%]">
-          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span className="flex-1 leading-snug">{toastMessage}</span>
+        <div className="fixed top-18 left-1/2 -translate-x-1/2 z-50 tm-card px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-semibold animate-in fade-in slide-in-from-top-4 duration-200 max-w-md w-[92%]">
+          <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+          <span className="flex-1 leading-snug tm-text-ink">{toastMessage}</span>
           <button
             type="button"
             onClick={() => setToastMessage(null)}
-            className="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer shrink-0"
+            className="p-1 tm-text-muted hover:tm-text-ink rounded-lg cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -1020,7 +1023,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDirectApprovePending(pendingSecurityRequest)}
-                    className="py-1.5 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
+                    className="tm-btn-primary py-1.5 px-3 rounded-xl text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>{isVi ? 'Đồng ý phê duyệt' : 'Approve'}</span>
@@ -1098,7 +1101,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             <button
               type="button"
               onClick={handleOpenAddModal}
-              className="w-full sm:w-auto px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px] shrink-0"
+              className="tm-btn-primary w-full sm:w-auto px-4 py-2 font-semibold text-xs sm:text-sm rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px] shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>{isVi ? 'Thêm vé / giấy tờ' : 'Add Document'}</span>
@@ -1109,16 +1112,16 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
 
       {/* When Vault is Locked by PIN: Show Minimal Security Unlock Card Only */}
       {savedPin && !isUnlocked ? (
-        <div className="bg-white p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs max-w-sm mx-auto text-center space-y-4 sm:space-y-5 my-2 sm:my-4">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto shadow-2xs border border-teal-100">
+        <div className="tm-card p-5 sm:p-8 rounded-3xl max-w-sm mx-auto text-center space-y-4 sm:space-y-5 my-2 sm:my-4">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[var(--tm-primary-soft)] tm-text-primary flex items-center justify-center mx-auto shadow-2xs border tm-border-theme">
             <Lock className="w-6 h-6 sm:w-7 sm:h-7" />
           </div>
 
           <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900">
+            <h3 className="font-display text-base sm:text-lg font-bold tm-text-ink">
               {isVi ? 'Nhập mã PIN' : 'Enter PIN'}
             </h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+            <p className="text-xs tm-text-muted mt-1 max-w-xs mx-auto">
               {isVi
                 ? 'Mở khóa vé & mã đặt chỗ của chuyến đi.'
                 : 'Unlock trip tickets & booking codes.'}
@@ -1139,7 +1142,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                         ? 'bg-rose-500 border-2 border-rose-600 scale-110 shadow-xs'
                         : 'border-2 border-rose-400 bg-rose-50'
                       : isFilled
-                      ? 'bg-teal-600 scale-110 shadow-xs'
+                      ? 'bg-[var(--tm-primary)] scale-110 shadow-xs'
                       : 'border-2 border-slate-300 bg-slate-100'
                   }`}
                 />
@@ -1169,7 +1172,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
                 key={digit}
                 type="button"
                 onClick={() => handlePinDigit(digit)}
-                className="w-14 h-11 rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-800 text-base font-bold transition-colors shadow-2xs flex items-center justify-center cursor-pointer select-none"
+                className="tm-card-soft w-14 h-11 rounded-xl hover:bg-[var(--tm-primary-soft)] tm-text-ink text-base font-bold transition-colors flex items-center justify-center cursor-pointer select-none"
               >
                 {digit}
               </button>
@@ -1177,7 +1180,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             <button
               type="button"
               onClick={handleOpenForgotPinModal}
-              className="w-14 h-11 rounded-xl bg-slate-50 hover:bg-amber-50 text-slate-500 hover:text-amber-700 text-[11px] font-bold transition-colors flex items-center justify-center cursor-pointer select-none border border-slate-200/60"
+              className="tm-card-soft w-14 h-11 rounded-xl hover:bg-amber-50 tm-text-muted hover:text-amber-700 text-[11px] font-bold transition-colors flex items-center justify-center cursor-pointer select-none"
               title={isVi ? 'Quên PIN / Đặt lại' : 'Forgot PIN'}
             >
               {isVi ? 'Quên?' : 'Forgot?'}
@@ -1185,14 +1188,14 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             <button
               type="button"
               onClick={() => handlePinDigit('0')}
-              className="w-14 h-11 rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-800 text-base font-bold transition-colors shadow-2xs flex items-center justify-center cursor-pointer select-none"
+              className="tm-card-soft w-14 h-11 rounded-xl hover:bg-[var(--tm-primary-soft)] tm-text-ink text-base font-bold transition-colors flex items-center justify-center cursor-pointer select-none"
             >
               0
             </button>
             <button
               type="button"
               onClick={handlePinBackspace}
-              className="w-14 h-11 rounded-xl bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-600 text-xs font-semibold transition-colors flex items-center justify-center cursor-pointer select-none"
+              className="tm-card-soft w-14 h-11 rounded-xl hover:bg-[var(--tm-primary-soft)] tm-text-muted text-xs font-semibold transition-colors flex items-center justify-center cursor-pointer select-none"
             >
               ←
             </button>
@@ -1202,9 +1205,9 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             <button
               type="button"
               onClick={handleOpenForgotPinModal}
-              className="text-xs text-teal-700 hover:text-teal-900 font-semibold underline cursor-pointer inline-flex items-center gap-1"
+              className="text-xs tm-text-primary hover:underline font-semibold cursor-pointer inline-flex items-center gap-1"
             >
-              <RotateCw className="w-3 h-3 text-teal-600" />
+              <RotateCw className="w-3 h-3 tm-text-primary" />
               <span>{isVi ? 'Quên mã PIN? Khôi phục qua OTP & phê duyệt' : 'Forgot PIN? Recover via OTP & Approval'}</span>
             </button>
           </div>
@@ -1213,12 +1216,12 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
         /* Documents Grid */
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
           {trip.documents.length === 0 ? (
-            <div className="col-span-full text-center py-12 px-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
-              <FileText className="w-10 h-10 text-slate-300 mx-auto mb-2.5" />
-              <p className="text-sm font-bold text-slate-700">
+            <div className="col-span-full text-center py-10 px-4 tm-card rounded-3xl space-y-2.5">
+              <ThemeEmptyScene themeId={themeId} variant="vault" className="w-32 h-22" />
+              <p className="text-sm font-bold tm-text-ink">
                 {isVi ? 'Chưa có vé hoặc giấy tờ nào' : 'No documents saved yet'}
               </p>
-              <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+              <p className="text-xs tm-text-muted mt-1 max-w-sm mx-auto">
                 {isVi
                   ? 'Nhấn "Thêm vé / giấy tờ" để lưu thông tin vé máy bay, vé xe, khách sạn và đồng bộ chi phí.'
                   : 'Click "Add Document" to store flight, bus tickets, hotel vouchers, and sync expenses.'}
@@ -1226,7 +1229,7 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
               <button
                 type="button"
                 onClick={handleOpenAddModal}
-                className="mt-4 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl shadow-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="tm-btn-primary mt-2 px-4 py-2 font-semibold text-xs rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>{isVi ? 'Thêm vé / giấy tờ' : 'Add Document'}</span>
@@ -1236,16 +1239,16 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
             trip.documents.map((doc) => (
               <div
                 key={doc.id}
-                className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-xs transition-shadow flex items-start justify-between gap-3"
+                className="tm-card p-4 rounded-3xl hover:shadow-md transition-shadow flex items-start justify-between gap-3"
               >
                 <div className="flex items-start gap-3 min-w-0 flex-1">
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 shrink-0 mt-0.5">
+                  <div className="p-2.5 rounded-xl bg-[var(--tm-surface-soft)] border tm-border-theme shrink-0 mt-0.5">
                     {getDocIcon(doc.docType)}
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-100 uppercase tracking-wider">
+                      <span className="tm-badge-primary text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">
                         {getDocTypeLabel(doc.docType)}
                       </span>
                       {doc.date && (

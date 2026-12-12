@@ -153,10 +153,10 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="bg-white w-full max-w-xl rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
+      <div className="tm-card w-full max-w-xl rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="px-4 py-3 sm:px-6 sm:py-3.5 bg-teal-600 text-white flex items-center justify-between shrink-0">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 tm-modal-header text-white flex items-center justify-between shrink-0">
           <h3 className="font-display font-bold text-sm sm:text-base">
             {isVi ? 'Sửa chuyến đi' : 'Edit Trip'}
           </h3>
@@ -423,7 +423,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-md transition-colors cursor-pointer"
+              className="tm-btn-primary px-5 py-2 font-bold text-xs rounded-xl transition-colors cursor-pointer"
             >
               {isVi ? 'Lưu' : 'Save'}
             </button>

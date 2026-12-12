@@ -8,6 +8,7 @@ import { useAuth, RFC_EMAIL_REGEX } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ForgotPasswordFlow } from './ForgotPasswordFlow';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ThemeQuickSwitcher } from './ThemeQuickSwitcher';
 import { compressAvatarImage } from '../utils/imageUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
 import { validateOptionalPhoneNumber } from '../utils/phoneUtils';
@@ -195,17 +196,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-sky-950/35 backdrop-blur-xs flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-t sm:border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] sm:my-auto animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-200"
+        className="tm-card w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] sm:my-auto animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 tm-modal-header flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-white">
+            <div className="w-8 h-8 rounded-xl bg-white/25 flex items-center justify-center">
               {userProfile && authModalView !== 'profile' ? (
                 <KeyRound className="w-4 h-4" />
               ) : (
@@ -230,7 +231,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                   ? 'Đăng nhập & Đăng ký'
                   : 'Sign In & Register'}
               </h3>
-              <p className="text-[11px] text-teal-50/90">
+              <p className="text-[11px] opacity-90">
                 {userProfile && authModalView !== 'profile'
                   ? isVi
                     ? 'Bảo mật tài khoản của bạn'
@@ -244,7 +245,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-white/20 opacity-85 hover:opacity-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -318,6 +319,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                   {/* Add to Home Screen / Install App (iOS, Android, Windows) */}
                   <PWAInstallButton variant="modal-card" />
 
+                  {/* Theme & Background Selector (Collapsed by default, expands on click) */}
+                  <ThemeQuickSwitcher variant="account-accordion" />
+
                   {/* Language Switcher (Moved here from Desktop Navbar) */}
                   <div className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -367,19 +371,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                     className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 hover:bg-teal-50/70 active:scale-[0.99] border border-slate-200 hover:border-teal-300 transition-all text-left cursor-pointer group"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                      <div className="w-10 h-10 rounded-xl tm-btn-primary flex items-center justify-center shrink-0">
                         <KeyRound className="w-5 h-5" />
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-slate-900">
+                        <div className="text-sm font-bold tm-text-ink">
                           {isVi ? 'Đổi mật khẩu' : 'Change Password'}
                         </div>
-                        <div className="text-xs text-slate-500">
+                        <div className="text-xs tm-text-muted">
                           {isVi ? 'Cập nhật hoặc khôi phục mật khẩu' : 'Update or reset password'}
                         </div>
                       </div>
                     </div>
-                    <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-teal-600 transition-colors shrink-0" />
+                    <ChevronRight className="w-5 h-5 tm-text-muted group-hover:tm-text-primary transition-colors shrink-0" />
                   </button>
 
                   <div className="flex gap-2 pt-1">
@@ -389,14 +393,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                         await logout();
                         onClose();
                       }}
-                      className="w-full py-2.5 px-4 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 rounded-xl font-bold text-xs transition-colors cursor-pointer"
+                      className="w-full py-2.5 px-4 tm-btn-soft hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 rounded-xl font-bold text-xs transition-colors cursor-pointer"
                     >
                       {isVi ? 'Đăng xuất' : 'Sign Out'}
                     </button>
                     <button
                       type="button"
                       onClick={onClose}
-                      className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold text-xs transition-colors cursor-pointer shadow-xs"
+                      className="w-full py-2.5 px-4 tm-btn-primary rounded-xl font-bold text-xs transition-colors cursor-pointer"
                     >
                       {isVi ? 'Đóng' : 'Close'}
                     </button>
@@ -840,7 +844,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold text-xs transition-colors cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
+                      className="w-full py-2.5 px-4 tm-btn-primary rounded-xl font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                     >
                       {guestMode === 'register' && <Sparkles className="w-3.5 h-3.5" />}
                       <span>

@@ -12,6 +12,8 @@ import { db } from '../firebase';
 import { Trip, Expense, CategoryType, TripMember, UserProfile } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { ThemeWalletMascot, ThemeEmptyScene } from './ThemeIllustrations';
 import { formatMoney } from '../utils/formatCurrency';
 import { getLocalDateString } from '../utils/dateUtils';
 import { compressAvatarImage } from '../utils/imageUtils';
@@ -101,6 +103,8 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
 }) => {
   const { t, lang } = useLanguage();
   const isVi = lang === 'vi';
+  const { themeId } = useTheme();
+  const isClassic = themeId === 'classic';
 
   // Segmented Sub-tab ('expenses' = Khoản chi | 'pool' = Quỹ & Chia tiền)
   const [expenseSubTab, setExpenseSubTab] = useState<'expenses' | 'pool'>('expenses');
@@ -1412,30 +1416,30 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
     <div className="space-y-4">
       {/* Sub-tab Segmented Control + Consolidated Export Menu */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+        <div className="inline-flex p-1 tm-segmented rounded-2xl">
           <button
             type="button"
             onClick={() => setExpenseSubTab('expenses')}
-            className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               expenseSubTab === 'expenses'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white tm-text-ink shadow-xs'
+                : 'tm-text-muted hover:tm-text-ink'
             }`}
           >
-            <Receipt className="w-3.5 h-3.5 text-teal-600" />
+            <Receipt className="w-3.5 h-3.5 tm-text-primary" />
             <span>{isVi ? 'Khoản chi' : 'Expenses'}</span>
-            <span className="text-[11px] font-semibold text-slate-400">({unifiedExpenses.length})</span>
+            <span className="text-[11px] font-semibold tm-text-muted">({unifiedExpenses.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setExpenseSubTab('pool')}
-            className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               expenseSubTab === 'pool'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white tm-text-ink shadow-xs'
+                : 'tm-text-muted hover:tm-text-ink'
             }`}
           >
-            <PiggyBank className="w-3.5 h-3.5 text-teal-600" />
+            <PiggyBank className="w-3.5 h-3.5 tm-text-primary" />
             <span>{isVi ? 'Quỹ & Chia tiền' : 'Pool & Split'}</span>
             {activeSettlements.length > 0 && (
               <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700">
@@ -1450,16 +1454,16 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
           <button
             type="button"
             onClick={() => setIsExportDropdownOpen(!isExportDropdownOpen)}
-            className="px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs sm:text-sm rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 tm-btn-soft font-semibold text-xs sm:text-sm rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
             title={isVi ? 'Xuất Excel, PDF hoặc CSV' : 'Export Excel, PDF or CSV'}
           >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
+            <Download className="w-3.5 h-3.5 tm-text-muted" />
             <span>{isVi ? 'Xuất' : 'Export'}</span>
-            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isExportDropdownOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-3.5 h-3.5 tm-text-muted transition-transform ${isExportDropdownOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {isExportDropdownOpen && (
-            <div className="absolute top-full right-0 mt-1.5 w-36 bg-white rounded-xl border border-slate-200 shadow-xl z-30 p-1 space-y-0.5 animate-in fade-in-50 zoom-in-95 duration-100">
+            <div className="absolute top-full right-0 mt-1.5 w-36 tm-card rounded-xl shadow-xl z-30 p-1 space-y-0.5 animate-in fade-in-50 zoom-in-95 duration-100">
               <button
                 type="button"
                 onClick={() => {
@@ -1515,28 +1519,49 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
         </div>
       )}
 
-      {/* SUB-TAB 1: KHOẢN CHI (Total Spent + Actions + Expense History) */}
+      {/* SUB-TAB 1: KHOẢN CHI (Total Spent + Budget Gauge + Actions + Expense History) */}
       {expenseSubTab === 'expenses' && (
         <div className="space-y-4">
-          {/* Block 1: Compact Total Spent + 1 Primary CTA (+ Thêm chi tiêu) & Secondary OCR */}
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
-                {isVi ? 'Tổng tiền đã chi' : 'Total Spent'}
-              </span>
-              <div className="flex items-baseline gap-2.5 mt-0.5">
-                <span className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                  {formatMoney(totalSpent, trip.currency, lang)}
+          {/* Block 1: Illustrated Budget Wallet Card + Single-Row 3 Actions (Thêm • Quét • Tỷ giá) */}
+          <div className={`${isClassic ? 'tm-card' : 'tm-wallet-hero'} p-4 sm:p-5 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              <ThemeWalletMascot themeId={themeId} className="w-12 h-12 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <span className="text-[11px] font-bold tm-text-muted uppercase tracking-wider block">
+                  {isVi ? 'Tổng tiền đã chi' : 'Total Spent'}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">
-                  {isVi
-                    ? `${unifiedExpenses.length} khoản chi`
-                    : `${unifiedExpenses.length} ${unifiedExpenses.length === 1 ? 'expense' : 'expenses'}`}
-                </span>
+                <div className="flex items-baseline gap-2.5 mt-0.5 flex-wrap">
+                  <span className="font-display text-2xl sm:text-[28px] font-extrabold tm-text-ink tabular-nums leading-none">
+                    {formatMoney(totalSpent, trip.currency, lang)}
+                  </span>
+                  <span className="text-xs tm-text-muted font-medium">
+                    {isVi
+                      ? `${unifiedExpenses.length} khoản chi`
+                      : `${unifiedExpenses.length} ${unifiedExpenses.length === 1 ? 'expense' : 'expenses'}`}
+                  </span>
+                </div>
+                {!isClassic && trip.budgetTotal > 0 && (() => {
+                  const pct = Math.min(100, Math.round((totalSpent / trip.budgetTotal) * 100));
+                  const isOver = totalSpent > trip.budgetTotal;
+                  return (
+                    <div className="mt-2.5 max-w-sm space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-semibold tm-text-muted">
+                        <span>{isVi ? 'Ngân sách:' : 'Budget:'} {formatMoney(trip.budgetTotal, trip.currency, lang)}</span>
+                        <span className={isOver ? 'text-rose-600 font-bold' : 'tm-text-primary font-bold'}>{pct}%</span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-white/80 border tm-border-theme overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${isOver ? 'bg-rose-500' : 'bg-[var(--tm-primary)]'}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
-            <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+            <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1556,7 +1581,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   setAddFormError(null);
                   setShowExpenseForm(true);
                 }}
-                className="px-3 sm:px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+                className="px-3 sm:px-4 py-2.5 tm-btn-primary font-bold text-xs sm:text-sm rounded-2xl transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 min-h-[44px]"
                 title={isVi ? 'Thêm chi tiêu' : 'Add Expense'}
               >
                 <Plus className="w-4 h-4 shrink-0" />
@@ -1566,24 +1591,24 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsReceiptScannerOpen(true)}
-                className="px-3 sm:px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs sm:text-sm rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="px-3 sm:px-3.5 py-2.5 tm-btn-soft font-bold text-xs sm:text-sm rounded-2xl transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-h-[44px]"
                 title={isVi ? 'Quét hóa đơn AI' : 'Scan Receipt'}
               >
-                <Camera className="w-4 h-4 text-slate-500 shrink-0" />
+                <Camera className="w-4 h-4 tm-text-primary shrink-0" />
                 <span>{isVi ? 'Quét' : 'Scan'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowQuickFxConverter((prev) => !prev)}
-                className={`px-3 py-2.5 border font-semibold text-xs sm:text-sm rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-2.5 font-bold text-xs sm:text-sm rounded-2xl transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-h-[44px] ${
                   showQuickFxConverter
-                    ? 'bg-teal-50 border-teal-300 text-teal-800'
-                    : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
+                    ? 'tm-btn-primary-soft'
+                    : 'tm-btn-soft'
                 }`}
                 title={isVi ? 'Công cụ quy đổi tỷ giá nhanh' : 'Quick Currency Converter'}
               >
-                <ArrowLeftRight className="w-4 h-4 text-teal-600 shrink-0" />
+                <ArrowLeftRight className="w-4 h-4 tm-text-primary shrink-0" />
                 <span>{isVi ? 'Tỷ giá' : 'FX'}</span>
               </button>
             </div>
@@ -1595,21 +1620,21 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             const cRate = getReferenceRate(convFromCurrency, convToCurrency, fxRates);
             const cOut = convertCurrencyWithRate(cAmt, cRate, convToCurrency);
             return (
-              <div className="bg-white p-4 rounded-2xl border border-teal-200 shadow-xs space-y-3 animate-in fade-in duration-150">
+              <div className="tm-card p-4 rounded-3xl border-[var(--tm-border-strong)] space-y-3 animate-in fade-in duration-150">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                    <ArrowLeftRight className="w-4 h-4 text-teal-600" />
+                  <div className="flex items-center gap-2 text-xs font-bold tm-text-ink">
+                    <ArrowLeftRight className="w-4 h-4 tm-text-primary" />
                     <span>{isVi ? 'Quy đổi ngoại tệ tự động' : 'Auto Multi-Currency Converter'}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-slate-500 font-medium">
+                    <span className="text-[11px] tm-text-muted font-medium">
                       {formatExchangeRateText(convFromCurrency, convToCurrency, cRate, lang)}
                     </span>
                     <button
                       type="button"
                       onClick={handleRefreshExchangeRates}
                       disabled={isRefreshingFx}
-                      className="p-1 text-teal-700 hover:bg-teal-50 rounded-lg cursor-pointer transition-colors"
+                      className="p-1 tm-text-primary hover:bg-[var(--tm-primary-soft)] rounded-lg cursor-pointer transition-colors"
                       title={isVi ? 'Cập nhật tỷ giá' : 'Refresh rates'}
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingFx ? 'animate-spin' : ''}`} />
@@ -1625,12 +1650,12 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                       placeholder="0"
                       value={convAmount}
                       onChange={(e) => setConvAmount(e.target.value)}
-                      className="flex-1 text-xs p-2 rounded-xl border border-slate-200 font-bold text-slate-900 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
+                      className="tm-input flex-1 text-xs p-2 rounded-xl font-bold"
                     />
                     <select
                       value={convFromCurrency}
                       onChange={(e) => setConvFromCurrency(e.target.value)}
-                      className="text-xs p-2 rounded-xl border border-slate-200 font-bold bg-slate-50 cursor-pointer focus:outline-hidden"
+                      className="tm-input text-xs p-2 rounded-xl font-bold bg-[var(--tm-surface-soft)] cursor-pointer"
                     >
                       {SUPPORTED_CURRENCIES.map((c) => (
                         <option key={c.code} value={c.code}>
@@ -1646,19 +1671,19 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                       setConvFromCurrency(convToCurrency);
                       setConvToCurrency(prevFrom);
                     }}
-                    className="p-2 mx-auto rounded-xl bg-slate-100 hover:bg-teal-50 text-slate-600 hover:text-teal-700 cursor-pointer transition-colors"
+                    className="tm-btn-soft p-2 mx-auto rounded-xl cursor-pointer transition-colors"
                     title={isVi ? 'Đảo chiều tiền tệ' : 'Swap currencies'}
                   >
-                    <ArrowLeftRight className="w-3.5 h-3.5" />
+                    <ArrowLeftRight className="w-3.5 h-3.5 tm-text-primary" />
                   </button>
-                  <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-teal-50/70 border border-teal-200">
-                    <span className="text-sm font-extrabold text-teal-900 truncate">
+                  <div className="flex items-center justify-between gap-2 p-2 rounded-xl tm-badge-primary">
+                    <span className="text-sm font-extrabold tm-text-primary truncate tabular-nums">
                       {formatMoney(cOut, convToCurrency, lang)}
                     </span>
                     <select
                       value={convToCurrency}
                       onChange={(e) => setConvToCurrency(e.target.value)}
-                      className="text-xs p-1 rounded-lg border border-teal-200 font-bold bg-white cursor-pointer focus:outline-hidden"
+                      className="tm-input text-xs p-1 rounded-lg font-bold cursor-pointer"
                     >
                       {SUPPORTED_CURRENCIES.map((c) => (
                         <option key={c.code} value={c.code}>
@@ -1668,10 +1693,10 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                     </select>
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                <div className="flex items-center justify-between text-[11px] tm-text-muted">
                   <span>
                     {isVi ? 'Nguồn tỷ giá: ' : 'Rate source: '}
-                    <strong className="text-slate-700">{fxSource}</strong>
+                    <strong className="tm-text-ink">{fxSource}</strong>
                   </span>
                   <button
                     type="button"
@@ -1693,7 +1718,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                       setAddFormError(null);
                       setShowExpenseForm(true);
                     }}
-                    className="text-teal-700 hover:text-teal-900 font-bold cursor-pointer hover:underline"
+                    className="tm-text-primary hover:underline font-bold cursor-pointer"
                   >
                     {isVi ? '+ Tạo khoản chi từ số tiền này' : '+ Create expense from amount'}
                   </button>
@@ -1703,10 +1728,10 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
           })()}
 
           {/* Block 2: Expenses History */}
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-            <div className="pb-3 border-b border-slate-100 flex items-center justify-between gap-2">
-              <h3 className="font-display font-bold text-slate-900 text-base">{t('expenses.historyTitle')}</h3>
-              <span className="text-xs text-slate-500 font-medium">
+          <div className="tm-card p-4 sm:p-5 rounded-3xl">
+            <div className="pb-3 border-b tm-divider flex items-center justify-between gap-2">
+              <h3 className="font-display font-bold tm-text-ink text-base">{t('expenses.historyTitle')}</h3>
+              <span className="text-xs tm-text-muted font-medium">
                 {isVi
                   ? `${unifiedExpenses.length} khoản chi`
                   : `${unifiedExpenses.length} ${unifiedExpenses.length === 1 ? 'expense' : 'expenses'}`}
@@ -1715,9 +1740,12 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
 
             <div className="mt-3.5 space-y-2.5">
               {unifiedExpenses.length === 0 ? (
-                <p className="text-xs text-slate-400 italic text-center py-8">
-                  {isVi ? 'Chưa có khoản chi tiêu nào.' : 'No expenses recorded.'}
-                </p>
+                <div className="text-center py-6 space-y-2">
+                  <ThemeEmptyScene themeId={themeId} variant="expenses" className="w-32 h-22" />
+                  <p className="text-xs tm-text-muted italic">
+                    {isVi ? 'Chưa có khoản chi tiêu nào.' : 'No expenses recorded.'}
+                  </p>
+                </div>
               ) : (
                 unifiedExpenses.map((item) => {
                   const linkedDay = item.dayNumber ? trip.days.find((d) => d.dayNumber === item.dayNumber) : null;
@@ -1731,42 +1759,42 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                     <div
                       key={item.id}
                       onClick={() => handleOpenExpenseDetails(item)}
-                      className="p-3 sm:p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-white hover:border-teal-300 hover:shadow-xs transition-all flex flex-col gap-2 cursor-pointer group"
+                      className="p-3 sm:p-3.5 rounded-2xl tm-card-soft hover:bg-[var(--tm-surface)] hover:border-[var(--tm-border-strong)] hover:shadow-xs transition-all flex flex-col gap-2 cursor-pointer group"
                       title={isVi ? 'Xem chi tiết chi tiêu' : 'View expense details'}
                     >
-                      {/* Row 1: Icon + Full-width Title reaching near the right edge before ... */}
+                      {/* Row 1: Icon + Full-width Title */}
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 w-full">
                         <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                           item.activityId
                             ? 'bg-emerald-100/90 text-emerald-700 group-hover:bg-emerald-200/90'
-                            : 'bg-slate-200/80 text-slate-700 group-hover:bg-teal-100 group-hover:text-teal-700'
+                            : 'tm-badge-primary'
                         }`}>
                           {item.activityId ? <RefreshCw className="w-4 h-4" /> : <Receipt className="w-4 h-4" />}
                         </div>
-                        <h4 className="min-w-0 flex-1 text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-teal-700 transition-colors truncate pr-0.5">
+                        <h4 className="min-w-0 flex-1 text-xs sm:text-sm font-semibold tm-text-ink group-hover:tm-text-primary transition-colors truncate pr-0.5">
                           {item.title}
                         </h4>
                       </div>
 
                       {/* Row 2: Payer, participants, tags, date on left; amount & actions on right */}
                       <div className="flex items-center justify-between gap-2 pl-[42px] sm:pl-12">
-                        <div className="text-[11px] text-slate-500 flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
+                        <div className="text-[11px] tm-text-muted flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
                           {item.paidBy === 'fund' ? (
                             <span className="font-bold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
                               <PiggyBank className="w-3 h-3 text-amber-700" />
                               <span>{isVi ? 'Quỹ' : 'Group Fund'}</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 font-semibold text-slate-700 min-w-0 max-w-[140px]">
+                            <span className="inline-flex items-center gap-1 font-semibold tm-text-ink min-w-0 max-w-[140px]">
                               <img
                                 src={getMemberAvatar(item.paidBy)}
                                 alt={getMemberName(item.paidBy)}
-                                className="w-4 h-4 rounded-full object-cover border border-slate-200 shrink-0"
+                                className="w-4 h-4 rounded-full object-cover border tm-border-theme shrink-0"
                               />
                               <span className="truncate">{getMemberName(item.paidBy)}</span>
                             </span>
                           )}
-                          <span className="shrink-0 text-slate-500">
+                          <span className="shrink-0 tm-text-muted">
                             ({item.splitWith.length}{' '}
                             {isVi
                               ? 'người tham gia'
@@ -1801,13 +1829,13 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
 
                         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                           <div className="flex flex-col items-end text-right mr-0.5">
-                            <span className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-teal-700 transition-colors">
+                            <span className="text-xs sm:text-sm font-extrabold tm-text-ink group-hover:tm-text-primary transition-colors tabular-nums">
                               {formatMoney(item.amount, item.currency || trip.currency, lang)}
                             </span>
                             {item.originalCurrency &&
                               item.originalCurrency !== (item.currency || trip.currency) &&
                               item.originalAmount && (
-                                <span className="text-[10px] font-medium text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded mt-0.5">
+                                <span className="text-[10px] font-medium tm-badge-primary px-1.5 py-0.5 rounded mt-0.5 tabular-nums">
                                   {formatMoney(item.originalAmount, item.originalCurrency, lang)}
                                 </span>
                               )}
@@ -1819,7 +1847,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                               e.stopPropagation();
                               handleOpenExpenseDetails(item);
                             }}
-                            className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 tm-text-muted hover:tm-text-primary hover:bg-[var(--tm-primary-soft)] rounded-lg transition-colors cursor-pointer"
                             title={isVi ? 'Chi tiết chi tiêu' : 'Expense details'}
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -1831,7 +1859,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                               e.stopPropagation();
                               setExpenseToDelete(item);
                             }}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 tm-text-muted hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                             title={isVi ? 'Xóa chi tiêu' : 'Delete expense'}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1853,35 +1881,35 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
           {/* Top 2 Core Stats: Quỹ còn + Công nợ */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Stat 1: Số dư quỹ nhóm & Thủ quỹ */}
-            <div className={`p-4 rounded-2xl border shadow-2xs flex flex-col justify-between gap-2 ${
+            <div className={`tm-card p-4 rounded-3xl flex flex-col justify-between gap-2 ${
               fundRemaining >= 0
-                ? 'bg-emerald-50/50 border-emerald-200/80'
-                : 'bg-rose-50/50 border-rose-200/80'
+                ? 'border-emerald-200/80'
+                : 'border-rose-200/80'
             }`}>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                <span className="text-[11px] font-bold tm-text-muted uppercase tracking-wider">
                   {isVi ? 'Số dư quỹ nhóm' : 'Fund Balance'}
                 </span>
-                <span className="text-[11px] font-medium text-slate-500">
+                <span className="text-[11px] font-medium tm-text-muted">
                   {isVi ? 'Đã góp: ' : 'Pool: '}
-                  <strong className="text-slate-700">{formatMoney(totalContributed, trip.currency, lang)}</strong>
+                  <strong className="tm-text-ink tabular-nums">{formatMoney(totalContributed, trip.currency, lang)}</strong>
                 </span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={`text-xl sm:text-2xl font-extrabold leading-tight ${
+                <span className={`font-display text-xl sm:text-2xl font-extrabold leading-tight tabular-nums ${
                   fundRemaining >= 0 ? 'text-emerald-700' : 'text-rose-700'
                 }`}>
                   {formatMoney(fundRemaining, trip.currency, lang)}
                 </span>
                 {onSetFundHolder && trip.members.length > 0 && (
                   <div className="flex items-center gap-1.5 max-w-full">
-                    <span className="text-[11px] font-semibold text-slate-600 shrink-0">
+                    <span className="text-[11px] font-semibold tm-text-muted shrink-0">
                       {isVi ? 'Giữ quỹ:' : 'Treasurer:'}
                     </span>
                     <select
                       value={fundHolderId}
                       onChange={(e) => onSetFundHolder(e.target.value)}
-                      className="max-w-full text-[11px] font-bold text-slate-800 bg-white/90 border border-slate-200 rounded-lg px-2 py-1 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-teal-500"
+                      className="tm-input max-w-full text-[11px] font-bold rounded-lg px-2 py-1 cursor-pointer"
                       title={isVi ? `Người giữ quỹ: ${fundHolder?.name || ''}` : `Treasurer: ${fundHolder?.name || ''}`}
                     >
                       {trip.members.map((m) => (
@@ -1896,9 +1924,9 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             </div>
 
             {/* Stat 2: Công nợ / Cần chuyển */}
-            <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-2">
+            <div className="tm-card p-4 rounded-3xl flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <span className="text-[11px] font-bold tm-text-muted uppercase tracking-wider">
                   {isVi ? 'Công nợ' : 'Pending Settlements'}
                 </span>
                 <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
@@ -1912,12 +1940,12 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 </span>
               </div>
               <div className="flex items-baseline justify-between gap-2">
-                <span className={`text-xl sm:text-2xl font-extrabold leading-tight ${
+                <span className={`font-display text-xl sm:text-2xl font-extrabold leading-tight tabular-nums ${
                   totalPendingSettlementAmount > 0 ? 'text-rose-600' : 'text-emerald-700'
                 }`}>
                   {formatMoney(totalPendingSettlementAmount, trip.currency, lang)}
                 </span>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-[11px] tm-text-muted">
                   {contributorsCount} {isVi ? 'thành viên đóng quỹ' : 'contributors'}
                 </span>
               </div>
@@ -1925,10 +1953,10 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
           </div>
 
           {/* Block 1: Member Fund & Contribution Management Section */}
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <h3 className="font-display font-bold text-slate-900 text-base flex items-center gap-2">
-                <Users className="w-4 h-4 text-teal-600" />
+          <div className="tm-card p-4 sm:p-5 rounded-3xl space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b tm-divider">
+              <h3 className="font-display font-bold tm-text-ink text-base flex items-center gap-2">
+                <Users className="w-4 h-4 tm-text-primary" />
                 <span>{isVi ? 'Thành viên & Quỹ đóng góp' : 'Members & Contribution Funds'}</span>
               </h3>
 
@@ -1937,9 +1965,9 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowAddMemberModal(true)}
-                    className="py-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                    className="py-1.5 px-3 tm-btn-soft font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
                   >
-                    <UserPlus className="w-3.5 h-3.5 text-teal-600" />
+                    <UserPlus className="w-3.5 h-3.5 tm-text-primary" />
                     <span>{isVi ? 'Thêm thành viên' : 'Add Member'}</span>
                   </button>
                 )}
@@ -1947,12 +1975,12 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             </div>
 
             {memberStats.length === 0 ? (
-              <div className="p-6 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-300 space-y-2">
-                <Users className="w-6 h-6 text-slate-400 mx-auto" />
-                <p className="text-xs font-bold text-slate-700">
+              <div className="p-6 text-center tm-card-soft rounded-2xl border-dashed space-y-2">
+                <Users className="w-6 h-6 tm-text-muted mx-auto" />
+                <p className="text-xs font-bold tm-text-ink">
                   {isVi ? 'Chưa có người tham gia' : 'No participants yet'}
                 </p>
-                <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
+                <p className="text-[11px] tm-text-muted max-w-xs mx-auto">
                   {isVi
                     ? 'Thêm thành viên để bắt đầu chia chi phí.'
                     : 'Add members to start splitting expenses.'}
@@ -1961,7 +1989,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowAddMemberModal(true)}
-                    className="mt-1 py-1.5 px-3.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer"
+                    className="mt-1 py-1.5 px-3.5 tm-btn-primary font-bold text-xs rounded-xl transition-all inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     <span>{isVi ? 'Thêm thành viên' : 'Add Member'}</span>
@@ -1977,14 +2005,14 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                   return (
                     <div
                       key={member.id}
-                      className={`p-4 rounded-xl border transition-all ${
+                      className={`p-4 rounded-2xl border transition-all ${
                         isTreasurer
-                          ? 'bg-blue-50/40 border-blue-200/80 ring-1 ring-blue-200'
-                          : 'bg-slate-50/70 hover:bg-slate-50 border-slate-200/80'
+                          ? 'bg-[var(--tm-primary-soft)]/50 border-[var(--tm-border-strong)] ring-1 ring-[var(--tm-primary)]/20'
+                          : 'tm-card-soft hover:bg-[var(--tm-surface)]'
                       }`}
                     >
                       {/* Member Header */}
-                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/60">
+                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b tm-divider">
                         <div className="flex items-center gap-2.5 min-w-0">
                           {onUpdateMember ? (
                             <label
@@ -1996,7 +2024,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                                 alt={member.name}
                                 className="w-9 h-9 rounded-full object-cover border-2 border-white shadow-2xs shrink-0 group-hover/avatar:opacity-80 transition-opacity"
                               />
-                              <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-teal-600 text-white border border-white flex items-center justify-center shadow-2xs">
+                              <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[var(--tm-primary)] text-[var(--tm-btn-text,#ffffff)] border border-white flex items-center justify-center shadow-2xs">
                                 {uploadingMemberId === member.id ? (
                                   <Loader2 className="w-2.5 h-2.5 animate-spin" />
                                 ) : (
@@ -2025,9 +2053,9 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                           )}
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-bold text-xs sm:text-sm text-slate-900 break-words">{member.name}</span>
+                              <span className="font-bold text-xs sm:text-sm tm-text-ink break-words">{member.name}</span>
                               {isTreasurer && (
-                                <span className="text-[10px] font-bold text-blue-700 bg-blue-100/90 px-1.5 py-0.2 rounded-full shrink-0 flex items-center gap-0.5">
+                                <span className="text-[10px] font-bold tm-badge-primary px-1.5 py-0.2 rounded-full shrink-0 flex items-center gap-0.5">
                                   <ShieldCheck className="w-3 h-3" />
                                   <span>{isVi ? 'Giữ quỹ' : 'Treasurer'}</span>
                                 </span>
@@ -2045,13 +2073,13 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                           </span>
                         )}
                         {member.invitationStatus === 'offline' && (
-                          <span className="text-[10px] font-medium text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.2 rounded-full shrink-0">
+                          <span className="text-[10px] font-medium tm-text-muted tm-card-soft px-1.5 py-0.2 rounded-full shrink-0">
                             {isVi ? 'Ngoại tuyến' : 'Offline'}
                           </span>
                         )}
                       </div>
                       {(member.email || member.phone) && (
-                        <p className="text-[11px] text-slate-400 truncate flex items-center gap-1 mt-0.5">
+                        <p className="text-[11px] tm-text-muted truncate flex items-center gap-1 mt-0.5">
                           {member.email && <span>{member.email}</span>}
                           {member.email && member.phone && <span>•</span>}
                           {member.phone && <span>{member.phone}</span>}
@@ -2092,8 +2120,8 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 <div className="mt-3 space-y-2 text-xs">
                   {/* Tiền đã góp */}
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500 font-medium flex items-center gap-1">
-                      <PiggyBank className="w-3.5 h-3.5 text-teal-600" />
+                    <span className="tm-text-muted font-medium flex items-center gap-1">
+                      <PiggyBank className="w-3.5 h-3.5 tm-text-primary" />
                       <span>{isVi ? 'Tiền đã góp:' : 'Contributed:'}</span>
                     </span>
 
@@ -2117,7 +2145,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                               setEditingContribMemberId(null);
                             }
                           }}
-                          className="w-24 text-right text-xs font-bold px-2 py-0.5 bg-white border border-teal-400 rounded-md focus:ring-1 focus:ring-teal-500 focus:outline-hidden"
+                          className="tm-input w-24 text-right text-xs font-bold px-2 py-0.5 rounded-md"
                           autoFocus
                         />
                         <button
@@ -2127,7 +2155,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                             e.stopPropagation();
                             handleSaveInlineContribution(member.id);
                           }}
-                          className="p-1 text-teal-700 hover:bg-teal-100 rounded cursor-pointer"
+                          className="p-1 tm-text-primary hover:bg-[var(--tm-primary-soft)] rounded cursor-pointer"
                           title={isVi ? 'Lưu' : 'Save'}
                         >
                           <Check className="w-3 h-3" />
@@ -2153,7 +2181,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                               setEditingContribMemberId(member.id);
                               setEditingContribValue(String(contributed));
                             }}
-                            className="p-1 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded transition-colors cursor-pointer"
+                            className="p-1 tm-text-muted hover:text-[var(--tm-primary)] hover:bg-[var(--tm-primary-soft)] rounded transition-colors cursor-pointer"
                             title={isVi ? 'Sửa số tiền đã góp' : 'Edit contribution'}
                           >
                             <Edit2 className="w-3 h-3" />
@@ -2233,9 +2261,9 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
       </div>
 
           {/* Block 2: Settlements Calculation ("Ai nợ ai" / "Quyết toán") */}
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-display font-semibold text-slate-900 text-base">{t('expenses.settlementSummary')}</h3>
+          <div className="tm-card p-4 sm:p-5 rounded-3xl">
+            <div className="flex items-center justify-between pb-3 border-b tm-divider">
+              <h3 className="font-display font-semibold tm-text-ink text-base">{t('expenses.settlementSummary')}</h3>
 
               <button
                 type="button"
@@ -2243,7 +2271,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 className={`px-2.5 py-1.5 rounded-xl border text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
                   copiedSettlement
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 border-slate-200'
+                    : 'tm-btn-soft'
                 }`}
                 title={isVi ? 'Sao chép bảng quyết toán' : 'Copy settlement to clipboard'}
               >
@@ -2262,10 +2290,10 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
             </div>
 
             {/* Toggle Tối ưu hóa nợ (Splitwise-style) */}
-            <div className="mt-3 p-2.5 bg-slate-50 rounded-xl border border-slate-200/70 flex items-center justify-between">
+            <div className="mt-3 p-2.5 tm-card-soft rounded-xl flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-teal-600" />
-                <span className="text-xs font-semibold text-slate-800">
+                <SlidersHorizontal className="w-3.5 h-3.5 tm-text-primary" />
+                <span className="text-xs font-semibold tm-text-ink">
                   {isVi ? 'Tối ưu hóa số lần chuyển' : 'Simplify Debts'}
                 </span>
               </div>
@@ -2273,7 +2301,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 type="button"
                 onClick={() => setIsSimplifiedDebts(!isSimplifiedDebts)}
                 className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                  isSimplifiedDebts ? 'bg-teal-600' : 'bg-slate-300'
+                  isSimplifiedDebts ? 'bg-[var(--tm-primary)]' : 'bg-slate-300'
                 }`}
                 title={isVi ? 'Bật/Tắt chế độ tối ưu hóa nợ nhóm' : 'Toggle simplified debts'}
               >
@@ -2300,7 +2328,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 </div>
               ) : (
                 activeSettlements.map((s, idx) => (
-                  <div key={idx} className="p-3 bg-slate-50/80 hover:bg-slate-50 rounded-xl border border-slate-200/70 flex items-center justify-between gap-2 transition-colors">
+                  <div key={idx} className="p-3 tm-card-soft hover:bg-[var(--tm-surface)] rounded-2xl flex items-center justify-between gap-2 transition-colors">
                     <div className="flex items-center gap-1.5 min-w-0 pr-1">
                       {s.from === 'fund' ? (
                         <span className="w-5 h-5 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center shrink-0">
@@ -2313,10 +2341,10 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                           className="w-5 h-5 rounded-full object-cover border border-white shadow-2xs shrink-0"
                         />
                       )}
-                      <p className="text-xs font-medium text-slate-800 truncate">
-                        <span className="text-slate-900 font-semibold">{getMemberName(s.from)}</span>{' '}
+                      <p className="text-xs font-medium tm-text-ink truncate">
+                        <span className="tm-text-ink font-semibold">{getMemberName(s.from)}</span>{' '}
                         <span className="text-rose-600 text-[11px] font-normal">{t('expenses.owes')}</span>{' '}
-                        <span className="text-teal-700 font-semibold">{getMemberName(s.to)}</span>
+                        <span className="tm-text-primary font-semibold">{getMemberName(s.to)}</span>
                       </p>
                       {s.to === 'fund' ? (
                         <span className="w-5 h-5 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center shrink-0">
@@ -2331,13 +2359,13 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                       )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-xs font-semibold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-100 shrink-0">
+                      <span className="text-xs font-semibold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-100 shrink-0 tabular-nums">
                         {formatMoney(s.amount, trip.currency, lang)}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleOpenVietQRModal(s)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg tm-btn-primary-soft text-[11px] font-bold transition-colors cursor-pointer shrink-0"
                         title={isVi ? 'Tạo mã VietQR' : 'Generate VietQR code'}
                       >
                         <QrCode className="w-3.5 h-3.5" />
@@ -2355,9 +2383,9 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
       {/* Modal: Thêm chi tiêu (Popup) */}
       {showExpenseForm && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
-          <div className="relative w-full max-w-lg bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[88vh] my-auto overflow-hidden animate-in zoom-in-95 duration-150">
+          <div className="relative w-full max-w-lg tm-card rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[88vh] my-auto overflow-hidden animate-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 bg-teal-600 text-white shrink-0">
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 tm-modal-header shrink-0">
               <h3 className="text-base font-extrabold text-white flex items-center gap-2">
                 <span>🧾</span>
                 <span>{isVi ? 'Thêm chi tiêu' : 'Add Expense'}</span>
@@ -2383,16 +2411,16 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 )}
 
                 {/* AI Receipt Scanning Trigger Banner */}
-                <div className="p-3 bg-teal-50/70 border border-teal-200/80 rounded-xl flex items-center justify-between gap-2 shadow-2xs">
+                <div className="p-3 tm-card-soft border-[var(--tm-border-strong)] rounded-2xl flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+                    <div className="w-7 h-7 rounded-xl bg-[var(--tm-primary-soft)] tm-text-primary flex items-center justify-center shrink-0">
                       <Sparkles className="w-3.5 h-3.5" />
                     </div>
                     <div>
-                      <p className="text-xs font-semibold text-teal-900 leading-tight">
+                      <p className="text-xs font-semibold tm-text-ink leading-tight">
                         {isVi ? 'Bạn có hóa đơn hoặc biên lai giấy?' : 'Have a paper receipt or bill photo?'}
                       </p>
-                      <p className="text-[10px] text-teal-700 font-normal mt-0.5">
+                      <p className="text-[10px] tm-text-primary font-normal mt-0.5">
                         {isVi ? 'Quét để AI tự động điền tên quán, số tiền & ngày' : 'Let AI auto-fill merchant, total & date'}
                       </p>
                     </div>
@@ -2403,7 +2431,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                       setShowExpenseForm(false);
                       setIsReceiptScannerOpen(true);
                     }}
-                    className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shrink-0 shadow-2xs flex items-center gap-1"
+                    className="tm-btn-primary px-2.5 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer shrink-0 flex items-center gap-1"
                   >
                     <Camera className="w-3 h-3" />
                     <span>{isVi ? 'Quét ngay' : 'Scan'}</span>
@@ -2945,7 +2973,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-colors cursor-pointer"
+                  className="tm-btn-primary px-5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                 >
                   {isVi ? 'Lưu' : 'Save'}
                 </button>
@@ -2958,14 +2986,14 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
       {/* 4. Modal: Thêm thành viên mới bằng Email hoặc SĐT */}
       {showAddMemberModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-3.5 bg-teal-600 text-white">
+          <div className="tm-card w-full max-w-md rounded-3xl shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 tm-modal-header text-white">
               <div>
                 <h3 className="font-display font-bold text-white text-base flex items-center gap-2">
                   <UserPlus className="w-4 h-4 text-white" />
                   <span>{isVi ? 'Thêm thành viên vào chuyến đi' : 'Add Trip Member'}</span>
                 </h3>
-                <p className="text-[11px] text-teal-50/90 mt-0.5">
+                <p className="text-[11px] text-white/85 mt-0.5">
                   {isVi 
                     ? 'Nhập Email hoặc SĐT để kết nối tài khoản hoặc thêm ngoại tuyến.' 
                     : 'Enter Email or Phone to invite registered user or add offline.'}
@@ -3080,7 +3108,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                     alt={newMemberName || 'Member avatar'}
                     className="w-11 h-11 rounded-full object-cover border-2 border-white shadow-xs bg-white group-hover:opacity-80 transition-opacity"
                   />
-                  <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-teal-600 text-white border border-white flex items-center justify-center shadow-xs">
+                  <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[var(--tm-primary)] text-white border border-white flex items-center justify-center shadow-xs">
                     {isCompressingNewMemberAvatar ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
                     ) : (
@@ -3197,7 +3225,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-xs cursor-pointer transition-colors flex items-center gap-1.5"
+                  className="tm-btn-primary px-4 py-2 text-xs font-bold rounded-xl cursor-pointer transition-colors flex items-center gap-1.5"
                 >
                   {matchedUser ? (
                     <>
@@ -3299,10 +3327,10 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
       {/* 6. Modal: Chi tiết chi tiêu */}
       {selectedExpense && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-150">
+          <div className="tm-card w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-150">
             
             {/* Modal Header */}
-            <div className="px-5 py-3.5 bg-teal-600 text-white flex items-center justify-between shrink-0">
+            <div className="px-5 py-3.5 tm-modal-header text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-white" />
                 <h3 className="font-display font-bold text-sm sm:text-base">
@@ -4418,16 +4446,16 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
       {/* Member Action Toast */}
       {memberActionToast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-md w-full px-4 animate-in fade-in slide-in-from-bottom-3 duration-200 pointer-events-none">
-          <div className="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-teal-500/40 flex items-center gap-3 pointer-events-auto">
-            <div className="w-8 h-8 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center shrink-0">
+          <div className="tm-card px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 pointer-events-auto">
+            <div className="w-8 h-8 rounded-full bg-[var(--tm-primary-soft)] tm-text-primary flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
-            <p className="text-xs font-semibold leading-relaxed flex-1">
+            <p className="text-xs font-semibold tm-text-ink leading-relaxed flex-1">
               {memberActionToast}
             </p>
             <button
               onClick={() => setMemberActionToast(null)}
-              className="text-slate-400 hover:text-white p-1 rounded-lg"
+              className="tm-text-muted hover:tm-text-ink p-1 rounded-lg"
             >
               ✕
             </button>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  Compass, Mail, Phone, User, ArrowRight, Sparkles, CheckCircle2, 
+  Mail, Phone, User, ArrowRight, Sparkles, CheckCircle2, 
   Globe, Lock, AlertCircle, ArrowLeft, Eye, EyeOff, Camera, Copy, ExternalLink
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -9,6 +9,8 @@ import { ForgotPasswordFlow } from './ForgotPasswordFlow';
 import { compressAvatarImage } from '../utils/imageUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
 import { validateOptionalPhoneNumber } from '../utils/phoneUtils';
+
+import { ThemeBrandCrest } from './ThemeIllustrations';
 
 export const AuthScreen: React.FC = () => {
   const { loginWithGoogle, loginWithEmailAndPhone, googleAuthError, clearGoogleAuthError, inAppBrowserInfo } = useAuth();
@@ -122,27 +124,20 @@ export const AuthScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh w-full bg-[#07090E] text-slate-100 flex flex-col justify-between relative overflow-x-hidden overflow-y-auto font-sans selection:bg-teal-500 selection:text-white">
+    <div className="min-h-dvh w-full bg-[#F7F9FC] text-[#1E2E45] flex flex-col justify-between relative overflow-x-hidden overflow-y-auto font-sans">
       
-      {/* Fixed Ambient Glow Background Wrapper (never causes mobile overflow) */}
+      {/* Soft Calm Pastel Ambient Mist Background */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div 
-          className="absolute -top-40 left-1/2 -translate-x-1/2 w-[540px] sm:w-[720px] h-[420px] sm:h-[500px] rounded-full blur-[120px] opacity-40"
+          className="absolute -top-32 -left-16 w-[480px] sm:w-[680px] h-[420px] sm:h-[520px] rounded-full blur-[110px] opacity-65"
           style={{
-            background: 'radial-gradient(circle, rgba(13, 148, 136, 0.5) 0%, rgba(5, 150, 105, 0.2) 40%, transparent 80%)'
+            background: 'radial-gradient(circle, rgba(167, 206, 250, 0.42) 0%, rgba(196, 224, 252, 0.18) 52%, transparent 82%)'
           }}
         />
         <div 
-          className="absolute -bottom-40 -left-20 w-[400px] sm:w-[500px] h-[400px] sm:h-[500px] rounded-full blur-[120px] opacity-20"
+          className="absolute -bottom-32 -right-16 w-[420px] sm:w-[560px] h-[420px] sm:h-[520px] rounded-full blur-[110px] opacity-55"
           style={{
-            background: 'radial-gradient(circle, rgba(14, 165, 233, 0.4) 0%, transparent 70%)'
-          }}
-        />
-        <div 
-          className="absolute inset-0 opacity-[0.03]"
-          style={{
-            backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)',
-            backgroundSize: '28px 28px'
+            background: 'radial-gradient(circle, rgba(242, 167, 148, 0.34) 0%, rgba(253, 232, 225, 0.22) 50%, transparent 80%)'
           }}
         />
       </div>
@@ -150,16 +145,12 @@ export const AuthScreen: React.FC = () => {
       {/* Top Header with Brand Mark and Language Switcher */}
       <header className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-8 py-3.5 sm:py-5 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 p-0.5 shadow-lg shadow-teal-500/20 flex items-center justify-center shrink-0">
-            <div className="w-full h-full bg-slate-950/80 rounded-[11px] sm:rounded-[14px] flex items-center justify-center text-teal-400">
-              <Compass className="w-4 h-4 sm:w-5 sm:h-5 animate-[spin_18s_linear_infinite]" />
-            </div>
-          </div>
+          <ThemeBrandCrest themeId="13" className="w-10 h-10 sm:w-11 sm:h-11" />
           <div>
-            <span className="font-display text-base sm:text-lg font-black tracking-tight text-white block leading-none">
+            <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-[#1E2E45] block leading-none">
               TripMate
             </span>
-            <span className="text-[9px] sm:text-[10px] uppercase font-bold tracking-widest text-teal-400/90 block mt-0.5">
+            <span className="text-[10px] font-bold tracking-wide text-[#255A99] block mt-0.5">
               Smart Travel Hub
             </span>
           </div>
@@ -168,25 +159,22 @@ export const AuthScreen: React.FC = () => {
         {/* Language Switcher */}
         <button
           onClick={toggleLanguage}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer min-h-[36px]"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1E2E45] bg-white/85 hover:bg-white border border-[#DCE6F2] shadow-xs transition-colors cursor-pointer min-h-[36px]"
           title={isVi ? 'Switch to English' : 'Chuyển sang Tiếng Việt'}
         >
-          <Globe className="w-3.5 h-3.5 text-teal-400" />
+          <Globe className="w-3.5 h-3.5 text-[#255A99]" />
           <span>{isVi ? 'Tiếng Việt' : 'English'}</span>
         </button>
       </header>
 
       {/* Main Centered Login & Register Card */}
       <main className="relative z-10 w-full max-w-md mx-auto px-3.5 sm:px-4 py-2 sm:py-6 my-auto">
-        <div className="backdrop-blur-2xl bg-slate-900/85 border border-white/10 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-[0_24px_80px_rgba(0,0,0,0.8)] relative overflow-hidden transition-all duration-200">
-          
-          {/* Subtle Top Accent Highlight */}
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-teal-500 via-emerald-400 to-teal-600 opacity-90" />
+        <div className="backdrop-blur-xl bg-white/95 border border-[#DCE6F2] rounded-3xl p-4 sm:p-7 shadow-[0_14px_40px_-14px_rgba(30,46,69,0.12)] relative overflow-hidden transition-all duration-200">
 
           {/* Optional clean header only in register mode */}
           {mode === 'register' && (
             <div className="text-center mb-4 animate-in fade-in duration-150">
-              <h2 className="font-display text-lg sm:text-xl font-extrabold text-white tracking-tight">
+              <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#1E2E45] tracking-tight">
                 {isVi ? 'Đăng ký tài khoản mới' : 'Create an Account'}
               </h2>
             </div>
@@ -194,7 +182,7 @@ export const AuthScreen: React.FC = () => {
 
           {/* Segmented Tab Switcher (Đăng nhập / Đăng ký) */}
           {mode !== 'forgot' && (
-            <div className="grid grid-cols-2 p-1 bg-white/5 border border-white/10 rounded-2xl mb-4 sm:mb-5">
+            <div className="grid grid-cols-2 p-1 bg-[#F1F5FA] border border-[#E2EAF4] rounded-2xl mb-4 sm:mb-5">
               <button
                 type="button"
                 onClick={() => {
@@ -205,8 +193,8 @@ export const AuthScreen: React.FC = () => {
                 }}
                 className={`py-2.5 sm:py-2 px-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
                   mode === 'login'
-                    ? 'bg-teal-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'tm-btn-primary'
+                    : 'text-[#63758D] hover:text-[#1E2E45]'
                 }`}
               >
                 {isVi ? 'Đăng nhập' : 'Sign In'}
@@ -221,8 +209,8 @@ export const AuthScreen: React.FC = () => {
                 }}
                 className={`py-2.5 sm:py-2 px-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
                   mode === 'register'
-                    ? 'bg-teal-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'tm-btn-primary'
+                    : 'text-[#63758D] hover:text-[#1E2E45]'
                 }`}
               >
                 {isVi ? 'Đăng ký' : 'Sign Up'}
@@ -232,7 +220,7 @@ export const AuthScreen: React.FC = () => {
 
           {/* Pending Share Link invitation banner */}
           {hasPendingShareLink && (
-            <div className="mb-4 p-3 bg-teal-500/15 border border-teal-400/30 rounded-xl text-teal-200 text-xs leading-relaxed">
+            <div className="mb-4 p-3 bg-[#EAF2FC] border border-[#B8CDE8] rounded-xl text-[#13345B] text-xs font-medium leading-relaxed">
               {isVi
                 ? 'Bạn đã mở đường link mời tham gia chuyến đi. Hãy đăng nhập hoặc đăng ký tài khoản để vào nhóm ngay!'
                 : 'You opened a trip invite link. Sign in or create an account to join the trip right away!'}
@@ -241,9 +229,9 @@ export const AuthScreen: React.FC = () => {
 
           {/* In-app Browser (Messenger / Facebook / Zalo) Warning Banner */}
           {inAppBrowserInfo.isInApp && mode === 'login' && (
-            <div className="mb-4 p-3 bg-amber-500/10 border border-amber-400/30 rounded-xl text-amber-200 text-xs space-y-2 leading-relaxed">
+            <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs space-y-2 leading-relaxed">
               <div className="flex items-start gap-2">
-                <ExternalLink className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <ExternalLink className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <span>
                   {isVi
                     ? `Bạn đang mở từ trình duyệt nội bộ của ${inAppBrowserInfo.appName}. Google chặn đăng nhập tại đây — hãy bấm "⋯" → "Mở bằng trình duyệt" (Chrome / Safari) hoặc đăng nhập bằng Email/SĐT bên dưới.`
@@ -259,7 +247,7 @@ export const AuthScreen: React.FC = () => {
                     setTimeout(() => setCopiedInAppLink(false), 2500);
                   } catch {}
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 text-[11px] font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-semibold transition-colors cursor-pointer"
               >
                 <Copy className="w-3 h-3" />
                 <span>
@@ -273,14 +261,14 @@ export const AuthScreen: React.FC = () => {
 
           {/* Error & Success Toasts */}
           {(errorMessage || googleAuthError) && (
-            <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-300 text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-medium flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
               <span>{errorMessage || googleAuthError}</span>
             </div>
           )}
           {successMessage && (
-            <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-300 text-xs flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-medium flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
               <span>{successMessage}</span>
             </div>
           )}
@@ -306,7 +294,7 @@ export const AuthScreen: React.FC = () => {
                   }
                 }}
                 disabled={isSubmitting}
-                className="w-full py-2.5 px-4 bg-white/10 hover:bg-white/15 active:scale-[0.99] border border-white/15 rounded-xl font-bold text-xs text-white transition-all flex items-center justify-center gap-2.5 shadow-sm cursor-pointer disabled:opacity-50 min-h-[42px]"
+                className="w-full py-2.5 px-4 bg-white hover:bg-[#F7FAFE] active:scale-[0.99] border border-[#DCE6F2] rounded-xl font-bold text-xs text-[#1E2E45] transition-all flex items-center justify-center gap-2.5 shadow-xs cursor-pointer disabled:opacity-50 min-h-[42px]"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -317,30 +305,30 @@ export const AuthScreen: React.FC = () => {
                 <span>{isVi ? 'Đăng nhập với Google' : 'Sign in with Google'}</span>
               </button>
 
-              <div className="h-px bg-white/10" />
+              <div className="h-px bg-[#E2EAF4]" />
 
               {/* Login Form */}
               <form noValidate onSubmit={handleLoginSubmit} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  <label className="block text-xs font-bold text-[#1E2E45] mb-1.5">
                     {isVi ? 'Email hoặc Số điện thoại' : 'Email or Phone Number'}
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-[#63758D] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       required
                       placeholder={isVi ? 'name@example.com hoặc 09xx...' : 'name@example.com or phone'}
                       value={loginIdentifier}
                       onChange={(e) => setLoginIdentifier(e.target.value)}
-                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
+                      className="tm-input w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl transition-colors min-h-[42px]"
                     />
                   </div>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <label className="block text-xs font-semibold text-slate-300">
+                    <label className="block text-xs font-bold text-[#1E2E45]">
                       {isVi ? 'Mật khẩu' : 'Password'}
                     </label>
                     <button
@@ -350,25 +338,25 @@ export const AuthScreen: React.FC = () => {
                         setErrorMessage(null);
                         setSuccessMessage(null);
                       }}
-                      className="text-xs sm:text-[11px] font-semibold text-teal-400 hover:text-teal-300 transition-colors cursor-pointer shrink-0"
+                      className="text-xs sm:text-[11px] font-bold text-[#255A99] hover:underline transition-colors cursor-pointer shrink-0"
                     >
                       {isVi ? 'Quên mật khẩu?' : 'Forgot password?'}
                     </button>
                   </div>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-[#63758D] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type={showLoginPassword ? 'text' : 'password'}
                       required
                       placeholder="••••••"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
-                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
+                      className="tm-input w-full text-sm sm:text-xs py-2.5 pl-9 pr-10 rounded-xl transition-colors min-h-[42px]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowLoginPassword(!showLoginPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#63758D] hover:text-[#1E2E45] transition-colors cursor-pointer"
                     >
                       {showLoginPassword ? <EyeOff className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> : <Eye className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
                     </button>
@@ -379,7 +367,7 @@ export const AuthScreen: React.FC = () => {
                   type="submit"
                   disabled={isSubmitting}
                   data-testid="login-submit-btn"
-                  className="w-full py-3 sm:py-2.5 px-4 bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white rounded-xl font-bold text-xs shadow-lg shadow-teal-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 min-h-[42px]"
+                  className="tm-btn-primary w-full py-3 sm:py-2.5 px-4 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 min-h-[42px]"
                 >
                   <span>{isSubmitting ? (isVi ? 'Đang xác thực...' : 'Authenticating...') : (isVi ? 'Đăng nhập' : 'Sign In')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -391,7 +379,7 @@ export const AuthScreen: React.FC = () => {
           {/* 1.5 FORGOT PASSWORD MODE */}
           {mode === 'forgot' && (
             <ForgotPasswordFlow
-              theme="dark"
+              theme="light"
               initialIdentifier={loginIdentifier}
               onBack={() => {
                 setMode('login');
@@ -416,7 +404,7 @@ export const AuthScreen: React.FC = () => {
             <div className="space-y-4 animate-in fade-in duration-200">
               <form noValidate onSubmit={handleRegisterSubmit} className="space-y-3.5">
                 {/* Optional Avatar Upload */}
-                <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/5 border border-white/10">
+                <div className="flex items-center gap-3 p-2.5 rounded-xl bg-[#F1F5FA] border border-[#E2EAF4]">
                   <label className="relative cursor-pointer group shrink-0" title={isVi ? 'Chọn ảnh đại diện' : 'Choose profile photo'}>
                     <img
                       src={
@@ -424,9 +412,9 @@ export const AuthScreen: React.FC = () => {
                         `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(registerName.trim() || 'TripMate')}`
                       }
                       alt={registerName || 'Avatar preview'}
-                      className="w-12 h-12 rounded-full object-cover border-2 border-teal-400/70 bg-slate-800 shadow-xs group-hover:opacity-80 transition-opacity"
+                      className="w-12 h-12 rounded-full object-cover border-2 border-[#94BFEF] bg-white shadow-xs group-hover:opacity-85 transition-opacity"
                     />
-                    <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-teal-500 text-white border border-slate-900 flex items-center justify-center shadow-xs">
+                    <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#F2A794] text-[#4D2016] border border-white flex items-center justify-center shadow-xs">
                       <Camera className="w-3 h-3" />
                     </span>
                     <input
@@ -457,11 +445,11 @@ export const AuthScreen: React.FC = () => {
                     />
                   </label>
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-white">
+                    <div className="text-xs font-bold text-[#1E2E45]">
                       {isVi ? 'Ảnh đại diện' : 'Profile Avatar'}{' '}
-                      <span className="text-[10px] font-normal text-slate-400">({isVi ? 'Tùy chọn' : 'Optional'})</span>
+                      <span className="text-[10px] font-normal text-[#63758D]">({isVi ? 'Tùy chọn' : 'Optional'})</span>
                     </div>
-                    <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">
+                    <p className="text-[10px] text-[#63758D] mt-0.5 leading-snug">
                       {isCompressingAvatar
                         ? (isVi ? 'Đang xử lý ảnh...' : 'Processing image...')
                         : (isVi ? 'Tải ảnh cá nhân để đồng bộ ở Banner và Chi tiêu.' : 'Upload a photo synced across Banner and Expenses.')}
@@ -470,7 +458,7 @@ export const AuthScreen: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setRegisterAvatar('')}
-                        className="mt-1 text-[10px] font-semibold text-rose-400 hover:text-rose-300 cursor-pointer"
+                        className="mt-1 text-[10px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
                       >
                         {isVi ? 'Gỡ ảnh đã chọn' : 'Remove photo'}
                       </button>
@@ -479,11 +467,11 @@ export const AuthScreen: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    {isVi ? 'Họ và tên của bạn' : 'Full Name'} <span className="text-rose-400">*</span>
+                  <label className="block text-xs font-bold text-[#1E2E45] mb-1.5">
+                    {isVi ? 'Họ và tên của bạn' : 'Full Name'} <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <User className="w-4 h-4 text-[#63758D] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       required
@@ -491,17 +479,17 @@ export const AuthScreen: React.FC = () => {
                       placeholder={isVi ? 'VD: Nguyễn Văn A' : 'e.g. Alex Morgan'}
                       value={registerName}
                       onChange={(e) => setRegisterName(e.target.value)}
-                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
+                      className="tm-input w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl transition-colors min-h-[42px]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    {isVi ? 'Địa chỉ Email' : 'Email Address'} <span className="text-rose-400">*</span>
+                  <label className="block text-xs font-bold text-[#1E2E45] mb-1.5">
+                    {isVi ? 'Địa chỉ Email' : 'Email Address'} <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-[#63758D] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
                       required
@@ -509,20 +497,20 @@ export const AuthScreen: React.FC = () => {
                       placeholder="name@example.com"
                       value={registerEmail}
                       onChange={(e) => setRegisterEmail(e.target.value)}
-                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
+                      className="tm-input w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl transition-colors min-h-[42px]"
                     />
                   </div>
-                  <p className="text-[10px] text-slate-500 mt-1">
+                  <p className="text-[10px] text-[#63758D] mt-1">
                     {isVi ? 'Dùng để người tạo chuyến đi tìm kiếm và gửi lời mời qua app.' : 'Used by trip creators to invite you into trips.'}
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    {isVi ? 'Số điện thoại' : 'Phone Number'} <span className="text-slate-500">({isVi ? 'Tùy chọn' : 'Optional'})</span>
+                  <label className="block text-xs font-bold text-[#1E2E45] mb-1.5">
+                    {isVi ? 'Số điện thoại' : 'Phone Number'} <span className="text-[#63758D] font-normal">({isVi ? 'Tùy chọn' : 'Optional'})</span>
                   </label>
                   <div className="relative">
-                    <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Phone className="w-4 h-4 text-[#63758D] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="tel"
                       maxLength={30}
@@ -536,27 +524,27 @@ export const AuthScreen: React.FC = () => {
                         const res = validateOptionalPhoneNumber(registerPhone);
                         setPhoneError(res.valid ? null : (isVi ? res.errorVi! : res.errorEn!));
                       }}
-                      className={`w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl bg-white/5 border text-white focus:outline-hidden focus:ring-1 transition-colors min-h-[42px] ${
+                      className={`tm-input w-full text-sm sm:text-xs py-2.5 pl-9 pr-3 rounded-xl transition-colors min-h-[42px] ${
                         phoneError
-                          ? 'border-rose-400 focus:border-rose-400 focus:ring-rose-400'
-                          : 'border-white/10 focus:border-teal-400 focus:ring-teal-400'
+                          ? 'border-rose-400 focus:border-rose-400'
+                          : ''
                       }`}
                     />
                   </div>
                   {phoneError && (
-                    <p role="alert" data-testid="register-phone-error" className="mt-1 text-[11px] font-medium text-rose-300 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
+                    <p role="alert" data-testid="register-phone-error" className="mt-1 text-[11px] font-medium text-rose-600 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500" />
                       <span>{phoneError}</span>
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    {isVi ? 'Thiết lập mật khẩu' : 'Password'} <span className="text-rose-400">*</span>
+                  <label className="block text-xs font-bold text-[#1E2E45] mb-1.5">
+                    {isVi ? 'Thiết lập mật khẩu' : 'Password'} <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-[#63758D] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type={showRegisterPassword ? 'text' : 'password'}
                       required
@@ -565,12 +553,12 @@ export const AuthScreen: React.FC = () => {
                       placeholder={isVi ? 'Ít nhất 6 ký tự' : 'At least 6 characters'}
                       value={registerPassword}
                       onChange={(e) => setRegisterPassword(e.target.value)}
-                      className="w-full text-sm sm:text-xs py-2.5 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-hidden focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-colors min-h-[42px]"
+                      className="tm-input w-full text-sm sm:text-xs py-2.5 pl-9 pr-10 rounded-xl transition-colors min-h-[42px]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowRegisterPassword(!showRegisterPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#63758D] hover:text-[#1E2E45] transition-colors cursor-pointer"
                     >
                       {showRegisterPassword ? <EyeOff className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> : <Eye className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
                     </button>
@@ -581,9 +569,9 @@ export const AuthScreen: React.FC = () => {
                   type="submit"
                   disabled={isSubmitting}
                   data-testid="register-submit-btn"
-                  className="w-full py-3 sm:py-2.5 px-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-[0.99] text-white rounded-xl font-bold text-xs shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2 min-h-[42px]"
+                  className="tm-btn-primary w-full py-3 sm:py-2.5 px-4 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2 min-h-[42px]"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-200" />
+                  <Sparkles className="w-3.5 h-3.5" />
                   <span>{isSubmitting ? (isVi ? 'Đang tạo tài khoản...' : 'Creating Account...') : (isVi ? 'Đăng ký tài khoản' : 'Create Account')}</span>
                 </button>
               </form>
@@ -596,7 +584,7 @@ export const AuthScreen: React.FC = () => {
                     setMode('login');
                     setErrorMessage(null);
                   }}
-                  className="text-xs text-slate-400 hover:text-white font-medium cursor-pointer transition-colors inline-flex items-center gap-1"
+                  className="text-xs text-[#63758D] hover:text-[#1E2E45] font-semibold cursor-pointer transition-colors inline-flex items-center gap-1"
                 >
                   <ArrowLeft className="w-3 h-3" />
                   <span>{isVi ? 'Đã có tài khoản? Quay lại Đăng nhập' : 'Already have an account? Sign in'}</span>
@@ -609,7 +597,7 @@ export const AuthScreen: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 w-full text-center py-3 sm:py-4 text-[11px] text-slate-500 shrink-0">
+      <footer className="relative z-10 w-full text-center py-3 sm:py-4 text-[11px] font-medium text-[#63758D] shrink-0">
         <span>TripMate © 2026</span>
       </footer>
 

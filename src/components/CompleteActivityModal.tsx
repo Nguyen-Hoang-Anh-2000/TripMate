@@ -107,16 +107,16 @@ export const CompleteActivityModal: React.FC<CompleteActivityModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
+      <div className="tm-card w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="px-5 py-4 bg-teal-600 text-white flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 tm-modal-header text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5 text-white shrink-0" />
             <div>
               <h3 className="font-bold text-sm sm:text-base">
                 {isVi ? 'Hoàn Thành Hoạt Động & Ghi Nhận Chi Tiêu' : 'Complete Activity & Log Expense'}
               </h3>
-              <p className="text-[11px] text-teal-50/90 truncate max-w-xs">
+              <p className="text-[11px] text-white/85 truncate max-w-xs">
                 {isVi ? `Ngày ${dayNumber}: ` : `Day ${dayNumber}: `}
                 {activity.title}
               </p>
@@ -292,7 +292,7 @@ export const CompleteActivityModal: React.FC<CompleteActivityModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-md transition-colors cursor-pointer flex items-center gap-1.5"
+              className="tm-btn-primary px-5 py-2 font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{isVi ? 'Lưu & Hoàn Thành' : 'Save & Complete'}</span>

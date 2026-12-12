@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { Trip, PackingItem } from '../types';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
+import { ThemeEmptyScene } from './ThemeIllustrations';
 import {
   PackingCategoryConfig,
   getSavedPackingCategories,
@@ -44,6 +46,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
 }) => {
   const { lang } = useLanguage();
   const isVi = lang === 'vi';
+  const { themeId } = useTheme();
 
   // Configured packing categories state
   const [categories, setCategories] = useState<PackingCategoryConfig[]>(() => getSavedPackingCategories());
@@ -234,17 +237,17 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Top Action Bar */}
-      <div className="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/90 shadow-2xs space-y-3">
+      <div className="tm-card rounded-3xl p-3 sm:p-4 space-y-3">
         {/* Row 1: Nút gợi ý AI trung tính bên trái, 1 nút chính Thêm đồ bên phải */}
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onGenerateAiPackingList}
             disabled={isAiLoading}
-            className="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[38px]"
+            className="tm-btn-soft px-3.5 py-2 font-semibold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[38px]"
             title={isVi ? 'Gợi ý danh mục đồ đạc bằng AI' : 'Generate packing list with AI'}
           >
-            <Sparkles className={`w-3.5 h-3.5 text-teal-600 shrink-0 ${isAiLoading ? 'animate-spin' : ''}`} />
+            <Sparkles className={`w-3.5 h-3.5 tm-text-primary shrink-0 ${isAiLoading ? 'animate-spin' : ''}`} />
             <span className="whitespace-nowrap">
               {isAiLoading
                 ? (isVi ? 'Đang tạo...' : 'Generating...')
@@ -255,7 +258,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
           <button
             type="button"
             onClick={handleOpenAddModal}
-            className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer min-h-[38px]"
+            className="tm-btn-primary px-4 py-2 font-semibold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer min-h-[38px]"
           >
             <Plus className="w-4 h-4 shrink-0" />
             <span className="whitespace-nowrap">{isVi ? 'Thêm đồ' : 'Add Item'}</span>
@@ -269,14 +272,14 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCategoryDropdownOpen(!isCategoryDropdownOpen)}
-                className={`w-full flex items-center justify-between gap-2 text-xs font-semibold py-2 px-3 rounded-xl border transition-colors shadow-2xs cursor-pointer ${
+                className={`w-full flex items-center justify-between gap-2 text-xs font-semibold py-2 px-3 rounded-xl border transition-colors cursor-pointer ${
                   selectedCategoryIds.length < categories.length
-                    ? 'border-teal-500 bg-teal-50/80 text-teal-900 font-bold'
-                    : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                    ? 'border-[var(--tm-border-strong)] bg-[var(--tm-primary-soft)] tm-text-ink font-bold'
+                    : 'tm-input hover:bg-[var(--tm-surface-soft)]'
                 }`}
               >
                 <div className="flex items-center gap-1.5 min-w-0 truncate">
-                  <span className="text-teal-600 shrink-0">🏷️</span>
+                  <span className="tm-text-primary shrink-0">🏷️</span>
                   <span className="truncate">
                     {selectedCategoryIds.length === categories.length
                       ? (isVi ? 'Tất cả phân loại' : 'All Categories')
@@ -292,9 +295,9 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
 
               {/* Combobox Multicheckbox Popover Menu */}
               {isCategoryDropdownOpen && (
-                <div className="absolute left-0 top-full mt-1.5 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-xl z-50 p-2.5 space-y-2 animate-in fade-in zoom-in-95 duration-100">
+                <div className="absolute left-0 top-full mt-1.5 w-80 max-w-[calc(100vw-2rem)] tm-card rounded-2xl shadow-xl z-50 p-2.5 space-y-2 animate-in fade-in zoom-in-95 duration-100">
                   <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-3.5 h-3.5 tm-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       autoFocus
@@ -302,18 +305,18 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                       onChange={(e) => setCategorySearchQuery(e.target.value)}
                       placeholder={isVi ? 'Tìm phân loại...' : 'Search categories...'}
                       aria-label={isVi ? 'Tìm phân loại' : 'Search categories'}
-                      className="w-full text-xs pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
+                      className="tm-input w-full text-xs pl-8 pr-3 py-1.5 rounded-lg"
                     />
                   </div>
 
-                  <div className="flex items-center justify-between px-1 py-1 border-b border-slate-100 gap-2">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <div className="flex items-center justify-between px-1 py-1 border-b tm-divider gap-2">
+                    <span className="text-[11px] font-bold tm-text-muted uppercase tracking-wider">
                       {isVi ? 'Phân loại' : 'Categories'}
                     </span>
                     <button
                       type="button"
                       onClick={handleSelectAllCategories}
-                      className="text-[11px] font-semibold text-teal-600 hover:text-teal-800 cursor-pointer px-1 py-0.5"
+                      className="text-[11px] font-semibold tm-text-primary hover:underline cursor-pointer px-1 py-0.5"
                     >
                       {selectedCategoryIds.length === categories.length
                         ? (isVi ? 'Bỏ chọn' : 'Deselect all')
@@ -338,22 +341,22 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                           onClick={() => handleToggleCategoryCheckbox(cat.id)}
                           className={`flex items-center justify-between p-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
                             isChecked
-                              ? 'bg-teal-50/80 text-teal-950 font-bold border border-teal-200/60'
-                              : 'hover:bg-slate-50 text-slate-700 border border-transparent'
+                              ? 'tm-btn-primary-soft font-bold'
+                              : 'hover:bg-[var(--tm-surface-soft)] tm-text-ink border border-transparent'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0 flex-1">
                             <div className="shrink-0">
                               {isChecked ? (
-                                <CheckSquare className="w-4 h-4 text-teal-600" />
+                                <CheckSquare className="w-4 h-4 tm-text-primary" />
                               ) : (
-                                <Square className="w-4 h-4 text-slate-300" />
+                                <Square className="w-4 h-4 tm-text-muted opacity-50" />
                               )}
                             </div>
                             <span className="shrink-0">{cat.icon}</span>
                             <span className="truncate">{isVi ? cat.nameVi : cat.nameEn}</span>
                           </div>
-                          <span className="text-[11px] text-slate-400 font-semibold shrink-0 ml-1">
+                          <span className="text-[11px] tm-text-muted font-semibold shrink-0 ml-1">
                             ({count})
                           </span>
                         </div>
@@ -367,23 +370,23 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
             <button
               type="button"
               onClick={() => setIsCategoryModalOpen(true)}
-              className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer shrink-0 min-h-[38px] flex items-center justify-center"
+              className="p-2 rounded-xl tm-btn-soft transition-colors cursor-pointer shrink-0 min-h-[38px] flex items-center justify-center"
               title={isVi ? 'Cấu hình phân loại' : 'Configure Categories'}
               aria-label={isVi ? 'Cấu hình phân loại' : 'Configure Categories'}
             >
-              <Settings2 className="w-4 h-4" />
+              <Settings2 className="w-4 h-4 tm-text-primary" />
             </button>
           </div>
 
           {/* Bộ lọc trạng thái */}
-          <div className="grid grid-cols-3 sm:flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/60 text-xs text-center font-medium shrink-0">
+          <div className="tm-segmented grid grid-cols-3 sm:flex items-center gap-1 p-1 rounded-xl text-xs text-center font-medium shrink-0">
             <button
               type="button"
               onClick={() => setStatusFilter('all')}
               className={`py-1.5 px-2.5 sm:px-3 rounded-lg font-semibold transition-all cursor-pointer truncate ${
                 statusFilter === 'all'
-                  ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white tm-text-ink shadow-2xs font-bold'
+                  : 'tm-text-muted hover:text-[var(--tm-ink)]'
               }`}
             >
               {isVi ? 'Tất cả' : 'All'} ({totalCount})
@@ -394,7 +397,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
               className={`py-1.5 px-2.5 sm:px-3 rounded-lg font-semibold transition-all cursor-pointer truncate ${
                 statusFilter === 'unpacked'
                   ? 'bg-white text-amber-900 shadow-2xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'tm-text-muted hover:text-[var(--tm-ink)]'
               }`}
             >
               {isVi ? 'Chưa chuẩn bị' : 'Unpacked'} ({totalCount - packedCount})
@@ -405,7 +408,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
               className={`py-1.5 px-2.5 sm:px-3 rounded-lg font-semibold transition-all cursor-pointer truncate ${
                 statusFilter === 'packed'
                   ? 'bg-white text-emerald-900 shadow-2xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'tm-text-muted hover:text-[var(--tm-ink)]'
               }`}
             >
               {isVi ? 'Đã chuẩn bị' : 'Packed'} ({packedCount})
@@ -432,16 +435,16 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
           return (
             <div
               key={cat.id}
-              className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between"
+              className="tm-card p-4 rounded-3xl flex flex-col justify-between"
             >
               <div>
                 {/* Category Card Header */}
-                <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100">
-                  <h4 className="font-display font-bold text-slate-900 text-sm flex items-center gap-2">
+                <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b tm-divider">
+                  <h4 className="font-display font-bold tm-text-ink text-sm flex items-center gap-2">
                     <span className="text-base">{cat.icon}</span>
                     <span>{isVi ? cat.nameVi : cat.nameEn}</span>
                   </h4>
-                  <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                  <span className="text-[11px] font-bold tm-text-muted tabular-nums">
                     {catPackedCount}/{catTotalCount} {isVi ? 'món' : 'items'}
                   </span>
                 </div>
@@ -458,10 +461,10 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                     {itemsInCat.map((item) => (
                       <div
                         key={item.id}
-                        className={`p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 ${
+                        className={`p-2.5 rounded-2xl border transition-all flex items-center justify-between gap-2 ${
                           item.isPacked
-                            ? 'bg-slate-50/70 border-slate-200/60 opacity-65'
-                            : 'bg-white border-slate-200/80 hover:border-slate-300 shadow-2xs'
+                            ? 'bg-[var(--tm-surface-soft)]/70 tm-border-theme opacity-65'
+                            : 'tm-card-soft hover:bg-[var(--tm-surface)]'
                         }`}
                       >
                         {/* Toggle Checkbox & Name */}
@@ -471,19 +474,19 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                           className="flex items-center gap-2.5 text-left flex-1 min-w-0 cursor-pointer"
                         >
                           {item.isPacked ? (
-                            <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
+                            <CheckCircle2 className="w-4 h-4 tm-text-primary shrink-0" />
                           ) : (
-                            <Circle className="w-4 h-4 text-slate-300 hover:text-slate-400 shrink-0" />
+                            <Circle className="w-4 h-4 tm-text-muted shrink-0" />
                           )}
                           <span
                             className={`text-xs font-semibold truncate ${
-                              item.isPacked ? 'line-through text-slate-400' : 'text-slate-800'
+                              item.isPacked ? 'line-through tm-text-muted' : 'tm-text-ink'
                             }`}
                           >
                             {item.name}
                           </span>
                           {item.quantity > 1 && (
-                            <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded-md shrink-0">
+                            <span className="text-[10px] font-bold tm-badge-primary px-1.5 py-0.2 rounded-md shrink-0">
                               x{item.quantity}
                             </span>
                           )}
@@ -494,7 +497,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleOpenEditModal(item)}
-                            className="p-1 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
+                            className="p-1 tm-text-muted hover:tm-text-primary hover:bg-[var(--tm-primary-soft)] rounded-lg transition-colors cursor-pointer"
                             title={isVi ? 'Sửa món đồ' : 'Edit item'}
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -520,12 +523,12 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
 
       {/* Empty State when no categories match */}
       {filteredCategories.length === 0 && (
-        <div className="col-span-full text-center py-12 px-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
-          <Package className="w-10 h-10 text-slate-300 mx-auto mb-2.5" />
-          <p className="text-sm font-bold text-slate-700">
+        <div className="col-span-full text-center py-10 px-4 tm-card rounded-3xl space-y-2.5">
+          <ThemeEmptyScene themeId={themeId} variant="packing" className="w-32 h-22" />
+          <p className="text-sm font-bold tm-text-ink">
             {isVi ? 'Chưa chọn phân loại nào' : 'No categories selected'}
           </p>
-          <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+          <p className="text-xs tm-text-muted mt-1 max-w-sm mx-auto">
             {isVi
               ? 'Hãy mở danh mục lọc phân loại ở trên để chọn xem các món đồ cần chuẩn bị.'
               : 'Please select one or more categories in the dropdown above to view items.'}
@@ -533,7 +536,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
           <button
             type="button"
             onClick={handleSelectAllCategories}
-            className="mt-3.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+            className="tm-btn-primary mt-3.5 px-4 py-2 font-semibold text-xs rounded-xl transition-colors cursor-pointer"
           >
             {isVi ? 'Chọn tất cả phân loại' : 'Select All Categories'}
           </button>
@@ -544,12 +547,12 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
           <div
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden my-auto"
+            className="tm-card rounded-3xl shadow-2xl w-full max-w-md overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-3.5 bg-teal-600 text-white">
-              <h3 className="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+            <div className="tm-modal-header flex items-center justify-between px-5 py-3.5">
+              <h3 className="font-display font-bold text-white text-sm sm:text-base flex items-center gap-2">
                 <Plus className="w-4 h-4 text-white" />
                 <span>{isVi ? 'Thêm món đồ mới' : 'Add New Item'}</span>
               </h3>
@@ -635,7 +638,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+                  className="tm-btn-primary px-5 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer"
                 >
                   {isVi ? 'Lưu' : 'Save'}
                 </button>
@@ -649,11 +652,11 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
       {editingItem && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
           <div
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden my-auto"
+            className="tm-card rounded-3xl shadow-2xl w-full max-w-md overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-3.5 bg-teal-600 text-white">
+            <div className="flex items-center justify-between px-5 py-3.5 tm-modal-header text-white">
               <h3 className="font-bold text-white text-sm sm:text-base flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-white" />
                 <span>{isVi ? 'Sửa món đồ' : 'Edit Item'}</span>
@@ -755,7 +758,7 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+                  className="tm-btn-primary px-5 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer"
                 >
                   {isVi ? 'Lưu' : 'Save'}
                 </button>

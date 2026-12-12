@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import { Trip, ActivityItem, Expense, PackingItem, TravelDocument, SavedPlace, TripMember, CategoryType } from './types';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { Navbar } from './components/Navbar';
+import { ThemeEmptyScene } from './components/ThemeIllustrations';
 import { ItineraryView } from './components/ItineraryView';
 import { InteractiveMapView } from './components/InteractiveMapView';
 import { SavedPlacesView } from './components/SavedPlacesView';
@@ -66,6 +68,11 @@ type TabType = 'itinerary' | 'expenses' | 'map' | 'places' | 'vault' | 'packing'
 
 function AppContent() {
   const { lang, t, isVi } = useLanguage();
+  const { theme } = useTheme();
+  const [heroBannerFailed, setHeroBannerFailed] = useState(false);
+  useEffect(() => {
+    setHeroBannerFailed(false);
+  }, [theme.id]);
   const { 
     currentUser,
     userProfile, 
@@ -75,6 +82,10 @@ function AppContent() {
     isNotificationsModalOpen, 
     setIsNotificationsModalOpen 
   } = useAuth();
+
+  useEffect(() => {
+    setHeroBannerFailed(false);
+  }, [theme.id, theme.bannerImage]);
 
   const getStoredIdSet = (storageKey: string): Set<string> => {
     try {
@@ -1769,7 +1780,7 @@ function AppContent() {
             {
               id: `place-gen-${baseTs}-${idx}`,
               ownerId,
-              ...(userProfile?.displayName ? { ownerName: userProfile.displayName } : {}),
+              ownerName: 'AI',
               tripId: targetId,
               cityName: p.cityName || targetTripObj?.destination || '',
               name: p.name,
@@ -2484,13 +2495,13 @@ function AppContent() {
   // 1. Loading splash screen while verifying auth session
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#07090E] flex flex-col items-center justify-center p-4">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 p-0.5 shadow-xl shadow-teal-500/20 flex items-center justify-center animate-pulse">
-          <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center text-teal-400">
+      <div className="min-h-screen bg-[#F7F9FC] flex flex-col items-center justify-center p-4">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#B4D6FB] to-[#9CC6F7] p-0.5 shadow-md shadow-sky-900/10 flex items-center justify-center animate-pulse">
+          <div className="w-full h-full bg-white rounded-[14px] flex items-center justify-center text-[#255A99]">
             <Compass className="w-6 h-6 animate-spin" />
           </div>
         </div>
-        <div className="mt-4 text-xs font-semibold text-slate-400 tracking-wider">
+        <div className="mt-4 text-xs font-bold text-[#1E2E45] tracking-wider">
           TripMate
         </div>
       </div>
@@ -2515,7 +2526,7 @@ function AppContent() {
   ];
 
   return (
-    <div className="min-h-dvh bg-slate-50 text-slate-900">
+    <div className="min-h-dvh tm-canvas">
       
       {/* Top Header Navbar */}
       <Navbar
@@ -2547,15 +2558,19 @@ function AppContent() {
       {/* Main Container - Mobile Optimized */}
       <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-8 space-y-4 sm:space-y-5">
         {!activeTrip ? (
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-8 sm:p-12 text-center max-w-xl mx-auto my-8 space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center mx-auto shadow-2xs">
-              <Compass className="w-8 h-8" />
-            </div>
+          <div className="tm-card rounded-3xl p-8 sm:p-12 text-center max-w-xl mx-auto my-8 space-y-4">
+            {theme.id === 'classic' ? (
+              <div className="w-16 h-16 rounded-2xl tm-btn-primary-soft flex items-center justify-center mx-auto">
+                <Compass className="w-8 h-8" />
+              </div>
+            ) : (
+              <ThemeEmptyScene themeId={theme.id} variant="trip" className="w-36 h-24" />
+            )}
             <div className="space-y-1.5">
-              <h2 className="font-display font-extrabold text-lg sm:text-xl text-slate-900">
+              <h2 className="font-display font-extrabold text-lg sm:text-xl tm-text-ink">
                 {isVi ? 'Chưa có chuyến đi nào' : 'No trips yet'}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+              <p className="text-xs sm:text-sm tm-text-muted leading-relaxed">
                 {isVi
                   ? 'Tạo chuyến đi đầu tiên hoặc kiểm tra lời mời của bạn.'
                   : 'Create your first trip or check pending invites.'}
@@ -2565,7 +2580,7 @@ function AppContent() {
               <button
                 type="button"
                 onClick={() => setIsNewTripModalOpen(true)}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl tm-btn-primary text-xs font-bold transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>{isVi ? 'Tạo chuyến đi mới' : 'Create New Trip'}</span>
@@ -2573,7 +2588,7 @@ function AppContent() {
               <button
                 type="button"
                 onClick={() => setIsNotificationsModalOpen(true)}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl tm-btn-soft text-xs font-bold transition-colors cursor-pointer"
               >
                 <span>{isVi ? 'Kiểm tra lời mời / Thông báo' : 'Check Invitations & Notices'}</span>
               </button>
@@ -2581,39 +2596,66 @@ function AppContent() {
           </div>
         ) : (
           <>
-        {/* Trip Header Banner with Compact Luxe Style (overflow kept on inner backdrop so ⋯ popover never clips) */}
-        <div className="relative z-30 w-full rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm group min-h-[105px] sm:min-h-[145px] flex flex-col justify-between p-3 sm:p-5 bg-slate-900 transition-all">
+        {/* Trip Scenic Anime Postcard Hero Banner */}
+        <div
+          className={`relative z-30 w-full rounded-2xl sm:rounded-3xl border tm-border-theme shadow-md group flex flex-col justify-between p-3.5 sm:p-5 transition-all ${
+            theme.id === 'classic' ||
+            ((theme.group === 'palette' || theme.group === 'color') && !activeTrip.coverImage?.startsWith('data:image/'))
+              ? 'min-h-[146px] sm:min-h-[188px]'
+              : 'tm-hero-postcard min-h-[200px] sm:min-h-[252px] lg:min-h-[276px]'
+          }`}
+          style={{ background: theme.fallbackGradient }}
+        >
           <div className="absolute inset-0 rounded-2xl sm:rounded-3xl overflow-hidden pointer-events-none">
-            {/* Background Image */}
-            {activeTrip.coverImage ? (
-              <img
-                src={activeTrip.coverImage}
-                alt={activeTrip.title}
-                className="w-full h-full object-cover object-center"
-              />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-r from-teal-900 via-slate-900 to-indigo-950" />
-            )}
+            {(() => {
+              const hasCustomUpload = Boolean(activeTrip.coverImage?.startsWith('data:image/'));
+              const bannerSrc =
+                theme.id === 'classic'
+                  ? activeTrip.coverImage || ''
+                  : hasCustomUpload
+                  ? activeTrip.coverImage
+                  : theme.bannerImage;
+              if (!bannerSrc || heroBannerFailed) return null;
+              return (
+                <img
+                  key={`${theme.id}-${bannerSrc.slice(0, 64)}`}
+                  src={bannerSrc}
+                  alt={activeTrip.title}
+                  referrerPolicy="no-referrer"
+                  onError={() => setHeroBannerFailed(true)}
+                  onLoad={() => setHeroBannerFailed(false)}
+                  className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.015]"
+                />
+              );
+            })()}
 
-            {/* High-legibility scrim gradient overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-slate-950/30" />
+            {/* High-legibility theme scrim gradient overlay (top sky stays bright in anime/chill themes) */}
+            <div
+              className="absolute inset-0"
+              style={{ background: 'var(--tm-hero-scrim)' }}
+            />
           </div>
 
-          {/* Top Bar inside Banner: Badges on left, Action buttons on right */}
-          <div className="relative z-10 flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
-            {/* Country & Date Badge */}
-            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-              {activeTrip.country && activeTrip.country.trim().toLowerCase() !== activeTrip.destination.trim().toLowerCase() && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-500/80 text-white border border-white/20 shrink-0 backdrop-blur-md">
-                  {activeTrip.country}
+          {/* Top Bar inside Banner: Date on left, AI CTA + Overflow Menu on right */}
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <div className={`inline-flex items-center gap-1.5 flex-wrap ${
+                theme.id === 'classic'
+                  ? 'text-white/95'
+                  : 'px-2.5 py-1 rounded-xl bg-white/85 text-[#1E2E45] backdrop-blur-md border border-white/90 shadow-xs'
+              }`}>
+                {activeTrip.country && activeTrip.country.trim().toLowerCase() !== activeTrip.destination.trim().toLowerCase() && (
+                  <span className="text-[11px] font-bold uppercase tracking-wider shrink-0">
+                    {activeTrip.country} ·
+                  </span>
+                )}
+                <span className="text-[11px] sm:text-xs font-semibold shrink-0">
+                  {activeTrip.startDate} — {activeTrip.endDate}
                 </span>
-              )}
-              <span className="text-[11px] sm:text-xs text-slate-200 font-medium shrink-0 drop-shadow-xs">
-                {activeTrip.startDate} — {activeTrip.endDate}
-              </span>
+              </div>
             </div>
 
-            {/* Banner Actions (1 Primary CTA: AI Itinerary + 1 Overflow Menu: Handbook / Edit / Delete) */}
+            {/* Banner Actions */}
             <div className="flex items-center gap-1.5 shrink-0">
               {/* Primary CTA: AI Itinerary */}
               <button
@@ -2622,51 +2664,59 @@ function AppContent() {
                   setAiTargetTrip(activeTrip);
                   setIsAIModalOpen(true);
                 }}
-                className="px-2.5 sm:px-3 py-1.5 bg-teal-500 hover:bg-teal-600 text-white border border-teal-400/40 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-sm min-h-[36px]"
+                className="px-3.5 py-1.5 tm-btn-primary rounded-2xl transition-all flex items-center gap-1.5 cursor-pointer min-h-[36px]"
                 title={isVi ? 'Lịch trình AI' : 'AI Itinerary'}
                 aria-label={isVi ? 'Lịch trình AI' : 'AI Itinerary'}
               >
-                <Sparkles className="w-3.5 h-3.5 text-white shrink-0" />
-                <span className="text-[11px] font-bold tracking-wide text-white whitespace-nowrap">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span className="text-[11px] font-bold tracking-wide whitespace-nowrap">
                   AI
                 </span>
               </button>
 
-              {/* Mobile Overflow Button (⋯ opens bottom sheet) */}
+              {/* Mobile Overflow Button */}
               <button
                 type="button"
                 onClick={() => setIsTripActionMenuOpen(true)}
                 aria-label={isVi ? 'Tùy chọn chuyến đi' : 'Trip options'}
-                className="sm:hidden w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30 active:scale-95 text-white backdrop-blur-md border border-white/25 transition-all flex items-center justify-center cursor-pointer shadow-xs"
+                className={`sm:hidden w-9 h-9 rounded-xl active:scale-95 backdrop-blur-md border transition-all flex items-center justify-center cursor-pointer shadow-xs ${
+                  theme.id === 'classic'
+                    ? 'bg-slate-950/30 hover:bg-slate-950/50 text-white border-white/25'
+                    : 'bg-white/85 hover:bg-white text-[#1E2E45] border-white/90'
+                }`}
                 title={isVi ? 'Tùy chọn chuyến đi' : 'Trip options'}
               >
-                <MoreHorizontal className="w-4 h-4 text-white" />
+                <MoreHorizontal className="w-4 h-4" />
               </button>
 
-              {/* Desktop Overflow Button (⋯ opens popover menu with Handbook / Edit / Delete) */}
+              {/* Desktop Overflow Button */}
               <div ref={desktopTripMenuRef} className="hidden sm:block relative">
                 <button
                   type="button"
                   onClick={() => setIsDesktopTripMenuOpen((prev) => !prev)}
                   aria-label={isVi ? 'Tùy chọn chuyến đi' : 'Trip options'}
                   aria-expanded={isDesktopTripMenuOpen}
-                  className="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30 text-white backdrop-blur-md border border-white/25 transition-all flex items-center justify-center cursor-pointer shadow-xs"
+                  className={`w-9 h-9 rounded-xl backdrop-blur-md border transition-all flex items-center justify-center cursor-pointer shadow-xs ${
+                    theme.id === 'classic'
+                      ? 'bg-slate-950/30 hover:bg-slate-950/50 text-white border-white/25'
+                      : 'bg-white/85 hover:bg-white text-[#1E2E45] border-white/90'
+                  }`}
                   title={isVi ? 'Tùy chọn chuyến đi' : 'Trip options'}
                 >
-                  <MoreHorizontal className="w-4 h-4 text-white" />
+                  <MoreHorizontal className="w-4 h-4" />
                 </button>
 
                 {isDesktopTripMenuOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-2xl border border-slate-200 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="absolute right-0 top-full mt-1.5 w-52 tm-card rounded-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
                     <button
                       type="button"
                       onClick={() => {
                         setIsDesktopTripMenuOpen(false);
                         setIsShareLinkModalOpen(true);
                       }}
-                      className="w-full px-3.5 py-2 text-left text-xs font-semibold text-teal-700 hover:bg-teal-50 flex items-center gap-2.5 cursor-pointer"
+                      className="w-full px-3.5 py-2 text-left text-xs font-semibold tm-text-primary hover:bg-[var(--tm-primary-soft)]/60 flex items-center gap-2.5 cursor-pointer"
                     >
-                      <Link2 className="w-3.5 h-3.5 text-teal-600" />
+                      <Link2 className="w-3.5 h-3.5 tm-text-primary" />
                       <span>{isVi ? 'Mời bạn qua Link' : 'Invite via Share Link'}</span>
                     </button>
                     <button
@@ -2675,9 +2725,9 @@ function AppContent() {
                         setIsDesktopTripMenuOpen(false);
                         setIsHandbookModalOpen(true);
                       }}
-                      className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+                      className="w-full px-3.5 py-2 text-left text-xs font-semibold tm-text-ink hover:bg-[var(--tm-surface-soft)] flex items-center gap-2.5 cursor-pointer"
                     >
-                      <Printer className="w-3.5 h-3.5 text-slate-500" />
+                      <Printer className="w-3.5 h-3.5 tm-text-muted" />
                       <span>{isVi ? 'Cẩm nang' : 'Handbook'}</span>
                     </button>
                     <button
@@ -2686,12 +2736,12 @@ function AppContent() {
                         setIsDesktopTripMenuOpen(false);
                         setIsEditTripModalOpen(true);
                       }}
-                      className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+                      className="w-full px-3.5 py-2 text-left text-xs font-semibold tm-text-ink hover:bg-[var(--tm-surface-soft)] flex items-center gap-2.5 cursor-pointer"
                     >
-                      <Edit3 className="w-3.5 h-3.5 text-slate-500" />
+                      <Edit3 className="w-3.5 h-3.5 tm-text-muted" />
                       <span>{isVi ? 'Sửa' : 'Edit'}</span>
                     </button>
-                    <div className="my-1 border-t border-slate-100" />
+                    <div className="my-1 border-t tm-divider" />
                     <button
                       type="button"
                       onClick={() => {
@@ -2718,29 +2768,30 @@ function AppContent() {
             </div>
           </div>
 
-          {/* Bottom section of Banner: Trip title & details */}
-          <div className="relative z-10 min-w-0 max-w-full">
-            {/* Trip title - 1 line with ellipsis when too long */}
-            <h1
-              className="font-display font-extrabold text-lg sm:text-2xl lg:text-3xl text-white tracking-tight truncate max-w-full drop-shadow-md"
-              title={activeTrip.title}
-            >
-              {activeTrip.title}
-            </h1>
+          {/* Bottom section of Banner: Title & Metadata */}
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 min-w-0 max-w-full">
+            <div className="min-w-0 flex-1">
+              <h1
+                className="font-display font-bold text-xl sm:text-2xl lg:text-3xl text-white tracking-tight truncate max-w-full drop-shadow-md"
+                title={activeTrip.title}
+              >
+                {activeTrip.title}
+              </h1>
 
-            {/* Sub-details: Destination, Budget, Weather */}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 text-xs text-slate-200 mt-1.5 drop-shadow-xs font-medium">
-              <span className="flex items-center gap-1 text-white font-semibold">
-                <MapPin className="w-3.5 h-3.5 text-teal-300 shrink-0" />
-                {activeTrip.destination}
-              </span>
-              <span className="text-white/40">•</span>
-              <span className="flex items-center gap-1 font-bold text-emerald-300">
-                <Wallet className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                <span>{formatMoney(activeTrip.budgetTotal, activeTrip.currency, lang)}</span>
-              </span>
-              <span className="text-white/40">•</span>
-              <RealtimeWeatherBadge destination={activeTrip.destination} />
+              {/* Sub-details: Destination, Budget, Weather */}
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 text-xs text-white/95 mt-1 drop-shadow-xs font-medium">
+                <span className="flex items-center gap-1 text-white font-semibold">
+                  <MapPin className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+                  {activeTrip.destination}
+                </span>
+                <span className="text-white/50">·</span>
+                <span className="flex items-center gap-1 font-bold text-emerald-200 tabular-nums">
+                  <Wallet className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
+                  <span>{formatMoney(activeTrip.budgetTotal, activeTrip.currency, lang)}</span>
+                </span>
+                <span className="text-white/50">·</span>
+                <RealtimeWeatherBadge destination={activeTrip.destination} />
+              </div>
             </div>
           </div>
         </div>
@@ -2845,7 +2896,7 @@ function AppContent() {
                   selectActiveTab('expenses');
                   setExpenseQuickAction({ type: 'scan-receipt', seq: Date.now() });
                 }}
-                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-lg border border-teal-400/40 transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl tm-btn-primary text-xs font-bold shadow-lg transition-colors cursor-pointer"
               >
                 <Receipt className="w-4 h-4" />
                 <span>{isVi ? '+ Quét hóa đơn AI' : '+ Scan Receipt AI'}</span>
@@ -2857,9 +2908,9 @@ function AppContent() {
                   selectActiveTab('expenses');
                   setExpenseQuickAction({ type: 'add-expense', seq: Date.now() });
                 }}
-                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-lg border border-teal-400/40 transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl tm-btn-primary text-xs font-bold shadow-lg transition-colors cursor-pointer"
               >
-                <CreditCard className="w-4 h-4 text-white" />
+                <CreditCard className="w-4 h-4" />
                 <span>{isVi ? '+ Thêm chi tiêu' : '+ Add Expense'}</span>
               </button>
               <button
@@ -2869,7 +2920,7 @@ function AppContent() {
                   selectActiveTab('itinerary');
                   setQuickAddActivitySeq((s) => s + 1);
                 }}
-                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-lg border border-teal-400/40 transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl tm-btn-primary text-xs font-bold shadow-lg transition-colors cursor-pointer"
               >
                 <Calendar className="w-4 h-4" />
                 <span>{isVi ? '+ Thêm hoạt động' : '+ Add Activity'}</span>
@@ -2881,7 +2932,7 @@ function AppContent() {
             type="button"
             onClick={() => setIsQuickAddFabOpen((prev) => !prev)}
             aria-label={isVi ? 'Thao tác nhanh' : 'Quick Add'}
-            className={`w-12 h-12 rounded-full bg-teal-600 hover:bg-teal-700 text-white shadow-xl border border-white/25 flex items-center justify-center transition-all cursor-pointer ${
+            className={`w-12 h-12 rounded-full tm-btn-primary shadow-xl border border-white/30 flex items-center justify-center transition-all cursor-pointer ${
               isQuickAddFabOpen ? 'rotate-45' : 'active:scale-95'
             }`}
           >
@@ -2990,36 +3041,36 @@ function AppContent() {
       {/* Mobile Trip Action Bottom Sheet (Option A - Spacious & Luxe) */}
       {isTripActionMenuOpen && activeTrip && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex flex-col justify-end sm:hidden animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 bg-sky-950/35 backdrop-blur-xs flex flex-col justify-end sm:hidden animate-in fade-in duration-150"
           onClick={() => setIsTripActionMenuOpen(false)}
         >
           <div
-            className="bg-white rounded-t-3xl border-t border-slate-200/90 shadow-2xl p-5 space-y-4 max-h-[85vh] overflow-y-auto animate-in slide-in-from-bottom-8 duration-200 pb-8"
+            className="tm-card rounded-t-3xl border-b-0 shadow-2xl p-5 space-y-4 max-h-[85vh] overflow-y-auto animate-in slide-in-from-bottom-8 duration-200 pb-8"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Grab handle bar */}
             <div className="w-12 h-1.5 rounded-full bg-slate-300 mx-auto -mt-1" />
 
             {/* Trip summary header */}
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3 pt-1">
+            <div className="flex items-start justify-between border-b tm-divider pb-3 pt-1">
               <div className="min-w-0 pr-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600 bg-teal-50 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] font-bold uppercase tracking-wider tm-text-primary">
                   {activeTrip.country}
                 </span>
-                <h4 className="font-display font-extrabold text-base text-slate-900 truncate mt-1">
+                <h4 className="font-display font-extrabold text-base tm-text-ink truncate mt-0.5">
                   {activeTrip.title}
                 </h4>
-                <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <p className="text-xs tm-text-muted flex items-center gap-1 mt-0.5">
+                  <MapPin className="w-3.5 h-3.5 opacity-70 shrink-0" />
                   <span>{activeTrip.destination}</span>
-                  <span>•</span>
+                  <span>·</span>
                   <span>{activeTrip.startDate} — {activeTrip.endDate}</span>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsTripActionMenuOpen(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer shrink-0"
+                className="p-2 tm-text-muted hover:text-[var(--tm-ink)] hover:bg-[var(--tm-surface-soft)] rounded-xl transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -3034,17 +3085,17 @@ function AppContent() {
                   setIsShareLinkModalOpen(true);
                   setIsTripActionMenuOpen(false);
                 }}
-                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-teal-50/70 hover:bg-teal-100/70 active:scale-[0.99] border border-teal-200/80 transition-all text-left cursor-pointer min-h-[48px]"
+                className="tm-btn-primary-soft w-full flex items-center justify-between p-3.5 rounded-2xl active:scale-[0.99] transition-all text-left cursor-pointer min-h-[48px]"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-white/80 tm-text-primary flex items-center justify-center shrink-0">
                     <Link2 className="w-5 h-5" />
                   </div>
-                  <div className="text-sm font-bold text-teal-950">
+                  <div className="text-sm font-bold tm-text-ink">
                     {isVi ? 'Mời bạn qua Link chia sẻ' : 'Invite via Share Link'}
                   </div>
                 </div>
-                <ChevronRight className="w-5 h-5 text-teal-600 shrink-0" />
+                <ChevronRight className="w-5 h-5 tm-text-primary shrink-0" />
               </button>
 
               {/* Export Travel Handbook PDF */}
@@ -3054,17 +3105,17 @@ function AppContent() {
                   setIsHandbookModalOpen(true);
                   setIsTripActionMenuOpen(false);
                 }}
-                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 active:scale-[0.99] border border-slate-200/80 transition-all text-left cursor-pointer min-h-[48px]"
+                className="tm-card-soft w-full flex items-center justify-between p-3.5 rounded-2xl hover:bg-[var(--tm-primary-soft)] active:scale-[0.99] transition-all text-left cursor-pointer min-h-[48px]"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                     <Printer className="w-5 h-5" />
                   </div>
-                  <div className="text-sm font-bold text-slate-800">
+                  <div className="text-sm font-bold tm-text-ink">
                     {isVi ? 'Cẩm nang PDF' : 'Travel Handbook PDF'}
                   </div>
                 </div>
-                <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+                <ChevronRight className="w-5 h-5 tm-text-muted shrink-0" />
               </button>
 
               {/* Edit Trip */}
@@ -3074,17 +3125,17 @@ function AppContent() {
                   setIsEditTripModalOpen(true);
                   setIsTripActionMenuOpen(false);
                 }}
-                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 active:scale-[0.99] border border-slate-200/80 transition-all text-left cursor-pointer min-h-[48px]"
+                className="tm-card-soft w-full flex items-center justify-between p-3.5 rounded-2xl hover:bg-[var(--tm-primary-soft)] active:scale-[0.99] transition-all text-left cursor-pointer min-h-[48px]"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-white/80 tm-text-ink flex items-center justify-center shrink-0">
                     <Edit3 className="w-5 h-5" />
                   </div>
-                  <div className="text-sm font-bold text-slate-800">
+                  <div className="text-sm font-bold tm-text-ink">
                     {isVi ? 'Sửa chuyến đi' : 'Edit Trip'}
                   </div>
                 </div>
-                <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+                <ChevronRight className="w-5 h-5 tm-text-muted shrink-0" />
               </button>
 
               {/* Delete Trip */}
@@ -3137,7 +3188,7 @@ function AppContent() {
       {/* In-app Delete Trip Confirmation Modal */}
       {isDeleteTripConfirmOpen && (tripPendingDelete || activeTrip) && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 bg-sky-950/35 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
           onClick={() => {
             if (isDeletingTrip) return;
             setIsDeleteTripConfirmOpen(false);
@@ -3146,17 +3197,17 @@ function AppContent() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4 animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto"
+            className="tm-card w-full max-w-md rounded-3xl shadow-2xl p-5 space-y-4 animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="font-display font-bold text-slate-900 text-sm sm:text-base">
+                <h3 className="font-display font-bold tm-text-ink text-sm sm:text-base">
                   {isVi ? 'Xóa chuyến đi?' : 'Delete Trip?'}
                 </h3>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                <p className="text-xs tm-text-muted mt-1 leading-relaxed">
                   {isVi
                     ? `Bạn có chắc chắn muốn xóa chuyến đi "${(tripPendingDelete || activeTrip)!.title}" không? Hành động này không thể hoàn tác.`
                     : `Are you sure you want to delete "${(tripPendingDelete || activeTrip)!.title}"? This action cannot be undone.`}
@@ -3276,17 +3327,17 @@ function AppContent() {
 
       {/* In-app Warning / Notice Toast */}
       {appNotice && (
-        <div className="fixed bottom-24 sm:bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 z-50 max-w-md w-[calc(100%-2rem)] sm:w-auto bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-amber-500/40 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <div className="w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+        <div className="fixed bottom-24 sm:bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 z-50 max-w-md w-[calc(100%-2rem)] sm:w-auto tm-card px-4 py-3 rounded-2xl shadow-xl border-amber-300 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200">
+          <div className="w-8 h-8 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
             <Trash2 className="w-4 h-4" />
           </div>
-          <p className="text-xs font-semibold leading-relaxed flex-1">
+          <p className="text-xs font-semibold tm-text-ink leading-relaxed flex-1">
             {appNotice}
           </p>
           <button
             type="button"
             onClick={() => setAppNotice(null)}
-            className="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer"
+            className="tm-text-muted hover:tm-text-ink p-1 rounded-lg cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -3295,16 +3346,16 @@ function AppContent() {
 
       {/* Floating Invitation Acceptance Toast */}
       {invitationToast && (
-        <div className="fixed bottom-24 sm:bottom-6 right-6 z-50 max-w-md bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-teal-500/40 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <div className="w-8 h-8 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center shrink-0">
+        <div className="fixed bottom-24 sm:bottom-6 right-6 z-50 max-w-md tm-card px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200">
+          <div className="w-8 h-8 rounded-full bg-[var(--tm-primary-soft)] tm-text-primary flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
-          <p className="text-xs font-semibold leading-relaxed flex-1">
+          <p className="text-xs font-semibold tm-text-ink leading-relaxed flex-1">
             {invitationToast}
           </p>
           <button
             onClick={() => setInvitationToast(null)}
-            className="text-slate-400 hover:text-white p-1 rounded-lg"
+            className="tm-text-muted hover:tm-text-ink p-1 rounded-lg"
           >
             ✕
           </button>
@@ -3317,11 +3368,13 @@ function AppContent() {
 
 export function App() {
   return (
-    <AuthProvider>
-      <LanguageProvider>
-        <AppContent />
-      </LanguageProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <LanguageProvider>
+          <AppContent />
+        </LanguageProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

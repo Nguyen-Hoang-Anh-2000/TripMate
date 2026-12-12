@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { Trip, ActivityItem, CategoryType, SavedPlace, Expense } from '../types';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
+import { ThemeEmptyScene } from './ThemeIllustrations';
 import { formatMoney } from '../utils/formatCurrency';
 import { getLocalDateString } from '../utils/dateUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
@@ -152,6 +154,8 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
 }) => {
   const { lang, t } = useLanguage();
   const isVi = lang === 'vi';
+  const { themeId } = useTheme();
+  const isClassic = themeId === 'classic';
   const [activeDayTab, setActiveDayTab] = useState<number | 'all'>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -930,7 +934,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
     <div className="space-y-4">
       
       {/* 1. Compact Horizontal Day Chips + Category Search Filter + 1 Primary CTA */}
-      <div className="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200 shadow-2xs relative z-20 space-y-2.5 min-w-0 w-full">
+      <div className="tm-card rounded-3xl p-3 sm:p-3.5 relative z-20 space-y-2.5 min-w-0 w-full">
         {/* Horizontal Scrollable Day Chips */}
         <SwipeableTabBar
           variant="chips"
@@ -966,12 +970,12 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
               onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
               className={`w-full flex items-center justify-between text-xs font-semibold py-2 px-2.5 rounded-xl border transition-colors shadow-2xs cursor-pointer truncate min-h-[38px] ${
                 selectedCategory !== 'all' || searchQuery
-                  ? 'border-teal-500 bg-teal-50/70 text-teal-900'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'tm-btn-primary-soft'
+                  : 'tm-btn-soft'
               }`}
             >
               <span className="truncate flex items-center gap-1.5">
-                <Filter className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                <Filter className="w-3.5 h-3.5 tm-text-primary shrink-0" />
                 <span className="truncate">
                   {searchQuery
                     ? `"${searchQuery}"`
@@ -989,21 +993,21 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                       setSearchQuery('');
                       setDropdownSearchInput('');
                     }}
-                    className="p-0.5 hover:bg-teal-200/60 rounded text-teal-700"
+                    className="p-0.5 hover:bg-[var(--tm-primary-soft)] rounded tm-text-primary"
                     title={isVi ? 'Xóa lọc' : 'Clear filter'}
                   >
                     <X className="w-3 h-3" />
                   </span>
                 )}
-                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isFilterDropdownOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-3.5 h-3.5 tm-text-muted transition-transform ${isFilterDropdownOpen ? 'rotate-180' : ''}`} />
               </div>
             </button>
 
             {/* Droplist Menu with search input inside */}
             {isFilterDropdownOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-64 sm:w-72 max-w-[calc(100vw-2.5rem)] bg-white rounded-2xl border border-slate-200 shadow-xl z-40 p-2.5 space-y-2 animate-in fade-in zoom-in-95 duration-100">
+              <div className="absolute left-0 top-full mt-1.5 w-64 sm:w-72 max-w-[calc(100vw-2.5rem)] tm-card rounded-2xl shadow-xl z-40 p-2.5 space-y-2 animate-in fade-in zoom-in-95 duration-100">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 tm-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     autoFocus
@@ -1015,7 +1019,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                     }}
                     placeholder={isVi ? 'Tìm hoạt động hoặc địa điểm...' : 'Search activities or places...'}
                     aria-label={isVi ? 'Tìm hoạt động' : 'Search activity'}
-                    className="w-full text-xs pl-8 pr-7 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
+                    className="tm-input w-full text-xs pl-8 pr-7 py-2 rounded-lg"
                   />
                   {dropdownSearchInput && (
                     <button
@@ -1024,7 +1028,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                         setDropdownSearchInput('');
                         setSearchQuery('');
                       }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 tm-text-muted hover:tm-text-ink p-1"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -1032,7 +1036,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                 </div>
 
                 <div className="max-h-56 overflow-y-auto space-y-1 pr-0.5">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 py-0.5">
+                  <div className="text-[10px] font-bold tm-text-muted uppercase tracking-wider px-2 py-0.5">
                     {isVi ? 'Theo Thể loại' : 'By Category'}
                   </div>
                   {filteredCategories.map((cat) => (
@@ -1045,20 +1049,20 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                       }}
                       className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
                         selectedCategory === cat.value && !searchQuery
-                          ? 'bg-teal-50 text-teal-800 font-bold'
-                          : 'text-slate-700 hover:bg-slate-100'
+                          ? 'tm-btn-primary-soft font-bold'
+                          : 'tm-text-ink hover:bg-[var(--tm-surface-soft)]'
                       }`}
                     >
                       <span>{cat.label}</span>
                       {selectedCategory === cat.value && !searchQuery && (
-                        <span className="text-teal-600 text-xs">✓</span>
+                        <span className="tm-text-primary text-xs">✓</span>
                       )}
                     </button>
                   ))}
 
                   {matchingActivityHighlights.length > 0 && (
-                    <div className="pt-2 border-t border-slate-100">
-                      <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 py-0.5">
+                    <div className="pt-2 border-t tm-divider">
+                      <div className="text-[10px] font-bold tm-text-muted uppercase tracking-wider px-2 py-0.5">
                         {isVi ? 'Gợi ý hoạt động khớp' : 'Matching Activities'}
                       </div>
                       {matchingActivityHighlights.map((act) => (
@@ -1071,10 +1075,10 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                             setExpandedDays((prev) => ({ ...prev, [act.dayNumber]: true }));
                             setIsFilterDropdownOpen(false);
                           }}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-slate-100 transition-colors flex items-center justify-between cursor-pointer"
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs tm-text-ink hover:bg-[var(--tm-surface-soft)] transition-colors flex items-center justify-between cursor-pointer"
                         >
                           <span className="truncate font-medium">{act.title}</span>
-                          <span className="text-[10px] text-slate-400 shrink-0 ml-1">
+                          <span className="text-[10px] tm-text-muted shrink-0 ml-1">
                             {isVi ? `Ngày ${act.dayNumber}` : `Day ${act.dayNumber}`}
                           </span>
                         </button>
@@ -1082,14 +1086,14 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                     </div>
                   )}
 
-                  <div className="pt-2 border-t border-slate-100">
+                  <div className="pt-2 border-t tm-divider">
                     <button
                       type="button"
                       onClick={() => {
                         setIsFilterDropdownOpen(false);
                         setIsCategoryModalOpen(true);
                       }}
-                      className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 text-xs font-bold text-teal-700 hover:text-teal-800 bg-teal-50/80 hover:bg-teal-100 rounded-lg transition-colors cursor-pointer"
+                      className="tm-btn-primary-soft w-full flex items-center justify-center gap-1.5 py-1.5 px-2 text-xs font-bold rounded-lg transition-colors cursor-pointer"
                     >
                       <Tag className="w-3.5 h-3.5" />
                       <span>{isVi ? 'Cấu hình Thể loại' : 'Manage Categories'}</span>
@@ -1104,7 +1108,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
           <button
             type="button"
             onClick={() => handleOpenAddModal()}
-            className="flex items-center justify-center gap-1.5 py-2 px-3.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer min-h-[38px] shrink-0"
+            className="tm-btn-primary flex items-center justify-center gap-1.5 py-2 px-3.5 font-bold text-xs rounded-xl transition-colors cursor-pointer min-h-[38px] shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>{t('itinerary.addActivity')}</span>
@@ -1113,14 +1117,14 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
       </div>
 
       {/* 2. Overview Info Bar */}
-      <div className="flex items-center justify-between gap-2 px-1 text-xs text-slate-500">
+      <div className="flex items-center justify-between gap-2 px-1 text-xs tm-text-muted">
         <div className="flex items-center gap-2">
           {searchQuery ? (
-            <span className="font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-lg border border-teal-200 text-[11px]">
+            <span className="font-semibold tm-badge-primary px-2.5 py-0.5 rounded-lg text-[11px]">
               {isVi ? `Tìm thấy ${totalFilteredCount} kết quả` : `Found ${totalFilteredCount} ${totalFilteredCount === 1 ? 'result' : 'results'}`}
             </span>
           ) : (
-            <span className="text-[11px] text-slate-500 font-medium">
+            <span className="text-[11px] tm-text-muted font-medium">
               {isVi ? `Đã hoàn thành ${completedActivitiesCount}/${totalActivitiesCount} hoạt động` : `Done ${completedActivitiesCount}/${totalActivitiesCount} ${totalActivitiesCount === 1 ? 'activity' : 'activities'}`}
             </span>
           )}
@@ -1130,8 +1134,9 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
       {/* 3. Days & Activity Cards List (Collapsed by default, toggled with ^ icon) */}
       <div className="space-y-3">
         {filteredDays.length === 0 || totalFilteredCount === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-2xs">
-            <p className="text-xs text-slate-500 font-medium">
+          <div className="tm-card rounded-3xl p-8 text-center space-y-3">
+            <ThemeEmptyScene themeId={themeId} variant="itinerary" className="w-32 h-22" />
+            <p className="text-xs tm-text-muted font-medium">
               {searchQuery 
                 ? (isVi ? `Không tìm thấy hoạt động nào phù hợp với từ khóa "${searchQuery}"` : `No activities found matching "${searchQuery}"`)
                 : (isVi ? 'Chưa có hoạt động nào trong mục này' : 'No activities in this section')}
@@ -1142,7 +1147,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                   setSearchQuery('');
                   setDropdownSearchInput('');
                 }}
-                className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+                className="tm-btn-soft px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
               >
                 {isVi ? 'Xóa từ khóa tìm kiếm' : 'Clear search'}
               </button>
@@ -1173,31 +1178,31 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
             return (
               <div
                 key={day.dayNumber}
-                className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden transition-all hover:border-slate-300"
+                className="tm-card rounded-3xl overflow-hidden transition-all"
               >
                 {/* Day Header - Clean, orderly, structured without cluttered title/date */}
                 <div
                   onClick={() => toggleDay(day.dayNumber)}
                   className={`px-3.5 py-3 cursor-pointer transition-colors select-none ${
-                    isExpanded ? 'bg-slate-50/90 border-b border-slate-100' : 'bg-white hover:bg-slate-50/80'
+                    isExpanded ? 'bg-[var(--tm-surface-soft)] border-b tm-divider' : 'hover:bg-[var(--tm-surface-soft)]/70'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     {/* Left: Badge + Date + Title */}
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="px-2.5 py-1 rounded-lg bg-teal-600 text-white font-semibold text-xs shadow-2xs">
+                        <span className="tm-btn-primary px-2.5 py-1 rounded-lg font-semibold text-xs">
                           {isVi ? `Ngày ${day.dayNumber}` : `Day ${day.dayNumber}`}
                         </span>
-                        <span className="text-xs font-normal text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
-                          <Calendar className="w-3 h-3 text-slate-400" />
+                        <span className="text-xs font-normal tm-text-muted flex items-center gap-1">
+                          <Calendar className="w-3 h-3 opacity-70" />
                           {formattedDate}
                         </span>
                       </div>
 
                       {cleanTitle ? (
                         <div className="min-w-0 flex-1">
-                          <h3 className="text-xs sm:text-sm font-semibold text-slate-800 truncate" title={cleanTitle}>
+                          <h3 className="font-display text-xs sm:text-sm font-bold tm-text-ink truncate" title={cleanTitle}>
                             {cleanTitle}
                           </h3>
                         </div>
@@ -1205,18 +1210,18 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                     </div>
 
                     {/* Right: Activity count, Cost, Add button & Chevron */}
-                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] font-normal text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 tm-divider">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-medium tm-text-muted tabular-nums">
                           {day.activities.length} {isVi ? 'hoạt động' : (day.activities.length === 1 ? 'activity' : 'activities')}
                         </span>
 
                         {day.activities.length > 0 && (
                           <span
-                            className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border tabular-nums ${
                               dayCompletedCost > 0
                                 ? 'text-emerald-700 bg-emerald-50 border-emerald-100'
-                                : 'text-slate-400 bg-slate-50 border-slate-200/70'
+                                : 'tm-text-muted bg-[var(--tm-surface-soft)] tm-border-theme'
                             }`}
                             title={isVi ? 'Tổng số tiền hoạt động đã hoàn thành trong ngày' : 'Total money of completed activities in this day'}
                           >
@@ -1232,20 +1237,20 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                             e.stopPropagation();
                             handleOpenAddModal(day.dayNumber);
                           }}
-                          className="p-1.5 hover:bg-slate-200/70 text-slate-600 hover:text-teal-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                          className="p-1.5 hover:bg-[var(--tm-primary-soft)] tm-text-muted hover:text-[var(--tm-primary)] rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                           title={t('itinerary.addActivityToDay', { day: day.dayNumber })}
                         >
                           <Plus className="w-4 h-4" />
                         </button>
 
                         <div
-                          className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition-colors"
+                          className="p-1.5 tm-text-muted hover:text-[var(--tm-ink)] rounded-lg transition-colors"
                           title={isExpanded ? (isVi ? 'Thu gọn' : 'Collapse') : (isVi ? 'Xem chi tiết' : 'Expand')}
                         >
                           {isExpanded ? (
-                            <ChevronUp className="w-4 h-4 text-teal-600" />
+                            <ChevronUp className="w-4 h-4 tm-text-primary" />
                           ) : (
-                            <ChevronDown className="w-4 h-4 text-slate-400" />
+                            <ChevronDown className="w-4 h-4 tm-text-muted" />
                           )}
                         </div>
                       </div>
@@ -1255,15 +1260,15 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                   {/* Clean progress bar when collapsed */}
                   {!isExpanded && day.activities.length > 0 && (
                     <div className="mt-2.5 flex items-center gap-2">
-                      <div className="flex-1 bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                      <div className="flex-1 bg-[var(--tm-surface-soft)] h-1.5 rounded-full overflow-hidden">
                         <div
-                          className="bg-teal-500 h-full rounded-full transition-all duration-300"
+                          className="bg-[var(--tm-primary)] h-full rounded-full transition-all duration-300"
                           style={{
                             width: `${(day.activities.filter((a) => a.isCompleted).length / day.activities.length) * 100}%`,
                           }}
                         />
                       </div>
-                      <span className="text-[10px] text-slate-400 font-medium shrink-0">
+                      <span className="text-[10px] tm-text-muted font-medium shrink-0 tabular-nums">
                         {day.activities.filter((a) => a.isCompleted).length}/{day.activities.length} {isVi ? 'xong' : 'done'}
                       </span>
                     </div>
@@ -1274,13 +1279,13 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                 {isExpanded && (
                   <div className="p-3 sm:p-4 animate-in fade-in-50 duration-150">
                     {day.activities.length === 0 ? (
-                      <div className="text-center py-5 text-slate-400 space-y-2">
+                      <div className="text-center py-5 tm-text-muted space-y-2">
                         <p className="text-xs italic">{t('itinerary.emptyHint')}</p>
                         <button
                           onClick={() => handleOpenAddModal(day.dayNumber)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-teal-50 text-teal-700 hover:bg-teal-100 font-semibold text-xs rounded-xl transition-colors cursor-pointer"
+                          className="tm-btn-soft inline-flex items-center gap-1 px-3 py-1.5 font-semibold text-xs rounded-xl transition-colors cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-3.5 h-3.5 tm-text-primary" />
                           <span>{t('itinerary.addActivity')}</span>
                         </button>
                       </div>
@@ -1289,10 +1294,10 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                         {day.activities.map((act) => (
                           <div
                             key={act.id}
-                            className={`group p-3 rounded-xl border transition-all ${
+                            className={`group p-3 rounded-2xl border transition-all ${
                               act.isCompleted
-                                ? 'bg-emerald-50/30 border-emerald-200/80 shadow-2xs'
-                                : 'bg-white hover:bg-slate-50/40 border-slate-200 hover:border-teal-300 shadow-2xs'
+                                ? 'bg-emerald-50/40 border-emerald-200/80 shadow-2xs'
+                                : 'tm-card-soft hover:bg-[var(--tm-surface)]'
                             }`}
                           >
                             {/* Row 1: Checkbox + Time + Title + Category */}
@@ -1319,20 +1324,20 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                                       handleOpenEditCompletedExpense(act, day.dayNumber);
                                     }
                                   }}
-                                  className="mt-0.5 text-slate-400 hover:text-teal-600 transition-colors shrink-0 cursor-pointer p-0.5"
+                                  className="mt-0.5 tm-text-muted hover:text-[var(--tm-primary)] transition-colors shrink-0 cursor-pointer p-0.5"
                                   title={act.isCompleted ? (isVi ? 'Đánh dấu chưa hoàn thành' : 'Mark incomplete') : (isVi ? 'Đánh dấu đã hoàn thành' : 'Mark complete')}
                                 >
                                   {act.isCompleted ? (
-                                    <CheckCircle2 className="w-5 h-5 text-teal-600" />
+                                    <CheckCircle2 className="w-5 h-5 tm-text-primary" />
                                   ) : (
-                                    <Circle className="w-5 h-5 hover:border-teal-500" />
+                                    <Circle className="w-5 h-5" />
                                   )}
                                 </button>
 
                                 <div className="min-w-0 flex-1">
                                   <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded-md">
-                                      <Clock className="w-3 h-3 text-slate-400" />
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-medium tm-text-ink bg-[var(--tm-surface)] border tm-border-theme px-1.5 py-0.5 rounded-md">
+                                      <Clock className="w-3 h-3 tm-text-muted" />
                                       {act.time}
                                     </span>
 
@@ -1398,7 +1403,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                               return (
                                 <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-100 text-xs">
                                   <div className="flex items-center gap-1 text-slate-500 min-w-0 truncate">
-                                    <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                                    <MapPin className="w-3.5 h-3.5 tm-text-primary shrink-0" />
                                     {hasDistinctLocation ? (
                                       <span className="text-[11px] truncate font-medium text-slate-600">
                                         {act.locationName}
@@ -1764,7 +1769,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-md transition-colors cursor-pointer"
+                  className="tm-btn-primary px-5 py-2 font-bold text-xs rounded-xl transition-colors cursor-pointer"
                 >
                   {isVi ? 'Lưu' : 'Save'}
                 </button>
@@ -1781,9 +1786,9 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
       {/* 5.5 Modal: Ghi nhận chi tiêu khi hoàn thành hoạt động */}
       {completedActivityPrompt && (
         <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
-          <div className="bg-white w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
+          <div className="tm-card w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
             {/* Header (fixed at top of modal) */}
-            <div className="px-5 py-3.5 bg-teal-600 text-white flex items-center justify-between shrink-0">
+            <div className="px-5 py-3.5 tm-modal-header text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center shrink-0">
                   <DollarSign className="w-4 h-4 text-white" />
@@ -2591,7 +2596,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                 <button
                   type="button"
                   onClick={handleSaveCompletedActivityPrompt}
-                  className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="tm-btn-primary px-5 py-2 font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>{isVi ? 'Lưu' : 'Save'}</span>
@@ -2605,9 +2610,9 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
       {/* 6. Activity Edit Modal */}
       {editingActivity && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white w-full max-w-lg max-h-[92vh] flex flex-col rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
+          <div className="tm-card w-full max-w-lg max-h-[92vh] flex flex-col rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
             
-            <div className="px-5 py-3.5 bg-teal-600 text-white flex items-center justify-between shrink-0">
+            <div className="px-5 py-3.5 tm-modal-header text-white flex items-center justify-between shrink-0">
               <h3 className="font-display font-bold text-sm sm:text-base flex items-center gap-1.5">
                 <Edit3 className="w-4 h-4" />
                 <span>{isVi ? 'Chỉnh sửa hoạt động' : 'Edit Activity'}</span>
@@ -3211,7 +3216,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+                    className="tm-btn-primary px-5 py-2 font-bold text-xs rounded-xl transition-colors cursor-pointer"
                   >
                     {isVi ? 'Lưu' : 'Save'}
                   </button>
@@ -3293,10 +3298,10 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
           onClick={() => setViewingActivityReceiptImage(null)}
         >
           <div
-            className="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95"
+            className="tm-card rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-4 py-3 bg-teal-600 text-white">
+            <div className="flex items-center justify-between px-4 py-3 tm-modal-header text-white">
               <div className="flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-white" />
                 <h4 className="font-bold text-xs sm:text-sm text-white">

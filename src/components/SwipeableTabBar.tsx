@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, MoreHorizontal, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 
 export interface TabItem {
   id: string;
@@ -31,6 +32,8 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
   ariaLabel,
 }) => {
   const { isVi } = useLanguage();
+  const { themeId } = useTheme();
+  const isClassic = themeId === 'classic';
   const containerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -180,9 +183,11 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
 
   const wrapperVisibilityClass = isHorizontalOnly
     ? `flex relative group/tabs items-center w-full min-w-0 select-none ${
-        variant === 'underline' ? 'border-b border-slate-200' : ''
+        variant === 'underline' ? 'border-b tm-divider' : ''
       }`
-    : 'hidden sm:flex relative group/tabs items-center w-full min-w-0 border-b border-slate-200 py-1 select-none';
+    : isClassic
+    ? 'hidden sm:flex relative group/tabs items-center w-full min-w-0 border-b tm-divider py-1 select-none'
+    : 'hidden sm:flex relative group/tabs items-center w-full min-w-0 tm-card rounded-3xl p-1.5 select-none';
 
   const innerGapPaddingClass =
     variant === 'underline'
@@ -193,7 +198,9 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
       ? `flex items-center gap-1.5 w-full min-w-0 overflow-x-auto no-scrollbar touch-scroll-x pb-0.5 ${
           canScrollLeft ? 'pl-7' : ''
         } ${canScrollRight ? 'pr-7' : ''}`
-      : `flex items-center gap-2 w-full min-w-0 overflow-x-auto no-scrollbar touch-scroll-x px-1 py-1 ${
+      : `flex items-center gap-2 w-full min-w-0 overflow-x-auto no-scrollbar touch-scroll-x ${
+          isClassic ? 'px-1 py-1' : 'px-0.5 py-0.5'
+        } ${
           canScrollLeft ? 'pl-7' : ''
         } ${canScrollRight ? 'pr-7' : ''}`;
 
@@ -204,7 +211,7 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
           <button
             type="button"
             onClick={() => handleScrollClick('left')}
-            className="absolute left-0 z-10 w-6 h-6 sm:w-7 sm:h-7 bg-white/95 backdrop-blur-xs border border-slate-200 shadow-sm rounded-full text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center justify-center"
+            className="absolute left-0 z-10 w-6 h-6 sm:w-7 sm:h-7 tm-card rounded-full tm-text-muted hover:tm-text-ink transition-all cursor-pointer flex items-center justify-center"
             title={isVi ? 'Lướt sang trái' : 'Scroll left'}
             aria-label="Scroll left"
           >
@@ -245,8 +252,8 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
                   }}
                   className={`py-2 px-1 text-xs whitespace-nowrap border-b-2 transition-colors cursor-pointer shrink-0 ${
                     isActive
-                      ? 'border-teal-600 text-teal-700 font-semibold'
-                      : 'border-transparent text-slate-500 hover:text-slate-800 font-medium'
+                      ? 'border-[var(--tm-primary)] tm-text-primary font-semibold'
+                      : 'border-transparent tm-text-muted hover:tm-text-ink font-medium'
                   }`}
                 >
                   {tab.label}
@@ -255,11 +262,10 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
             }
 
             if (variant === 'chips') {
-              const activeChipClass = 'bg-teal-600 text-white shadow-2xs font-semibold';
               const shapeClass =
                 chipTone === 'slate'
-                  ? 'px-3 py-1.5 rounded-lg min-h-[34px]'
-                  : 'px-3 py-1.5 rounded-full min-h-[34px]';
+                  ? 'px-3 py-1.5 rounded-xl min-h-[34px]'
+                  : 'px-3.5 py-1.5 rounded-2xl min-h-[36px]';
 
               return (
                 <button
@@ -273,14 +279,14 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
                   }}
                   className={`${shapeClass} text-xs whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1 ${
                     isActive
-                      ? activeChipClass
-                      : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-medium'
+                      ? 'tm-btn-primary font-semibold'
+                      : 'tm-card-soft hover:border-[var(--tm-border-strong)] tm-text-ink font-medium'
                   }`}
                 >
                   {tab.icon && <span className="shrink-0">{tab.icon}</span>}
                   <span>{tab.label}</span>
                   {tab.badge && (
-                    <span className={`text-[10px] ${isActive ? 'text-teal-100' : 'text-slate-400'}`}>
+                    <span className={`text-[10px] ${isActive ? 'opacity-80' : 'tm-text-muted'}`}>
                       {tab.badge}
                     </span>
                   )}
@@ -298,14 +304,14 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
                     onSelectTab(tab.id);
                   }
                 }}
-                className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl font-bold text-xs transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] ${
+                className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-2xl font-bold text-xs transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] ${
                   isActive
-                    ? 'bg-teal-600 text-white shadow-xs scale-100 ring-2 ring-teal-600/15'
-                    : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/90'
+                    ? 'tm-btn-primary ring-2 ring-[var(--tm-primary)]/18'
+                    : 'tm-btn-soft'
                 }`}
               >
                 {tab.icon && (
-                  <span className={isActive ? 'text-white' : 'text-slate-500'}>
+                  <span className={isActive ? '' : 'tm-text-primary'}>
                     {tab.icon}
                   </span>
                 )}
@@ -314,8 +320,8 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
                   <span
                     className={`px-1.5 py-0.2 rounded-md text-[10px] font-semibold ${
                       isActive
-                        ? 'bg-teal-500 text-slate-950 font-bold'
-                        : 'bg-slate-100 text-slate-600'
+                        ? 'tm-tab-badge-active font-bold'
+                        : 'bg-[var(--tm-surface-soft)] tm-text-muted'
                     }`}
                   >
                     {tab.badge}
@@ -330,7 +336,7 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
           <button
             type="button"
             onClick={() => handleScrollClick('right')}
-            className="absolute right-0 z-10 w-6 h-6 sm:w-7 sm:h-7 bg-white/95 backdrop-blur-xs border border-slate-200 shadow-sm rounded-full text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center justify-center"
+            className="absolute right-0 z-10 w-6 h-6 sm:w-7 sm:h-7 tm-card rounded-full tm-text-muted hover:tm-text-ink transition-all cursor-pointer flex items-center justify-center"
             title={isVi ? 'Lướt sang phải' : 'Scroll right'}
             aria-label="Scroll right"
           >
@@ -339,15 +345,17 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
         )}
       </div>
 
-      {/* Fixed Thumb-Friendly 5-Tab Mobile Bottom Navigation Bar (only for main navigation) */}
+      {/* Fixed Thumb-Friendly 5-Tab Mobile Bottom Navigation Bar */}
       {variant === 'navigation' && (
         <>
           {typeof document !== 'undefined' && createPortal(
             <nav
               aria-label="Mobile navigation"
-              className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)] select-none"
+              className={`sm:hidden fixed bottom-0 left-0 right-0 z-40 tm-bottom-nav backdrop-blur-md pb-[env(safe-area-inset-bottom)] select-none ${
+                isClassic ? '' : 'rounded-t-[26px]'
+              }`}
             >
-              <div className="grid grid-cols-5 items-stretch h-14 px-1">
+              <div className={`grid grid-cols-5 items-stretch px-1 ${isClassic ? 'h-14' : 'h-[60px]'}`}>
                 {mobilePrimaryTabs.map((tab) => {
                   const isActive = activeTab === tab.id;
                   return (
@@ -358,14 +366,20 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
                         setIsMoreOpen(false);
                         onSelectTab(tab.id);
                       }}
-                      className={`relative flex flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 transition-colors cursor-pointer min-w-0 min-h-[44px] ${
-                        isActive ? 'text-teal-700 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
+                      className={`relative flex flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 transition-all cursor-pointer min-w-0 min-h-[44px] ${
+                        isActive ? 'tm-text-primary font-bold' : 'tm-text-muted hover:tm-text-ink font-medium'
                       }`}
                     >
-                      {isActive && (
-                        <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-teal-600" />
+                      {isActive && isClassic && (
+                        <span className="absolute top-0 inset-x-3.5 h-0.5 rounded-full bg-[var(--tm-primary)]" />
                       )}
-                      <span className={`transition-transform ${isActive ? 'text-teal-600 scale-110' : 'text-slate-400'}`}>
+                      <span className={`px-3 py-1 transition-all ${
+                        isActive
+                          ? isClassic
+                            ? 'bg-[var(--tm-primary-soft)] tm-text-primary rounded-xl'
+                            : 'tm-btn-primary rounded-2xl -translate-y-0.5 scale-105'
+                          : 'tm-text-muted rounded-xl'
+                      }`}>
                         {tab.icon}
                       </span>
                       <span className="text-[10px] leading-tight truncate max-w-full">
@@ -379,14 +393,20 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsMoreOpen((prev) => !prev)}
-                    className={`relative flex flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 transition-colors cursor-pointer min-w-0 min-h-[44px] ${
-                      isMoreActive || isMoreOpen ? 'text-teal-700 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
+                    className={`relative flex flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 transition-all cursor-pointer min-w-0 min-h-[44px] ${
+                      isMoreActive || isMoreOpen ? 'tm-text-primary font-bold' : 'tm-text-muted hover:tm-text-ink font-medium'
                     }`}
                   >
-                    {(isMoreActive || isMoreOpen) && (
-                      <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-teal-600" />
+                    {(isMoreActive || isMoreOpen) && isClassic && (
+                      <span className="absolute top-0 inset-x-3.5 h-0.5 rounded-full bg-[var(--tm-primary)]" />
                     )}
-                    <span className={`transition-transform ${isMoreActive || isMoreOpen ? 'text-teal-600 scale-110' : 'text-slate-400'}`}>
+                    <span className={`px-3 py-1 transition-all ${
+                      isMoreActive || isMoreOpen
+                        ? isClassic
+                          ? 'bg-[var(--tm-primary-soft)] tm-text-primary rounded-xl'
+                          : 'tm-btn-primary rounded-2xl -translate-y-0.5 scale-105'
+                        : 'tm-text-muted rounded-xl'
+                    }`}>
                       <MoreHorizontal className="w-4 h-4" />
                     </span>
                     <span className="text-[10px] leading-tight truncate max-w-full">
@@ -402,22 +422,22 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
           {/* Mobile "Thêm" Bottom Sheet Drawer for Travel Vault & Packing List */}
           {isMoreOpen && typeof document !== 'undefined' && createPortal(
             <div
-              className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex flex-col justify-end sm:hidden animate-in fade-in duration-150"
+              className="fixed inset-0 z-50 bg-sky-950/35 backdrop-blur-xs flex flex-col justify-end sm:hidden animate-in fade-in duration-150"
               onClick={() => setIsMoreOpen(false)}
             >
               <div
-                className="bg-white rounded-t-3xl border-t border-slate-200 shadow-2xl p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-2.5 animate-in slide-in-from-bottom-6 duration-200"
+                className="tm-card rounded-t-3xl border-t shadow-2xl p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-2.5 animate-in slide-in-from-bottom-6 duration-200"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-1" />
                 <div className="flex items-center justify-between px-1 pb-1">
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  <span className="font-display text-xs font-bold tm-text-ink uppercase tracking-wider">
                     {isVi ? 'Tiện ích chuyến đi' : 'Trip Utilities'}
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsMoreOpen(false)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                    className="p-1.5 rounded-lg tm-text-muted hover:tm-text-ink cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -435,11 +455,11 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
                         }}
                         className={`flex items-center gap-2.5 p-3.5 rounded-2xl border text-left transition-all cursor-pointer min-h-[52px] ${
                           isActive
-                            ? 'bg-teal-50 border-teal-400 text-teal-900 font-bold'
-                            : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 font-semibold'
+                            ? 'tm-btn-primary-soft font-bold'
+                            : 'tm-card-soft hover:border-[var(--tm-border-strong)] tm-text-ink font-semibold'
                         }`}
                       >
-                        <span className={`p-2 rounded-xl ${isActive ? 'bg-teal-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
+                        <span className={`p-2 rounded-xl ${isActive ? 'tm-btn-primary' : 'tm-card tm-text-primary'}`}>
                           {tab.icon}
                         </span>
                         <span className="text-xs truncate">{tab.label}</span>

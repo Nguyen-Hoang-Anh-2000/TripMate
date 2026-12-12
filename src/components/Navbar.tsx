@@ -10,6 +10,9 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { ForgotPasswordFlow } from './ForgotPasswordFlow';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ThemeQuickSwitcher } from './ThemeQuickSwitcher';
+import { ThemeBrandCrest } from './ThemeIllustrations';
+import { useTheme } from '../context/ThemeContext';
 import { compressAvatarImage } from '../utils/imageUtils';
 import { validateImageUploadFile } from '../utils/fileValidationUtils';
 
@@ -32,6 +35,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   isAiChatOpen,
 }) => {
   const { lang, setLang } = useLanguage();
+  const { themeId } = useTheme();
+  const isClassic = themeId === 'classic';
   const {
     userProfile,
     invitations,
@@ -190,28 +195,27 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
+    <header className="sticky top-0 z-40 tm-nav backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-13 sm:h-14 gap-2">
           
-          {/* Left: Brand Logo & Compact Trip Selector */}
+          {/* Left: Theme-Aware Illustrated Brand Crest & Compact Trip Selector */}
           <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
-            {/* Logo */}
-            <div className="w-8 h-8 rounded-xl bg-teal-600 flex items-center justify-center text-white shadow-xs shrink-0">
-              <Compass className="w-5 h-5" />
-            </div>
+            <ThemeBrandCrest themeId={themeId} className={isClassic ? 'w-8 h-8' : 'w-9 h-9'} />
 
-            <span className="font-display text-base font-extrabold text-slate-900 tracking-tight hidden md:inline shrink-0">
+            <span className="font-display text-base font-extrabold tm-text-ink tracking-tight hidden md:inline shrink-0">
               TripMate
             </span>
 
-            {/* Quick Trip Selector Pill */}
+            {/* Quick Trip Selector */}
             {trips.length > 0 && activeTrip ? (
-              <div className="relative flex items-center min-w-0 max-w-[170px] sm:max-w-[240px]">
+              <div className="relative flex items-center min-w-0 max-w-[155px] sm:max-w-[235px]">
                 <select
                   value={activeTrip.id}
                   onChange={(e) => onSelectTrip(e.target.value)}
-                  className="w-full appearance-none text-xs font-bold text-slate-800 bg-slate-100/90 hover:bg-slate-200/90 active:bg-slate-200 py-1.5 pl-2.5 pr-6 rounded-xl border border-slate-200/70 focus:outline-hidden focus:ring-2 focus:ring-teal-500 cursor-pointer truncate transition-colors"
+                  className={`w-full appearance-none text-xs font-bold tm-input bg-[var(--tm-surface-soft)] hover:border-[var(--tm-border-strong)] py-1.5 pl-3 pr-7 cursor-pointer truncate transition-colors min-h-[36px] ${
+                    isClassic ? 'rounded-xl' : 'rounded-2xl shadow-[0_2px_0_rgba(15,23,42,0.06)]'
+                  }`}
                   title={activeTrip.title}
                 >
                   {trips.map((tr) => (
@@ -220,15 +224,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-1.5 pointer-events-none shrink-0" />
+                <ChevronDown className="w-3.5 h-3.5 tm-text-primary absolute right-2 pointer-events-none shrink-0" />
               </div>
             ) : (
               <button
                 type="button"
                 onClick={onOpenNewTripModal}
-                className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition-colors cursor-pointer"
+                className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold tm-btn-primary transition-colors cursor-pointer min-h-[36px]"
               >
-                <Plus className="w-3.5 h-3.5 text-white" />
+                <Plus className="w-3.5 h-3.5" />
                 <span>{isVi ? 'Tạo chuyến' : 'New Trip'}</span>
               </button>
             )}
@@ -243,10 +247,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={onOpenNewTripModal}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white transition-colors cursor-pointer min-h-[36px]"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold tm-btn-primary transition-colors cursor-pointer min-h-[36px]"
                 title={isVi ? 'Tạo chuyến đi mới' : 'New Trip'}
               >
-                <Plus className="w-3.5 h-3.5 text-white" />
+                <Plus className="w-3.5 h-3.5" />
                 <span>{isVi ? 'Tạo chuyến đi' : 'New Trip'}</span>
               </button>
 
@@ -255,12 +259,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 disabled={!activeTrip}
                 onClick={onToggleAiChat}
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors min-h-[36px] ${
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[36px] ${
                   !activeTrip
-                    ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed opacity-60'
+                    ? 'tm-card-soft opacity-55 cursor-not-allowed'
                     : isAiChatOpen
-                    ? 'bg-teal-50 text-teal-800 border-teal-300 cursor-pointer'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 cursor-pointer'
+                    ? 'tm-btn-primary-soft cursor-pointer'
+                    : 'tm-btn-soft cursor-pointer'
                 }`}
                 title={
                   !activeTrip
@@ -272,7 +276,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     : 'Open AI Assistant'
                 }
               >
-                <MessageSquare className={`w-3.5 h-3.5 ${!activeTrip ? 'text-slate-400' : 'text-teal-600'}`} />
+                <MessageSquare className={`w-3.5 h-3.5 ${!activeTrip ? 'tm-text-muted' : 'tm-text-primary'}`} />
                 <span>{isVi ? 'Trợ lý AI' : 'AI Assistant'}</span>
               </button>
             </div>
@@ -281,32 +285,32 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => setIsNotificationsModalOpen(true)}
-              className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200/80 transition-colors cursor-pointer"
+              className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl tm-btn-soft transition-colors cursor-pointer"
               title={isVi ? `Thông báo (${totalUnreadNotificationsCount} mới)` : `Notifications (${totalUnreadNotificationsCount} unread)`}
             >
-              <Bell className="w-4 h-4 text-slate-700" />
+              <Bell className="w-4 h-4 tm-text-ink" />
               {totalUnreadNotificationsCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-rose-600 text-[9px] font-extrabold text-white shadow-xs">
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-[var(--tm-accent)] text-[9px] font-extrabold text-[var(--tm-accent-text,#ffffff)] shadow-xs">
                   {totalUnreadNotificationsCount}
                 </span>
               )}
             </button>
 
-            {/* Desktop User Profile Button (Language & Sign Out consolidated inside Profile Modal) */}
+            {/* Desktop User Profile Button */}
             {userProfile ? (
               <div className="hidden sm:flex items-center">
                 <button
                   type="button"
                   onClick={() => openAuthModal('profile')}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold bg-teal-50 hover:bg-teal-100/80 text-teal-900 border border-teal-200 transition-colors cursor-pointer min-h-[36px]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold tm-btn-primary-soft transition-colors cursor-pointer min-h-[36px]"
                   title={userProfile.displayName}
                 >
                   <img
                     src={userProfile.avatar}
                     alt={userProfile.displayName}
-                    className="w-6 h-6 rounded-full object-cover border border-teal-400 shrink-0"
+                    className="w-6 h-6 rounded-full object-cover border border-[var(--tm-primary)]/40 shrink-0"
                   />
-                  <span className="max-w-[110px] truncate font-bold text-teal-900">
+                  <span className="max-w-[110px] truncate font-bold">
                     {userProfile.displayName}
                   </span>
                 </button>
@@ -315,7 +319,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setIsAuthModalOpen(true)}
-                className="hidden sm:inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white transition-colors cursor-pointer min-h-[36px]"
+                className="hidden sm:inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold tm-btn-primary transition-colors cursor-pointer min-h-[36px]"
               >
                 <User className="w-3.5 h-3.5" />
                 <span>{isVi ? 'Đăng nhập' : 'Sign In'}</span>
@@ -326,7 +330,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
-              className="sm:hidden flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 transition-all cursor-pointer overflow-hidden shadow-2xs"
+              className="sm:hidden flex items-center justify-center w-9 h-9 rounded-xl tm-btn-soft active:scale-95 transition-all cursor-pointer overflow-hidden"
               title={isVi ? 'Tài khoản & Tùy chọn' : 'Account & Menu'}
             >
               {userProfile ? (
@@ -336,7 +340,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <User className="w-4 h-4 text-slate-700" />
+                <User className="w-4 h-4 tm-text-ink" />
               )}
             </button>
 
@@ -348,11 +352,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile Avatar Sheet: Direct Account Info + Inline Change Password + Quick Actions */}
       {isMobileMenuOpen && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex flex-col justify-end sm:hidden animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 bg-sky-950/35 backdrop-blur-xs flex flex-col justify-end sm:hidden animate-in fade-in duration-150"
           onClick={() => setIsMobileMenuOpen(false)}
         >
           <div
-            className="bg-white rounded-t-3xl border-t border-slate-200/90 shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto animate-in slide-in-from-bottom-8 duration-200 pb-8"
+            className="tm-card rounded-t-3xl border-t shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto animate-in slide-in-from-bottom-8 duration-200 pb-8"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sheet Handle & Top Header */}
@@ -360,7 +364,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">
+                <h3 className="font-display text-sm font-extrabold tm-text-ink">
                   {mobileSheetView === 'change-password'
                     ? isVi
                       ? 'Đổi mật khẩu tài khoản'
@@ -377,7 +381,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                className="p-1.5 tm-text-muted hover:tm-text-ink rounded-xl transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -397,18 +401,18 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
 
-            {/* Full TripMate Account Info Card (always visible directly outside in main & change-password views) */}
+            {/* Full TripMate Account Info Card */}
             {mobileSheetView !== 'forgot-password' && (
-              <div className="p-3.5 bg-teal-50/80 rounded-2xl border border-teal-200 flex items-center gap-3">
+              <div className="p-3.5 bg-[var(--tm-primary-soft)]/70 rounded-2xl border border-[var(--tm-border-strong)] flex items-center gap-3">
                 {userProfile ? (
                   <>
                     <label className="relative shrink-0 cursor-pointer group" title={isVi ? 'Thêm / Đổi ảnh đại diện' : 'Add / Change avatar'}>
                       <img
                         src={userProfile.avatar}
                         alt={userProfile.displayName}
-                        className="w-14 h-14 rounded-full object-cover border-2 border-teal-500 shadow-xs"
+                        className="w-14 h-14 rounded-full object-cover border-2 border-[var(--tm-primary)] shadow-xs"
                       />
-                      <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-teal-600 text-white border-2 border-white flex items-center justify-center shadow-xs">
+                      <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full tm-btn-primary border-2 border-white flex items-center justify-center shadow-xs">
                         {isUploadingAvatar ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
                       </span>
                       <input
@@ -420,16 +424,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                       />
                     </label>
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-extrabold text-slate-900 truncate">
+                      <div className="text-sm font-extrabold tm-text-ink truncate">
                         {userProfile.displayName}
                       </div>
-                      <div className="text-xs text-slate-600 truncate flex items-center gap-1 mt-0.5">
-                        <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                      <div className="text-xs tm-text-muted truncate flex items-center gap-1 mt-0.5">
+                        <Mail className="w-3 h-3 opacity-70 shrink-0" />
                         <span className="truncate">{userProfile.email}</span>
                       </div>
                       {userProfile.phone && (
-                        <div className="text-xs text-slate-600 truncate flex items-center gap-1 mt-0.5">
-                          <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                        <div className="text-xs tm-text-muted truncate flex items-center gap-1 mt-0.5">
+                          <Phone className="w-3 h-3 opacity-70 shrink-0" />
                           <span>{userProfile.phone}</span>
                         </div>
                       )}
@@ -453,15 +457,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <User className="w-6 h-6" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-sm font-bold text-slate-900">
+                        <h4 className="text-sm font-bold tm-text-ink">
                           {isVi ? 'Khách du lịch' : 'Guest Traveler'}
                         </h4>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs tm-text-muted">
                           {isVi ? 'Chạm để đăng nhập hoặc đăng ký →' : 'Tap to sign in or register →'}
                         </p>
                       </div>
                     </div>
-                    <ChevronRight className="w-5 h-5 text-teal-700 shrink-0" />
+                    <ChevronRight className="w-5 h-5 tm-text-primary shrink-0" />
                   </div>
                 )}
               </div>
@@ -469,7 +473,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* VIEW 1: MAIN ACCOUNT & QUICK ACTIONS */}
             {mobileSheetView === 'main' && (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
+                {/* 1. Theme & Background Selector (Collapsed by default, expands on tap) */}
+                <ThemeQuickSwitcher variant="account-accordion" />
+
                 {/* 2. New Trip */}
                 <button
                   type="button"
@@ -477,17 +484,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onOpenNewTripModal();
                     setIsMobileMenuOpen(false);
                   }}
-                  className="w-full flex items-center gap-3 p-3 rounded-2xl hover:bg-slate-50 active:bg-slate-100 transition-colors text-left cursor-pointer border border-transparent hover:border-slate-200/60"
+                  className="w-full flex items-center gap-3 p-3 rounded-2xl hover:bg-[var(--tm-surface-soft)] transition-colors text-left cursor-pointer border border-transparent hover:border-[var(--tm-border)]"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-slate-900 text-teal-400 flex items-center justify-center shrink-0 shadow-xs">
+                  <div className="w-10 h-10 rounded-xl tm-btn-primary flex items-center justify-center shrink-0">
                     <Plus className="w-5 h-5" />
                   </div>
                   <div className="flex-1">
-                    <div className="text-xs font-bold text-slate-900">
+                    <div className="text-xs font-bold tm-text-ink">
                       {isVi ? 'Tạo chuyến đi mới' : 'Create New Trip'}
                     </div>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  <ChevronRight className="w-4 h-4 tm-text-muted shrink-0" />
                 </button>
 
                 {/* 3. AI Assistant Chat */}
@@ -498,41 +505,41 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onToggleAiChat();
                       setIsMobileMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 p-3 rounded-2xl hover:bg-teal-50/60 active:bg-teal-100/60 transition-colors text-left cursor-pointer border border-transparent hover:border-teal-200/60"
+                    className="w-full flex items-center gap-3 p-3 rounded-2xl hover:bg-[var(--tm-primary-soft)]/50 transition-colors text-left cursor-pointer border border-transparent hover:border-[var(--tm-border-strong)]"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 border border-teal-200 flex items-center justify-center shrink-0 shadow-2xs">
+                    <div className="w-10 h-10 rounded-xl tm-btn-primary-soft flex items-center justify-center shrink-0">
                       <MessageSquare className="w-5 h-5" />
                     </div>
                     <div className="flex-1">
-                      <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <div className="text-xs font-bold tm-text-ink flex items-center gap-1.5">
                         <span>{isVi ? 'Trợ lý du lịch AI' : 'AI Travel Assistant'}</span>
-                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold bg-teal-100 text-teal-800">
+                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold tm-badge-primary">
                           Gemini
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] tm-text-muted">
                         {isVi ? 'Hỏi đáp địa điểm, văn hóa, ẩm thực' : 'Ask about local spots, tips & culture'}
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    <ChevronRight className="w-4 h-4 tm-text-muted shrink-0" />
                   </button>
                 )}
 
-                {/* 4. Add to Home Screen (iOS, Android, Windows) for logged-in users */}
+                {/* 4. Add to Home Screen */}
                 {userProfile && <PWAInstallButton variant="sheet-row" />}
 
                 {/* 5. Language Switcher */}
-                <div className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50/70 border border-slate-200/60">
+                <div className="flex items-center justify-between gap-2 p-3 rounded-2xl tm-card-soft">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-white text-slate-600 border border-slate-200 flex items-center justify-center shrink-0 shadow-2xs">
-                      <Globe className="w-4 h-4 text-teal-600" />
+                    <div className="w-9 h-9 rounded-xl tm-card flex items-center justify-center shrink-0">
+                      <Globe className="w-4 h-4 tm-text-primary" />
                     </div>
-                    <div className="text-xs font-bold text-slate-900 truncate">
+                    <div className="text-xs font-bold tm-text-ink truncate">
                       {isVi ? 'Ngôn ngữ hiển thị' : 'App Language'}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl shrink-0">
+                  <div className="flex items-center gap-1 p-1 tm-segmented rounded-xl shrink-0">
                     <button
                       type="button"
                       aria-pressed={lang === 'vi'}
@@ -540,8 +547,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onClick={() => setLang('vi')}
                       className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-none cursor-pointer whitespace-nowrap ${
                         lang === 'vi'
-                          ? 'bg-white text-teal-800 shadow-2xs'
-                          : 'bg-transparent text-slate-600 hover:text-slate-900'
+                          ? 'bg-white tm-text-primary shadow-2xs'
+                          : 'bg-transparent tm-text-muted hover:tm-text-ink'
                       }`}
                     >
                       Tiếng Việt
@@ -553,8 +560,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onClick={() => setLang('en')}
                       className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-none cursor-pointer whitespace-nowrap ${
                         lang === 'en'
-                          ? 'bg-white text-teal-800 shadow-2xs'
-                          : 'bg-transparent text-slate-600 hover:text-slate-900'
+                          ? 'bg-white tm-text-primary shadow-2xs'
+                          : 'bg-transparent tm-text-muted hover:tm-text-ink'
                       }`}
                     >
                       English
@@ -562,7 +569,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
                 </div>
 
-                {/* 6. Change Password (directly above Sign Out) */}
+                {/* 6. Change Password */}
                 {userProfile && (
                   <button
                     type="button"
@@ -571,18 +578,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                       setSheetSuccessMsg(null);
                       setMobileSheetView('change-password');
                     }}
-                    className="w-full flex items-center gap-3 p-3 rounded-2xl bg-teal-50/50 hover:bg-teal-50 active:bg-teal-100/70 transition-colors text-left cursor-pointer border border-teal-200/70"
+                    className="w-full flex items-center gap-3 p-3 rounded-2xl tm-btn-primary-soft transition-colors text-left cursor-pointer"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <div className="w-10 h-10 rounded-xl tm-btn-primary flex items-center justify-center shrink-0">
                       <KeyRound className="w-5 h-5" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs font-bold text-slate-900">{isVi ? 'Đổi mật khẩu' : 'Change Password'}</div>
-                      <div className="text-[11px] text-slate-500 truncate">
+                      <div className="text-xs font-bold tm-text-ink">{isVi ? 'Đổi mật khẩu' : 'Change Password'}</div>
+                      <div className="text-[11px] tm-text-muted truncate">
                         {isVi ? 'Đổi mật khẩu hoặc khôi phục khi quên' : 'Update or reset password'}
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-teal-600 shrink-0" />
+                    <ChevronRight className="w-4 h-4 tm-text-primary shrink-0" />
                   </button>
                 )}
 
@@ -625,7 +632,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {userProfile.passwordHash ? (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-bold text-slate-700">
+                      <label className="block text-xs font-bold tm-text-ink">
                         {isVi ? 'Mật khẩu hiện tại' : 'Current Password'}
                       </label>
                       <button
@@ -635,25 +642,25 @@ export const Navbar: React.FC<NavbarProps> = ({
                           setSheetSuccessMsg(null);
                           setMobileSheetView('forgot-password');
                         }}
-                        className="text-xs font-bold text-teal-700 hover:text-teal-800 hover:underline cursor-pointer"
+                        className="text-xs font-bold tm-text-primary hover:underline cursor-pointer"
                       >
                         {isVi ? 'Quên mật khẩu?' : 'Forgot password?'}
                       </button>
                     </div>
                     <div className="relative">
-                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Lock className="w-4 h-4 tm-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type={showCurrentPwd ? 'text' : 'password'}
                         required
                         placeholder="••••••"
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
-                        className="w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
+                        className="tm-input w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl"
                       />
                       <button
                         type="button"
                         onClick={() => setShowCurrentPwd(!showCurrentPwd)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 tm-text-muted hover:tm-text-ink cursor-pointer"
                       >
                         {showCurrentPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -673,7 +680,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setSheetSuccessMsg(null);
                         setMobileSheetView('forgot-password');
                       }}
-                      className="text-[11px] font-bold text-teal-700 hover:underline shrink-0 cursor-pointer"
+                      className="text-[11px] font-bold tm-text-primary hover:underline shrink-0 cursor-pointer"
                     >
                       {isVi ? 'Xác thực OTP' : 'Use OTP'}
                     </button>
@@ -681,11 +688,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-bold tm-text-ink mb-1.5">
                     {isVi ? 'Mật khẩu mới' : 'New Password'}
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 tm-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type={showNewPwd ? 'text' : 'password'}
                       required
@@ -694,12 +701,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                       placeholder={isVi ? 'Ít nhất 6 ký tự' : 'At least 6 characters'}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
+                      className="tm-input w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNewPwd(!showNewPwd)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 tm-text-muted hover:tm-text-ink cursor-pointer"
                     >
                       {showNewPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -707,11 +714,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-bold tm-text-ink mb-1.5">
                     {isVi ? 'Xác nhận mật khẩu mới' : 'Confirm New Password'}
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 tm-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type={showConfirmPwd ? 'text' : 'password'}
                       required
@@ -720,12 +727,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                       placeholder={isVi ? 'Nhập lại mật khẩu mới' : 'Re-enter new password'}
                       value={confirmNewPassword}
                       onChange={(e) => setConfirmNewPassword(e.target.value)}
-                      className="w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
+                      className="tm-input w-full pl-9 pr-10 py-2.5 text-sm sm:text-xs rounded-xl"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirmPwd(!showConfirmPwd)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 tm-text-muted hover:tm-text-ink cursor-pointer"
                     >
                       {showConfirmPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -739,7 +746,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       setSheetErrorMsg(null);
                       setMobileSheetView('main');
                     }}
-                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs transition-colors cursor-pointer inline-flex items-center gap-1"
+                    className="tm-btn-soft px-4 py-2.5 rounded-xl font-bold text-xs transition-colors cursor-pointer inline-flex items-center gap-1"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>{isVi ? 'Quay lại' : 'Back'}</span>
@@ -747,7 +754,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     type="submit"
                     disabled={isSubmittingPwd}
-                    className="flex-1 py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold text-xs transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                    className="tm-btn-primary flex-1 py-2.5 px-4 rounded-xl font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {isSubmittingPwd
                       ? isVi

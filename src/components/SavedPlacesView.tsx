@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { SavedPlace, CategoryType, Trip } from '../types';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
+import { ThemeEmptyScene } from './ThemeIllustrations';
 import {
   MapPin, Plus, Search, Trash2, CalendarPlus, ExternalLink,
   Star, Tag, Building2, Coffee, Camera, Utensils, Hotel, Car, ShoppingBag,
@@ -28,6 +30,8 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
   onScheduleToTrip,
 }) => {
   const { lang, t } = useLanguage();
+  const { themeId } = useTheme();
+  const isClassic = themeId === 'classic';
   const isVi = lang === 'vi';
 
   // Filters (auto-sync with activeTrip destination)
@@ -280,16 +284,16 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Top Header & Search Bar */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-3">
+      <div className="tm-card rounded-3xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2.5 flex-wrap">
-          <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+          <span className="text-xs font-bold px-3 py-1.5 rounded-2xl tm-badge-primary">
             {filteredPlaces.length} {isVi ? 'địa điểm' : (filteredPlaces.length === 1 ? 'place' : 'places')}
           </span>
 
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px] shrink-0"
+            className="px-3.5 py-2 tm-btn-primary font-semibold text-xs rounded-2xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px] shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>{isVi ? 'Thêm địa điểm' : 'Add Place'}</span>
@@ -300,20 +304,20 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
         <div className="flex items-center gap-2 pt-1">
           {/* 1. Text Search Input */}
           <div className="flex-1 relative min-w-0">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 tm-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={isVi ? 'Tìm theo tên, thành phố, địa chỉ...' : 'Search by name, city, address...'}
               aria-label={isVi ? 'Tìm địa điểm' : 'Search places'}
-              className="w-full text-xs pl-8 pr-7 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
+              className="w-full text-xs pl-8 pr-7 py-2.5 rounded-xl tm-input"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 tm-text-muted hover:tm-text-ink p-0.5 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -331,16 +335,16 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
-                  className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer min-h-[38px] ${
+                  className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer min-h-[38px] ${
                     activeFilterCount > 0
-                      ? 'border-teal-500 bg-teal-50 text-teal-900'
-                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                      ? 'tm-btn-primary-soft'
+                      : 'tm-btn-soft'
                   }`}
                 >
-                  <Filter className="w-3.5 h-3.5 text-teal-600" />
+                  <Filter className="w-3.5 h-3.5 tm-text-primary" />
                   <span>{isVi ? 'Bộ lọc' : 'Filters'}</span>
                   {activeFilterCount > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-teal-600 text-white text-[10px] font-bold">
+                    <span className="px-1.5 py-0.2 rounded-full tm-btn-primary text-[10px] font-bold">
                       {activeFilterCount}
                     </span>
                   )}
@@ -349,9 +353,9 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
             })()}
 
             {isFilterPanelOpen && (
-              <div className="fixed inset-x-3 bottom-20 sm:inset-x-auto sm:bottom-auto sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-80 bg-white rounded-2xl border border-slate-200 shadow-2xl z-40 p-4 space-y-3 animate-in fade-in zoom-in-95 duration-100">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                  <span className="text-xs font-bold text-slate-900">
+              <div className="fixed inset-x-3 bottom-20 sm:inset-x-auto sm:bottom-auto sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-80 tm-card rounded-2xl shadow-2xl z-40 p-4 space-y-3 animate-in fade-in zoom-in-95 duration-100">
+                <div className="flex items-center justify-between pb-2 border-b tm-divider">
+                  <span className="text-xs font-bold tm-text-ink">
                     {isVi ? 'Lọc địa điểm' : 'Filter Places'}
                   </span>
                   <div className="flex items-center gap-2">
@@ -364,7 +368,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                           setSelectedRating('all');
                           setCitySearchInput('');
                         }}
-                        className="text-[11px] font-semibold text-teal-600 hover:text-teal-800 cursor-pointer"
+                        className="text-[11px] font-semibold tm-text-primary hover:underline cursor-pointer"
                       >
                         {isVi ? 'Đặt lại' : 'Reset'}
                       </button>
@@ -372,7 +376,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsFilterPanelOpen(false)}
-                      className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                      className="p-1 tm-text-muted hover:tm-text-ink rounded-lg cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -381,34 +385,34 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
 
                 {/* City Filter */}
                 <div className="space-y-1 relative" ref={cityDropdownRef}>
-                  <label className="block text-[11px] font-semibold text-slate-600">
+                  <label className="block text-[11px] font-semibold tm-text-muted">
                     {isVi ? 'Thành phố' : 'City'}
                   </label>
                   <button
                     type="button"
                     onClick={() => setIsCityDropdownOpen(!isCityDropdownOpen)}
-                    className="w-full flex items-center justify-between text-xs font-semibold py-2 px-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white text-slate-800 cursor-pointer truncate"
+                    className="w-full flex items-center justify-between text-xs font-semibold py-2 px-2.5 rounded-xl tm-btn-soft cursor-pointer truncate"
                   >
                     <span className="truncate flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                      <MapPin className="w-3.5 h-3.5 tm-text-primary shrink-0" />
                       <span className="truncate">
                         {selectedCity === 'all'
                           ? (isVi ? `Tất cả thành phố (${savedPlaces.length})` : `All Cities (${savedPlaces.length})`)
                           : `${selectedCity} (${savedPlaces.filter((p) => p.cityName.toLowerCase() === selectedCity.toLowerCase()).length})`}
                       </span>
                     </span>
-                    <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isCityDropdownOpen ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`w-3.5 h-3.5 tm-text-muted transition-transform ${isCityDropdownOpen ? 'rotate-180' : ''}`} />
                   </button>
 
                   {isCityDropdownOpen && (
-                    <div className="mt-1 bg-white rounded-xl border border-slate-200 shadow-lg p-2 space-y-1.5 max-h-48 overflow-y-auto">
+                    <div className="mt-1 tm-card rounded-xl shadow-lg p-2 space-y-1.5 max-h-48 overflow-y-auto">
                       <input
                         type="text"
                         value={citySearchInput}
                         onChange={(e) => setCitySearchInput(e.target.value)}
                         placeholder={isVi ? 'Tìm thành phố...' : 'Search city...'}
                         aria-label={isVi ? 'Tìm thành phố' : 'Search city'}
-                        className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-teal-500"
+                        className="tm-input w-full text-xs px-2.5 py-1.5 rounded-lg"
                       />
                       <button
                         type="button"
@@ -418,11 +422,11 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                           setCitySearchInput('');
                         }}
                         className={`w-full text-left px-2 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between cursor-pointer ${
-                          selectedCity === 'all' ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-100'
+                          selectedCity === 'all' ? 'tm-btn-primary-soft font-bold' : 'tm-text-ink hover:bg-[var(--tm-surface-soft)]'
                         }`}
                       >
                         <span>{isVi ? 'Tất cả thành phố' : 'All Cities'}</span>
-                        <span className="text-[11px] text-slate-400">{savedPlaces.length}</span>
+                        <span className="text-[11px] tm-text-muted">{savedPlaces.length}</span>
                       </button>
                       {filteredCitiesForDropdown.map((city) => {
                         const count = savedPlaces.filter((p) => p.cityName.toLowerCase() === city.toLowerCase()).length;
@@ -437,11 +441,11 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                               setCitySearchInput('');
                             }}
                             className={`w-full text-left px-2 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between cursor-pointer ${
-                              isSelected ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-100'
+                              isSelected ? 'tm-btn-primary-soft font-bold' : 'tm-text-ink hover:bg-[var(--tm-surface-soft)]'
                             }`}
                           >
                             <span className="truncate">{city}</span>
-                            <span className="text-[11px] text-slate-400 shrink-0 ml-1">{count}</span>
+                            <span className="text-[11px] tm-text-muted shrink-0 ml-1">{count}</span>
                           </button>
                         );
                       })}
@@ -451,13 +455,13 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
 
                 {/* Category Select */}
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-slate-600">
+                  <label className="block text-[11px] font-semibold tm-text-muted">
                     {isVi ? 'Thể loại' : 'Category'}
                   </label>
                   <select
                     value={selectedCategory}
                     onChange={(e) => setSelectedCategory(e.target.value)}
-                    className="w-full text-xs font-semibold py-2 px-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-teal-500 cursor-pointer"
+                    className="tm-input w-full text-xs font-semibold py-2 px-2.5 rounded-xl cursor-pointer"
                   >
                     {categories.map((c) => (
                       <option key={c.value} value={c.value}>
@@ -469,13 +473,13 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
 
                 {/* Rating Filter */}
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-slate-600">
+                  <label className="block text-[11px] font-semibold tm-text-muted">
                     {isVi ? 'Đánh giá' : 'Rating'}
                   </label>
                   <select
                     value={String(selectedRating)}
                     onChange={(e) => setSelectedRating(e.target.value === 'all' ? 'all' : parseInt(e.target.value, 10))}
-                    className="w-full text-xs font-semibold py-2 px-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-teal-500 cursor-pointer"
+                    className="tm-input w-full text-xs font-semibold py-2 px-2.5 rounded-xl cursor-pointer"
                   >
                     <option value="all">{isVi ? '⭐ Tất cả sao' : '⭐ All stars'}</option>
                     <option value="5">⭐⭐⭐⭐⭐ 5 {isVi ? 'sao' : 'stars'}</option>
@@ -489,7 +493,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsFilterPanelOpen(false)}
-                  className="w-full py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors"
+                  className="w-full py-2 tm-btn-primary text-xs font-bold rounded-xl cursor-pointer transition-colors"
                 >
                   {isVi ? `Xem ${filteredPlaces.length} địa điểm` : `Show ${filteredPlaces.length} places`}
                 </button>
@@ -520,16 +524,16 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                     }
                   }}
                   aria-label={isVi ? `Chỉnh sửa địa điểm ${place.name}` : `Edit place ${place.name}`}
-                  className="bg-white rounded-2xl border border-slate-200 hover:border-teal-300 shadow-2xs hover:shadow-xs transition-all p-4 flex flex-col justify-between space-y-3 group cursor-pointer text-left"
+                  className="tm-card rounded-3xl hover:border-[var(--tm-border-strong)] transition-all p-4 flex flex-col justify-between space-y-3 group cursor-pointer text-left"
                 >
                   {/* Header info */}
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-md tm-badge-primary">
                           {place.cityName}
                         </span>
-                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 flex items-center gap-1">
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md tm-card-soft flex items-center gap-1">
                           {getCategoryIcon(place.category)}
                           <span>{t(`cat.${place.category}`)}</span>
                         </span>
@@ -538,30 +542,37 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                             {isVi ? 'Gợi ý mẫu' : 'Sample Pick'}
                           </span>
                         )}
-                        {place.ownerName && (
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/70 truncate max-w-[140px]">
-                            {place.ownerName}
-                          </span>
-                        )}
+                        {(() => {
+                          const isAiPlace =
+                            place.ownerName === 'AI' || /^(place-gen|p-auto|p-saved)-/i.test(place.id);
+                          const creatorLabel = isAiPlace ? 'AI' : place.ownerName;
+                          if (!creatorLabel) return null;
+                          return (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md tm-badge-accent truncate max-w-[140px] inline-flex items-center gap-1">
+                              {isAiPlace && <Sparkles className="w-2.5 h-2.5 shrink-0" />}
+                              <span>{creatorLabel}</span>
+                            </span>
+                          );
+                        })()}
                       </div>
 
                       {/* Star Rating */}
                       {place.rating ? (
                         <div className="flex items-center gap-0.5 text-amber-500 text-xs shrink-0">
                           <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                          <span className="font-bold text-slate-700 text-[11px]">{place.rating}</span>
+                          <span className="font-bold tm-text-ink text-[11px]">{place.rating}</span>
                         </div>
                       ) : null}
                     </div>
 
                     <div>
-                      <h3 className="text-sm font-bold text-slate-900 group-hover:text-teal-700 transition-colors line-clamp-1">
+                      <h3 className="font-display text-sm font-bold tm-text-ink group-hover:tm-text-primary transition-colors line-clamp-1">
                         {place.name}
                       </h3>
 
                       {place.address && (
-                        <p className="text-xs text-slate-500 flex items-start gap-1 mt-1 line-clamp-2">
-                          <MapPin className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
+                        <p className="text-xs tm-text-muted flex items-start gap-1 mt-1 line-clamp-2">
+                          <MapPin className="w-3 h-3 opacity-75 shrink-0 mt-0.5" />
                           <span>{place.address}</span>
                         </p>
                       )}
@@ -574,18 +585,18 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1.5 rounded-xl bg-teal-50/80 hover:bg-teal-100/80 border border-teal-200/70 text-[11px] font-semibold text-teal-800 transition-colors"
+                        className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1.5 rounded-xl tm-btn-primary-soft text-[11px] font-semibold transition-colors"
                         title={place.source.trim()}
                       >
-                        <Link2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                        <Link2 className="w-3.5 h-3.5 tm-text-primary shrink-0" />
                         <span className="truncate">{place.source.trim()}</span>
-                        <ExternalLink className="w-3 h-3 text-teal-600 shrink-0" />
+                        <ExternalLink className="w-3 h-3 tm-text-primary shrink-0" />
                       </a>
                     )}
 
                     {/* Notes / Tips */}
                     {place.notes && (
-                      <div className="bg-amber-50/70 border border-amber-200/60 rounded-xl p-2.5 text-xs text-amber-900">
+                      <div className="bg-amber-50/75 border border-amber-200/60 rounded-xl p-2.5 text-xs text-amber-900">
                         <div className="font-semibold text-[11px] flex items-center gap-1 text-amber-800 mb-0.5">
                           <Sparkles className="w-3 h-3 text-amber-600" />
                           <span>
@@ -601,15 +612,15 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                     {/* Estimated Cost & Hours */}
                     <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                       {place.estimatedCost !== undefined && place.estimatedCost > 0 ? (
-                        <div className="font-bold text-emerald-700">
+                        <div className="font-bold text-emerald-700 tabular-nums">
                           {isVi ? 'Giá: ' : 'Est: '}
                           {formatMoney(place.estimatedCost, place.currency || 'VND', lang)}
                         </div>
                       ) : <div />}
 
                       {(place.openTime || place.closeTime) && (
-                        <div className="flex items-center gap-1 text-[11px] text-slate-500 font-medium">
-                          <Clock className="w-3 h-3 text-slate-400" />
+                        <div className="flex items-center gap-1 text-[11px] tm-text-muted font-medium">
+                          <Clock className="w-3 h-3 opacity-75" />
                           <span>{place.openTime || '08:00'} - {place.closeTime || '22:00'}</span>
                         </div>
                       )}
@@ -617,19 +628,19 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                   </div>
 
                   {/* Bottom Actions */}
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5">
+                  <div className="pt-2 border-t tm-divider flex items-center justify-between gap-1.5">
                     {/* Google Maps link button */}
                     <a
                       href={mapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="p-2 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      className="p-2 rounded-xl tm-btn-primary-soft transition-colors text-xs font-semibold flex items-center gap-1 cursor-pointer"
                       title={isVi ? 'Xem trên Google Maps' : 'View on Google Maps'}
                     >
-                      <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                      <MapPin className="w-3.5 h-3.5 tm-text-primary" />
                       <span className="hidden sm:inline">Google Maps</span>
-                      <ExternalLink className="w-3 h-3 text-blue-500" />
+                      <ExternalLink className="w-3 h-3 tm-text-primary" />
                     </a>
 
                     <div className="flex items-center gap-1">
@@ -640,7 +651,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                           e.stopPropagation();
                           setPlaceToDelete(place);
                         }}
-                        className="p-2 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                        className="p-2 rounded-xl hover:bg-rose-50 tm-text-muted hover:text-rose-600 transition-colors cursor-pointer"
                         title={isVi ? 'Xóa địa điểm' : 'Delete place'}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -653,7 +664,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                           e.stopPropagation();
                           handleOpenSchedule(place);
                         }}
-                        className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-2xs transition-colors flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 tm-btn-primary font-bold text-xs rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
                         title={isVi ? 'Xếp vào lịch trình' : 'Schedule to trip'}
                       >
                         <CalendarPlus className="w-3.5 h-3.5" />
@@ -666,14 +677,18 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
             })}
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center mx-auto text-xl">
-              📍
-            </div>
-            <h3 className="font-bold text-slate-800 text-sm sm:text-base">
+          <div className="tm-card rounded-3xl p-8 text-center space-y-3">
+            {isClassic ? (
+              <div className="w-12 h-12 rounded-full tm-badge-primary flex items-center justify-center mx-auto text-xl">
+                📍
+              </div>
+            ) : (
+              <ThemeEmptyScene themeId={themeId} variant="places" className="w-32 h-22" />
+            )}
+            <h3 className="font-display font-bold tm-text-ink text-sm sm:text-base">
               {isVi ? 'Chưa có địa điểm nào phù hợp' : 'No places found'}
             </h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <p className="text-xs tm-text-muted max-w-md mx-auto">
               {isVi
                 ? 'Bấm "Thêm địa điểm" để lưu lại quán ăn, điểm check-in yêu thích.'
                 : 'Click "Add Place" to bookmark recommendations you want to visit later!'}
@@ -681,7 +696,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+              className="px-4 py-2 tm-btn-primary font-semibold text-xs rounded-2xl transition-colors cursor-pointer"
             >
               {isVi ? 'Thêm địa điểm' : 'Add Place'}
             </button>
@@ -691,9 +706,9 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
       {/* 1. Modal Add / Edit Place - Responsive Mobile & Desktop */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
-          <div className="relative w-full max-w-lg bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[88vh] my-auto overflow-hidden animate-in zoom-in-95 duration-150">
+          <div className="relative w-full max-w-lg tm-card rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[88vh] my-auto overflow-hidden animate-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 bg-teal-600 text-white shrink-0">
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 tm-modal-header shrink-0">
               <h3 className="text-base font-extrabold text-white flex items-center gap-2">
                 <span>📍</span>
                 <span>{editingPlace ? (isVi ? 'Sửa địa điểm' : 'Edit Place') : (isVi ? 'Thêm địa điểm' : 'Add Place')}</span>

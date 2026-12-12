@@ -2042,7 +2042,7 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     const expensesTabIdx = appSrc.indexOf("{ id: 'expenses', label: t('tab.expenses')");
     const itineraryTabIdx = appSrc.indexOf("{ id: 'itinerary', label: t('tab.itinerary')");
     assert.ok(expensesTabIdx !== -1 && itineraryTabIdx !== -1 && expensesTabIdx < itineraryTabIdx);
-    assert.ok(appSrc.includes('<span className="text-[11px] font-bold tracking-wide text-white whitespace-nowrap">\n                  AI\n                </span>'));
+    assert.ok(appSrc.includes('<span className="text-[11px] font-bold tracking-wide whitespace-nowrap">\n                  AI\n                </span>'));
     const weatherSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/RealtimeWeatherBadge.tsx'), 'utf8');
     assert.ok(!weatherSrc.includes('AccuWeather'));
   });
@@ -2050,9 +2050,9 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
   test('TC-FIX-RETEST-01: Khắc phục cắt dropdown ⋯ Banner, Cache Chat AI vĩnh viễn qua đóng/mở, SĐT trùng (+84/gạch nối) & làm sạch Sạc nhanh thoại trên chuyến cũ', () => {
     // 1. Cover Banner outer container must NOT apply overflow-hidden so desktop ⋯ dropdown Delete item never clips
     const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
-    assert.ok(appSrc.includes('relative z-30 w-full rounded-2xl sm:rounded-3xl border border-slate-200/80'));
+    assert.ok(appSrc.includes('relative z-30 w-full rounded-2xl sm:rounded-3xl border tm-border-theme'));
     assert.ok(appSrc.includes('absolute inset-0 rounded-2xl sm:rounded-3xl overflow-hidden pointer-events-none'));
-    assert.ok(appSrc.includes('shadow-xl py-1.5 z-50'));
+    assert.ok(appSrc.includes('tm-card rounded-2xl py-1.5 z-50'));
 
     // 2. Chat AI persistent module + localStorage 5-min TTL cache checked before setLoading(true)
     const chatSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AIAssistantChat.tsx'), 'utf8');
@@ -2225,7 +2225,10 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     ];
     for (const relPath of filesToCheck) {
       const src = fs.readFileSync(path.join(process.cwd(), relPath), 'utf8');
-      assert.ok(src.includes('bg-teal-600 text-white'), `${relPath} should use bg-teal-600 text-white for popup title header`);
+      assert.ok(
+        src.includes('tm-modal-header') || src.includes('bg-teal-600 text-white'),
+        `${relPath} should use tm-modal-header or bg-teal-600 text-white for popup title header`
+      );
     }
     const itinSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/ItineraryView.tsx'), 'utf8');
     assert.ok(!itinSrc.includes('bg-blue-700 text-white'), 'ItineraryView Edit modal header should not stay blue-700');
@@ -2591,7 +2594,7 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
 
     assert.ok(!cssSrc.includes('font-size: 16px !important'));
     assert.ok(cssSrc.includes('font-family: inherit'));
-    assert.ok(cssSrc.includes('accent-color: #0d9488'));
+    assert.ok(cssSrc.includes('accent-color: var(--tm-primary)'));
     assert.ok(cssSrc.includes('touch-action: manipulation'));
     assert.ok(cssSrc.includes('overflow-x: clip'));
 
@@ -2875,7 +2878,70 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
   test('TC-UX-EXPENSE-TITLE-01: Lịch sử chi tiêu cho phép tên chi tiêu hiển thị dài gần sát mép ô mới rút gọn dấu ...', () => {
     const expSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ExpenseSplitterView.tsx'), 'utf8');
     assert.ok(expSrc.includes('min-w-0 w-full'));
-    assert.ok(expSrc.includes('min-w-0 flex-1 text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-teal-700 transition-colors truncate'));
+    assert.ok(expSrc.includes('min-w-0 flex-1 text-xs sm:text-sm font-semibold tm-text-ink group-hover:tm-text-primary transition-colors truncate'));
+  });
+
+  test('TC-UI-THEME-SWITCH-01: Bộ chọn giao diện/background nằm gọn trong Tài khoản (nhấn mới mở chi tiết), đủ 25 màu và không nằm trên Header hay Banner', () => {
+    const themeCtxSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/context/ThemeContext.tsx'), 'utf8');
+    const switcherSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ThemeQuickSwitcher.tsx'), 'utf8');
+    const navSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/Navbar.tsx'), 'utf8');
+    const authModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AuthModal.tsx'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/index.css'), 'utf8');
+
+    assert.ok(themeCtxSrc.includes("DEFAULT_THEME_ID: ThemeId = '13'"));
+    assert.ok(themeCtxSrc.includes("STORAGE_KEY = 'tripmate_ui_theme'"));
+    assert.ok(themeCtxSrc.includes('ALL_MANAGED_CSS_VARS'));
+
+    // All 25 individual colors from the travel palette guide must exist as selectable themes
+    const expected25ColorIds = [
+      'color-0077b6', 'color-00b4d8', 'color-ff6b6b', 'color-f8f9fa', 'color-1d3557',
+      'color-1a3c40', 'color-d4af37', 'color-c85a32', 'color-faf7f2', 'color-2c2c2c',
+      'color-2d6a4f', 'color-74c69d', 'color-e9c46a', 'color-f4f6f0', 'color-1b4332',
+      'color-00a896', 'color-6c63ff', 'color-ffd166', 'color-ffffff', 'color-2b2d42',
+      'color-0096c7', 'color-90e0ef', 'color-f77f00', 'color-fdfdfd', 'color-03045e',
+    ];
+    assert.equal(expected25ColorIds.length, 25);
+    expected25ColorIds.forEach((cid) => {
+      assert.ok(themeCtxSrc.includes(`'${cid}'`), `Missing color theme ${cid} in ThemeContext`);
+    });
+
+    // Collapsed by default, reveals scenic themes + 25 individual color buttons only on click
+    assert.ok(switcherSrc.includes('useState(false)'));
+    assert.ok(switcherSrc.includes('data-testid="account-theme-toggle"'));
+    assert.ok(switcherSrc.includes('data-testid="account-theme-details"'));
+    assert.ok(switcherSrc.includes("t.group === 'color'"));
+    assert.ok(switcherSrc.includes('theme-color-'));
+    assert.ok(!switcherSrc.includes('navbar-popover'));
+    assert.ok(!switcherSrc.includes('hero-strip'));
+
+    // Removed from <header> and trip banner, placed inside Account (AuthModal & Mobile Account Sheet)
+    const headerOnlyMatch = navSrc.match(/<header[\s\S]*?<\/header>/);
+    const navHeaderBar = navSrc.split('{/* Mobile Avatar Sheet')[0];
+    assert.ok(headerOnlyMatch && !navHeaderBar.includes('<ThemeQuickSwitcher'), 'Header bar must not contain ThemeQuickSwitcher');
+    assert.ok(navSrc.includes('<ThemeQuickSwitcher variant="account-accordion" />'));
+    assert.ok(authModalSrc.includes('<ThemeQuickSwitcher variant="account-accordion" />'));
+    assert.ok(
+      authModalSrc.indexOf('<ThemeQuickSwitcher variant="account-accordion" />') <
+        authModalSrc.indexOf('modal-lang-vi'),
+      'ThemeQuickSwitcher must appear above Language switcher in AuthModal'
+    );
+    assert.ok(
+      navSrc.indexOf('<ThemeQuickSwitcher variant="account-accordion" />') <
+        navSrc.indexOf('Ngôn ngữ hiển thị'),
+      'ThemeQuickSwitcher must appear above Language switcher in Navbar sheet'
+    );
+    assert.ok(appSrc.includes('ThemeProvider'));
+    assert.ok(!appSrc.includes('ThemeQuickSwitcher'));
+
+    assert.ok(cssSrc.includes(':root[data-theme="13"]') || cssSrc.includes(':root,'));
+    assert.ok(cssSrc.includes(':root[data-theme="14"]'));
+    assert.ok(cssSrc.includes(':root[data-theme="3"]'));
+    assert.ok(cssSrc.includes(':root[data-theme="4"]'));
+    assert.ok(cssSrc.includes(':root[data-theme="galaxy"]'));
+    assert.ok(cssSrc.includes(':root[data-theme="classic"]'));
+    assert.ok(cssSrc.includes('var(--tm-btn-text, #ffffff)'));
+    assert.ok(cssSrc.includes('var(--tm-modal-header-text, #ffffff)'));
   });
 
   test('TC-UX-EXPENSE-NO-SHARELINK-01: Bỏ hoàn toàn Link mời / ShareTripLinkModal trong tab Chi tiêu', () => {
@@ -3313,6 +3379,54 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(blueprintSrc.includes('"deletedPlaceIds": { "type": "array" }'));
     assert.ok(rulesSrc.includes("('tripId' in data)"));
     assert.ok(rulesSrc.includes("('ownerName' in data)"));
+  });
+
+  test('TC-AI-PLACE-CREATOR-01: Địa điểm do AI tạo lưu và hiển thị người tạo là AI nhưng vẫn giữ nguyên ownerId người dùng', () => {
+    const aiPlace = sanitizeSavedPlaceForFirestore(
+      {
+        id: 'place-gen-1700000-0',
+        ownerId: 'user-a',
+        ownerName: 'AI',
+        tripId: 'trip-ai-dalat',
+        cityName: 'Đà Lạt',
+        name: 'Đồi Chè Cầu Đất & Tuabin gió',
+        category: 'sightseeing',
+        rating: 4.8,
+        source: 'AI đề xuất sao cao',
+        createdAt: '2026-12-03T10:00:00.000Z',
+        updatedAt: '2026-12-03T10:00:00.000Z',
+      },
+      'user-a'
+    );
+    assert.equal(aiPlace.ownerId, 'user-a');
+    assert.equal(aiPlace.ownerName, 'AI');
+
+    const manualPlace = sanitizeSavedPlaceForFirestore(
+      {
+        id: 'place-1700001',
+        ownerId: 'user-a',
+        ownerName: 'Minh Anh',
+        tripId: 'trip-ai-dalat',
+        cityName: 'Đà Lạt',
+        name: 'Quán Quen Thủ Công',
+        category: 'food',
+        rating: 5,
+        createdAt: '2026-12-03T10:05:00.000Z',
+        updatedAt: '2026-12-03T10:05:00.000Z',
+      },
+      'user-a'
+    );
+    assert.equal(manualPlace.ownerName, 'Minh Anh');
+
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const aiModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AIItineraryModal.tsx'), 'utf8');
+    const placesViewSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SavedPlacesView.tsx'), 'utf8');
+
+    const applyMatch = appSrc.match(/id:\s*`place-gen-\$\{baseTs\}-\$\{idx\}`[\s\S]{0,220}ownerName:\s*'AI'/);
+    assert.ok(applyMatch, 'handleApplyGeneratedItinerary must assign ownerName: AI');
+    assert.ok(aiModalSrc.includes("ownerName: 'AI'"));
+    assert.ok(placesViewSrc.includes("place.ownerName === 'AI'"));
+    assert.ok(placesViewSrc.includes("^(place-gen|p-auto|p-saved)-"));
   });
 });
 
