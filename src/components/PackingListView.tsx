@@ -4,11 +4,9 @@ import {
   Circle,
   Plus,
   Sparkles,
-  Package,
   Trash2,
   Edit3,
   X,
-  Check,
   Search,
   ChevronDown,
   Settings2,
@@ -123,17 +121,6 @@ export const PackingListView: React.FC<PackingListViewProps> = ({
       return prev.filter((id) => existingIds.includes(id));
     });
   }, [categories]);
-
-  const getCategoryName = (catId: string) => {
-    const found = categories.find((c) => c.id === catId);
-    if (!found) return catId;
-    return isVi ? found.nameVi : found.nameEn;
-  };
-
-  const getCategoryIcon = (catId: string) => {
-    const found = categories.find((c) => c.id === catId);
-    return found?.icon || '📦';
-  };
 
   // Toggle category checkbox in combobox (allows unchecking down to 0)
   const handleToggleCategoryCheckbox = (catId: string) => {

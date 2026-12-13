@@ -117,10 +117,20 @@ export default defineConfig({
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom'],
-          'vendor-leaflet': ['leaflet'],
-          'vendor-icons': ['lucide-react'],
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
+              return 'vendor-react';
+            }
+            if (id.includes('/leaflet/')) return 'vendor-leaflet';
+            if (id.includes('/lucide-react/')) return 'vendor-icons';
+            if (id.includes('/firebase/') || id.includes('/@firebase/')) return 'vendor-firebase';
+            if (id.includes('/xlsx/')) return 'vendor-xlsx';
+            return 'vendor-misc';
+          }
+          if (id.includes('/src/components/ExpenseSplitterView') || id.includes('/src/components/TravelVaultView')) {
+            return 'trip-finance-vault';
+          }
         },
       },
     },

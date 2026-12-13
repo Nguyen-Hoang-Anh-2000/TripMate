@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   X, Bell, Check, CheckCheck, MapPin, Calendar,
-  ShieldCheck, KeyRound, Clock, DollarSign, AlertTriangle
+  ShieldCheck, KeyRound, Clock, DollarSign, AlertTriangle, Trash2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -52,7 +52,15 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   trips = [],
   onUpdateTrip,
 }) => {
-  const { invitations, respondToInvitation, userNotifications, markUserNotificationsRead, userProfile } = useAuth();
+  const {
+    invitations,
+    respondToInvitation,
+    userNotifications,
+    markUserNotificationsRead,
+    deleteUserNotifications,
+    deleteInvitations,
+    userProfile,
+  } = useAuth();
   const { isVi, lang } = useLanguage();
   const [readFilter, setReadFilter] = useState<ReadFilterTab>('unread');
 
@@ -90,6 +98,19 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
       .map((k) => k.slice('unotif_'.length));
     if (remoteIds.length > 0) {
       markUserNotificationsRead(remoteIds);
+    }
+  };
+
+  const removeReadKeys = (keysToRemove: string[]) => {
+    if (keysToRemove.length === 0) return;
+    const removeSet = new Set(keysToRemove);
+    const next = readKeys.filter((k) => !removeSet.has(k));
+    setReadKeys(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent('tripmate_notifs_read_updated'));
+    } catch (e) {
+      console.warn('Failed updating read notification state:', e);
     }
   };
 
@@ -156,6 +177,61 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
     if (markableKeys.length > 0) {
       markAsRead(markableKeys);
     }
+  };
+
+  const handleDeleteSingleItem = async (item: UnifiedNotificationItem) => {
+    if (item.kind === 'user_notif') {
+      await deleteUserNotifications([item.userNotif.id]);
+    } else if (item.kind === 'invitation') {
+      if (item.invitation.status === 'pending') return;
+      await deleteInvitations([item.invitation.id]);
+    } else if (item.kind === 'trip_notif') {
+      if (item.notif.status === 'pending' || !onUpdateTrip) return;
+      const remainingNotifs = (item.trip.notifications || []).filter(
+        (n) => n.id !== item.notif.id
+      );
+      onUpdateTrip(item.trip.id, { notifications: remainingNotifs });
+    }
+    removeReadKeys([item.key]);
+  };
+
+  const handleClearReadItems = async () => {
+    if (readItems.length === 0) return;
+    const userNotifIds: string[] = [];
+    const invIds: string[] = [];
+    const tripNotifsToRemoveByTrip = new Map<string, Set<string>>();
+    const keysToRemove: string[] = [];
+
+    readItems.forEach((item) => {
+      if (item.kind === 'user_notif') {
+        userNotifIds.push(item.userNotif.id);
+        keysToRemove.push(item.key);
+      } else if (item.kind === 'invitation' && item.invitation.status !== 'pending') {
+        invIds.push(item.invitation.id);
+        keysToRemove.push(item.key);
+      } else if (item.kind === 'trip_notif' && item.notif.status !== 'pending') {
+        const setForTrip = tripNotifsToRemoveByTrip.get(item.trip.id) || new Set<string>();
+        setForTrip.add(item.notif.id);
+        tripNotifsToRemoveByTrip.set(item.trip.id, setForTrip);
+        keysToRemove.push(item.key);
+      }
+    });
+
+    if (onUpdateTrip) {
+      tripNotifsToRemoveByTrip.forEach((removeIds, tripId) => {
+        const targetTrip = allTrips.find((t) => t.id === tripId);
+        if (!targetTrip) return;
+        const nextNotifs = (targetTrip.notifications || []).filter((n) => !removeIds.has(n.id));
+        onUpdateTrip(tripId, { notifications: nextNotifs });
+      });
+    }
+
+    await Promise.all([
+      userNotifIds.length > 0 ? deleteUserNotifications(userNotifIds) : Promise.resolve(),
+      invIds.length > 0 ? deleteInvitations(invIds) : Promise.resolve(),
+    ]);
+
+    removeReadKeys(keysToRemove);
   };
 
   const handleApproveRequest = (trip: Trip, notif: TripNotification) => {
@@ -312,6 +388,17 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                 <span>{isVi ? 'Đọc tất cả' : 'Mark all read'}</span>
               </button>
             )}
+
+            {readFilter === 'read' && readItems.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearReadItems}
+                className="text-[11px] font-semibold text-teal-50 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isVi ? 'Xóa đã đọc' : 'Clear read'}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -428,21 +515,32 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                         {inv.tripDestination ? ` • ${inv.tripDestination}` : ''}
                       </div>
                     </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
-                        inv.status === 'accepted'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {inv.status === 'accepted'
-                        ? isVi
-                          ? '✓ Đã tham gia'
-                          : 'Accepted'
-                        : isVi
-                        ? 'Đã từ chối'
-                        : 'Declined'}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          inv.status === 'accepted'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {inv.status === 'accepted'
+                          ? isVi
+                            ? '✓ Đã tham gia'
+                            : 'Accepted'
+                          : isVi
+                          ? 'Đã từ chối'
+                          : 'Declined'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSingleItem(item)}
+                        title={isVi ? 'Xóa thông báo' : 'Delete notification'}
+                        aria-label={isVi ? 'Xóa thông báo' : 'Delete notification'}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 );
               }
@@ -540,6 +638,15 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                             {isVi ? 'Đã đọc' : 'Mark read'}
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSingleItem(item)}
+                          title={isVi ? 'Xóa thông báo' : 'Delete notification'}
+                          aria-label={isVi ? 'Xóa thông báo' : 'Delete notification'}
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-white transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -654,6 +761,17 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                           className="px-2 py-0.5 rounded-lg bg-white hover:bg-teal-50 border border-slate-200 text-teal-700 font-semibold text-[10px] cursor-pointer transition-colors"
                         >
                           {isVi ? 'Đã đọc' : 'Mark read'}
+                        </button>
+                      )}
+                      {!isPending && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSingleItem(item)}
+                          title={isVi ? 'Xóa thông báo' : 'Delete notification'}
+                          aria-label={isVi ? 'Xóa thông báo' : 'Delete notification'}
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-white transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>

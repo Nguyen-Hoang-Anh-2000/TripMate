@@ -495,9 +495,11 @@
 }
 
 .tm-bottom-nav {
-  background-color: var(--tm-surface-nav);
+  background-color: var(--tm-surface);
   border-top: var(--tm-border-w) solid var(--tm-border);
   box-shadow: 0 -8px 28px -6px rgba(17, 64, 102, 0.10);
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
 }
 
 .tm-btn-primary {

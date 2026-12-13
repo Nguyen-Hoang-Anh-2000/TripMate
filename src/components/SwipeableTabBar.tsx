@@ -95,6 +95,10 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
     return () => window.clearTimeout(timer);
   }, [activeTab, tabs, updateScrollButtons]);
 
+  useEffect(() => {
+    setIsMoreOpen(false);
+  }, [activeTab]);
+
   // Mouse drag-to-scroll handlers
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = containerRef.current;
@@ -351,9 +355,7 @@ export const SwipeableTabBar: React.FC<SwipeableTabBarProps> = ({
           {typeof document !== 'undefined' && createPortal(
             <nav
               aria-label="Mobile navigation"
-              className={`sm:hidden fixed bottom-0 left-0 right-0 z-40 tm-bottom-nav backdrop-blur-md pb-[env(safe-area-inset-bottom)] select-none ${
-                isClassic ? '' : 'rounded-t-[26px]'
-              }`}
+              className="sm:hidden fixed bottom-0 left-0 right-0 z-40 tm-bottom-nav pb-[env(safe-area-inset-bottom)] select-none"
             >
               <div className={`grid grid-cols-5 items-stretch px-1 ${isClassic ? 'h-14' : 'h-[60px]'}`}>
                 {mobilePrimaryTabs.map((tab) => {

@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Camera, Upload, Sparkles, X, Check, AlertCircle, RefreshCw, Receipt, FileText, ChevronRight, Image as ImageIcon } from 'lucide-react';
+import { Camera, Upload, Sparkles, X, Check, AlertCircle, RefreshCw, Image as ImageIcon } from 'lucide-react';
 import { CategoryType } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { formatMoney } from '../utils/formatCurrency';
@@ -36,7 +36,6 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
   const isVi = lang === 'vi';
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [mimeType, setMimeType] = useState<string>('image/jpeg');
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [scannedResult, setScannedResult] = useState<ScannedReceiptData | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -48,7 +47,6 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
 
   const handleProcessImage = async (base64: string, detectedMime: string) => {
     setImagePreview(base64);
-    setMimeType(detectedMime);
     setScannedResult(null);
     setErrorMessage(null);
     setIsScanning(true);

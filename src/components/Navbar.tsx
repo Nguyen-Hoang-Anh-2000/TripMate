@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Compass, Plus, MessageSquare, Globe, ChevronDown, Bell, User, LogOut,
+  Plus, MessageSquare, Globe, ChevronDown, Bell, User, LogOut,
   ChevronRight, KeyRound, Mail, Phone, Lock, Eye, EyeOff, ArrowLeft,
   AlertCircle, CheckCircle2, X, Camera, Loader2
 } from 'lucide-react';
@@ -118,10 +118,6 @@ export const Navbar: React.FC<NavbarProps> = ({
       setSheetSuccessMsg(null);
     }
   }, [isMobileMenuOpen]);
-
-  const toggleLanguage = () => {
-    setLang(lang === 'en' ? 'vi' : 'en');
-  };
 
   const isVi = lang === 'vi';
 

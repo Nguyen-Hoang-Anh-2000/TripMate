@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { 
-  DollarSign, Plus, Users, CreditCard, ArrowRight, Trash2, CheckCircle, CheckCircle2, Circle,
-  Receipt, ArrowUpRight, ShieldCheck, Wallet, PiggyBank, Edit2, Edit3, Check, X, 
-  AlertCircle, UserPlus, Eye, RefreshCw, Calendar, Tag, FileText, ChevronRight, ChevronDown, ChevronUp,
-  Search, RotateCcw, Download, Sparkles, Copy, SlidersHorizontal, Image, Camera, FileSpreadsheet, Printer,
-  Mail, Phone, UserCheck, Clock, Send, Loader2, QrCode, Percent, ArrowLeftRight
+  Plus, Users, CreditCard, Trash2, CheckCircle, CheckCircle2, Circle,
+  Receipt, ShieldCheck, PiggyBank, Edit2, Edit3, Check, X, 
+  AlertCircle, UserPlus, RefreshCw, Calendar, Tag, FileText, ChevronDown, ChevronUp,
+  Search, RotateCcw, Download, Sparkles, Copy, SlidersHorizontal, Camera, FileSpreadsheet, Printer,
+  Mail, UserCheck, Clock, Send, Loader2, QrCode, Percent, ArrowLeftRight
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { collection, doc, setDoc } from 'firebase/firestore';
@@ -97,7 +97,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
   onUpdateMember,
   onDeleteMember,
   onSetFundHolder,
-  onUpdateTrip,
   externalQuickAction,
   onConsumeQuickAction,
 }) => {
@@ -698,15 +697,6 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
 
     return records;
   }, [trip.expenses, trip.days, trip.currency, trip.fundHolderId, trip.members]);
-
-  // Đếm số lượng chi tiêu thêm và hoạt động hoàn tất
-  const manualExpensesCount = useMemo(() => {
-    return unifiedExpenses.filter((e) => e.sourceType === 'manual_expense').length;
-  }, [unifiedExpenses]);
-
-  const completedActivitiesCount = useMemo(() => {
-    return unifiedExpenses.filter((e) => e.sourceType === 'completed_activity').length;
-  }, [unifiedExpenses]);
 
   // =========================================================================
   // 2 & 3 & 4. QUỸ NHÓM, SỐ DƯ THÀNH VIÊN & QUYẾT TOÁN (Chuẩn BUG-01, BUG-02, BUG-08)
@@ -4445,7 +4435,7 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
 
       {/* Member Action Toast */}
       {memberActionToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-md w-full px-4 animate-in fade-in slide-in-from-bottom-3 duration-200 pointer-events-none">
+        <div className="fixed bottom-24 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-md w-full px-4 animate-in fade-in slide-in-from-bottom-3 duration-200 pointer-events-none">
           <div className="tm-card px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 pointer-events-auto">
             <div className="w-8 h-8 rounded-full bg-[var(--tm-primary-soft)] tm-text-primary flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4" />

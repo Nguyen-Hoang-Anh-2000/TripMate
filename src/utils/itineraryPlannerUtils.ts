@@ -1,4 +1,5 @@
 import type { SavedPlace } from '../types.ts';
+import { isDuplicateSystemPlace, type SystemPlaceLike } from './savedPlacesPersistence.ts';
 
 export type DayTimePeriod = 'morning' | 'midday' | 'afternoon' | 'evening';
 
@@ -766,6 +767,7 @@ export function mergeSavedAndGeneratedIntoDays(params: {
   language?: string;
   savedPlaces: SavedPlace[];
   extraCandidates: RankedPlaceCandidate[];
+  excludedSystemPlaces?: SystemPlaceLike[];
 }): {
   days: Array<{
     dayNumber: number;
@@ -799,6 +801,7 @@ export function mergeSavedAndGeneratedIntoDays(params: {
     language = 'vi',
     savedPlaces = [],
     extraCandidates = [],
+    excludedSystemPlaces = [],
   } = params;
 
   const isVi = language === 'vi';
@@ -851,8 +854,14 @@ export function mergeSavedAndGeneratedIntoDays(params: {
   for (const cand of effectiveExtraInput) {
     if (!cand?.name?.trim()) continue;
     const dupInSaved = rankedSaved.some((s) => areSimilarPlaceNames(s.name, cand.name));
+    const dupInSystem =
+      excludedSystemPlaces.length > 0 &&
+      isDuplicateSystemPlace(
+        { name: cand.name, address: cand.locationName, cityName: destination },
+        excludedSystemPlaces
+      );
     const dupInExtras = uniqueExtras.some((e) => areSimilarPlaceNames(e.name, cand.name));
-    if (!dupInSaved && !dupInExtras) {
+    if (!dupInSaved && !dupInSystem && !dupInExtras) {
       uniqueExtras.push({
         ...cand,
         currency,
@@ -1052,6 +1061,7 @@ export function normalizeAndEnforceAiDays(params: {
   language?: string;
   savedPlaces: SavedPlace[];
   extraCandidates?: RankedPlaceCandidate[];
+  excludedSystemPlaces?: SystemPlaceLike[];
   variation?: number;
 }): {
   days: Array<{
@@ -1087,6 +1097,7 @@ export function normalizeAndEnforceAiDays(params: {
     language = 'vi',
     savedPlaces = [],
     extraCandidates = [],
+    excludedSystemPlaces = [],
     variation = 0,
   } = params;
 
@@ -1149,8 +1160,32 @@ export function normalizeAndEnforceAiDays(params: {
 
     for (const act of rawActs) {
       const title = String(act?.title || '').trim();
-      if (!title || !markUsed(title)) continue;
-      const matchedSaved = rankedSaved.find((s) => areSimilarPlaceNames(s.name, title));
+      if (!title) continue;
+      const matchedSaved = rankedSaved.find(
+        (s) =>
+          areSimilarPlaceNames(s.name, title) ||
+          isDuplicateSystemPlace(
+            { name: title, address: act?.locationName, cityName: destination },
+            [
+              {
+                id: s.id,
+                name: s.name,
+                address: s.locationName,
+                cityName: destination,
+              },
+            ]
+          )
+      );
+      if (!matchedSaved && excludedSystemPlaces.length > 0) {
+        const existsInSystem = isDuplicateSystemPlace(
+          { name: title, address: act?.locationName, cityName: destination },
+          excludedSystemPlaces
+        );
+        if (existsInSystem) {
+          continue;
+        }
+      }
+      if (!markUsed(matchedSaved ? matchedSaved.name : title)) continue;
       cleanedActs.push({
         time: String(act?.time || '09:00 AM').trim(),
         title: matchedSaved ? matchedSaved.name : title,
@@ -1249,6 +1284,15 @@ export function normalizeAndEnforceAiDays(params: {
   for (const cand of reserveRaw) {
     if (!cand?.name?.trim()) continue;
     if (usedNames.some((u) => areSimilarPlaceNames(u, cand.name))) continue;
+    if (
+      excludedSystemPlaces.length > 0 &&
+      isDuplicateSystemPlace(
+        { name: cand.name, address: cand.locationName, cityName: destination },
+        excludedSystemPlaces
+      )
+    ) {
+      continue;
+    }
     if (uniqueReserve.some((u) => areSimilarPlaceNames(u.name, cand.name))) continue;
     uniqueReserve.push({ ...cand, currency, isFromSavedPlaces: false });
   }

@@ -20,7 +20,6 @@ import {
   Search,
   PiggyBank,
   Lock,
-  Unlock,
   KeyRound,
   ShieldAlert,
   Eye,
@@ -211,7 +210,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
   const [forgotError, setForgotError] = useState<string | null>(null);
   const [resetNewPin, setResetNewPin] = useState<string>('');
   const [resetConfirmPin, setResetConfirmPin] = useState<string>('');
-  const [isCreatorApproved, setIsCreatorApproved] = useState<boolean>(false);
 
   // Remove PIN states
   const [isRemoveModalOpen, setIsRemoveModalOpen] = useState(false);
@@ -368,7 +366,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
     setResetNewPin('');
     setResetConfirmPin('');
     setForgotError(null);
-    setIsCreatorApproved(false);
     // Auto-generate test OTP for smooth UX
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     setGeneratedUserOtp(code);
@@ -397,7 +394,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
 
     // If current logged-in user IS the PIN creator: direct access to Step 3 (Set new PIN)
     if (isCurrentUserCreator) {
-      setIsCreatorApproved(true);
       setForgotStep(3);
     } else {
       // Current user is not the PIN creator: send approval request to PIN creator
@@ -421,7 +417,6 @@ export const TravelVaultView: React.FC<TravelVaultViewProps> = ({
   };
 
   const handleCreatorApproveForgot = () => {
-    setIsCreatorApproved(true);
     setForgotStep(3);
     setForgotError(null);
   };

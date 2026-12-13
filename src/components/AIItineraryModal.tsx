@@ -19,6 +19,14 @@ import { getLocalDateString } from '../utils/dateUtils';
 import { TRIP_INTEREST_OPTIONS, DEFAULT_TRIP_INTERESTS } from '../data/interestOptions';
 import { InterestsComboSelect } from './InterestsComboSelect';
 import { SwipeableTabBar } from './SwipeableTabBar';
+import { collection, getDocs, limit, query } from 'firebase/firestore';
+import { db } from '../firebase';
+import {
+  isDuplicateSystemPlace,
+  filterOutExistingSystemPlaces,
+  buildCompactSystemPlaceList,
+  type SystemPlaceLike,
+} from '../utils/savedPlacesPersistence';
 import {
   rankSavedPlacesForTrip,
   mergeSavedAndGeneratedIntoDays,
@@ -210,6 +218,50 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
   const [autoFillMode, setAutoFillMode] = useState<'auto' | 'saved_only'>('auto');
   const isGeneratingRef = useRef(false);
   const swipeTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const systemSavedPlacesRef = useRef<SavedPlace[]>([]);
+  const systemPlacesFetchPromiseRef = useRef<Promise<SavedPlace[]> | null>(null);
+
+  const loadSystemSavedPlaces = async (): Promise<SavedPlace[]> => {
+    let timerId: number | null = null;
+    try {
+      let deletedIds = new Set<string>();
+      try {
+        const rawDeleted = localStorage.getItem('tripmate_deleted_place_ids');
+        const parsed = rawDeleted ? JSON.parse(rawDeleted) : [];
+        if (Array.isArray(parsed)) {
+          deletedIds = new Set(parsed.filter((x) => typeof x === 'string'));
+        }
+      } catch {
+        // ignore localStorage read errors
+      }
+
+      const timeoutPromise = new Promise<null>((resolve) => {
+        timerId = window.setTimeout(() => resolve(null), 3500);
+      });
+      const snap = await Promise.race([
+        getDocs(query(collection(db, 'saved_places'), limit(500))),
+        timeoutPromise,
+      ]);
+      if (snap) {
+        const fetched: SavedPlace[] = [];
+        snap.forEach((docSnap) => {
+          if (deletedIds.has(docSnap.id)) return;
+          fetched.push({
+            id: docSnap.id,
+            ...(docSnap.data() as Omit<SavedPlace, 'id'>),
+          });
+        });
+        systemSavedPlacesRef.current = fetched;
+      }
+    } catch {
+      // Offline or restricted context fallback: use local savedPlaces prop & cached ref
+    } finally {
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+    }
+    return systemSavedPlacesRef.current;
+  };
 
   const requiredItinerarySlots = durationDays * 4;
   const isSavedPlacesInsufficient =
@@ -246,6 +298,9 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
       setExcludedPackingIds(new Set());
       setExcludedPlaceIds(new Set());
       setExcludedDocumentIds(new Set());
+
+      const fetchPromise = loadSystemSavedPlaces();
+      systemPlacesFetchPromiseRef.current = fetchPromise;
     }
   }, [isOpen, initialDestination, initialDurationDays, initialBudget, targetTrip?.id]);
 
@@ -319,11 +374,16 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
     }));
   };
 
-  const generateTailoredSavedPlaces = (dest: string, cur: string, variation: number): SavedPlace[] => {
+  const generateTailoredSavedPlaces = (
+    dest: string,
+    cur: string,
+    variation: number,
+    existingSystemPlaces: SystemPlaceLike[] = []
+  ): SavedPlace[] => {
     const isDalat = /đà lạt|da lat/i.test(dest);
     const isVungTau = /vũng tàu|vung tau/i.test(dest);
 
-    let placesList: Array<{
+    type CuratedPlaceSeed = {
       name: string;
       category: string;
       address: string;
@@ -332,10 +392,36 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
       notes: string;
       openTime: string;
       closeTime: string;
-    }> = [];
+    };
+
+    const pickNonExistingFromGroups = (groups: CuratedPlaceSeed[][]): CuratedPlaceSeed[] => {
+      const chosen: CuratedPlaceSeed[] = [];
+      for (let offset = 0; offset < groups.length; offset++) {
+        const group = groups[(variation + offset) % groups.length];
+        for (const item of group) {
+          if (chosen.length >= 4 && offset > 0) break;
+          if (
+            !isDuplicateSystemPlace(
+              { name: item.name, address: item.address, cityName: dest },
+              existingSystemPlaces
+            ) &&
+            !isDuplicateSystemPlace(
+              { name: item.name, address: item.address, cityName: dest },
+              chosen.map((c) => ({ name: c.name, address: c.address, cityName: dest }))
+            )
+          ) {
+            chosen.push(item);
+          }
+        }
+        if (chosen.length >= 4) break;
+      }
+      return chosen;
+    };
+
+    let placesList: CuratedPlaceSeed[] = [];
 
     if (isDalat) {
-      const dalatOptions = [
+      const dalatOptions: CuratedPlaceSeed[][] = [
         [
           { name: 'Quán Lẩu gà lá é Tao Ngộ', category: 'food', address: 'Số 5 Đường 3 Tháng 4, Phường 3, Đà Lạt', estimatedCost: cur === 'VND' ? 250000 : 12, rating: 4.8, notes: 'Lẩu thơm nồng lá é ấm sực giữa trời lạnh, thịt gà ta ngọt dai.', openTime: '10:00', closeTime: '22:00' },
           { name: 'Cà phê Đồi Dã Chiến view thung lũng đèn', category: 'food', address: 'Đồi Dã Chiến, Phường 11, Đà Lạt', estimatedCost: cur === 'VND' ? 55000 : 3, rating: 4.9, notes: 'View biển mây ban ngày và thung lũng đèn hoa rực rỡ ban đêm.', openTime: '07:00', closeTime: '22:30' },
@@ -355,9 +441,9 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
           { name: 'Chợ Đêm Đà Lạt & Phố đi bộ Hòa Bình', category: 'food', address: 'Nguyễn Thị Minh Khai, Đà Lạt', estimatedCost: cur === 'VND' ? 100000 : 5, rating: 4.7, notes: 'Bánh tráng nướng, dâu tây lắc, sữa đậu nành nóng hổi.', openTime: '17:30', closeTime: '23:30' },
         ]
       ];
-      placesList = dalatOptions[variation % dalatOptions.length];
+      placesList = pickNonExistingFromGroups(dalatOptions);
     } else if (isVungTau) {
-      const vungtauOptions = [
+      const vungtauOptions: CuratedPlaceSeed[][] = [
         [
           { name: 'Bánh khọt Gốc Vú Sữa gia truyền', category: 'food', address: '14 Nguyễn Trường Tộ, Phường 2, Vũng Tàu', estimatedCost: cur === 'VND' ? 70000 : 4, rating: 4.8, notes: 'Bánh khọt tôm tươi giòn rụm cuốn rau sống và đu đủ bào ngâm chua ngọt.', openTime: '06:30', closeTime: '21:00' },
           { name: 'Mũi Nghinh Phong & Cổng Trời biển', category: 'sightseeing', address: 'Số 1 Hạ Long, Phường 2, Vũng Tàu', estimatedCost: 0, rating: 4.9, notes: 'Gió biển lồng lộng, góc chụp hình với cổng trời nhìn thẳng ra biển Đông.', openTime: '06:00', closeTime: '18:30' },
@@ -371,9 +457,9 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
           { name: 'Bạch Dinh (Villa Blanche) di tích Pháp', category: 'sightseeing', address: '4 Trần Phú, Phường 1, Vũng Tàu', estimatedCost: cur === 'VND' ? 30000 : 1.5, rating: 4.7, notes: 'Biệt thự cổ bên sườn núi Lớn lưu giữ súng thần công cổ.', openTime: '07:30', closeTime: '17:00' },
         ]
       ];
-      placesList = vungtauOptions[variation % vungtauOptions.length];
+      placesList = pickNonExistingFromGroups(vungtauOptions);
     } else {
-      placesList = [
+      const genericCandidates: CuratedPlaceSeed[] = [
         {
           name: isVi ? `Nhà hàng ẩm thực đặc sản ${dest}` : `Local Specialty Restaurant in ${dest}`,
           category: 'food',
@@ -415,6 +501,13 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
           closeTime: '22:00',
         },
       ];
+      placesList = genericCandidates.filter(
+        (item) =>
+          !isDuplicateSystemPlace(
+            { name: item.name, address: item.address, cityName: dest },
+            existingSystemPlaces
+          )
+      );
     }
 
     return placesList
@@ -490,6 +583,14 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
     });
 
     try {
+      const fetchedSystemPlaces = systemPlacesFetchPromiseRef.current
+        ? await systemPlacesFetchPromiseRef.current
+        : await loadSystemSavedPlaces();
+      const combinedSystemPlaces = buildCompactSystemPlaceList(
+        [...savedPlaces, ...fetchedSystemPlaces],
+        500
+      );
+
       let generatedDays: any[] = [];
       let destinationTitle = destination.trim();
       let country = targetTrip?.country || (isVi ? 'Việt Nam' : 'Global');
@@ -516,6 +617,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
               currency: tripCur,
               interests: interestsPayload,
               savedPlaces,
+              excludedSystemPlaces: combinedSystemPlaces,
               allowAutoGenerate,
               language: lang,
               variation: currentVariation,
@@ -558,7 +660,12 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
           const extraCandidates: RankedPlaceCandidate[] = [];
 
           if (allowAutoGenerate) {
-            const tailoredCurated = generateTailoredSavedPlaces(destination.trim(), tripCur, currentVariation);
+            const tailoredCurated = generateTailoredSavedPlaces(
+              destination.trim(),
+              tripCur,
+              currentVariation,
+              combinedSystemPlaces
+            );
             tailoredCurated.forEach((sp) => {
               extraCandidates.push({
                 name: sp.name,
@@ -585,9 +692,18 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
             ];
 
             fallbackThemes.forEach((act) => {
+              const title = isVi ? act.titleVi : act.titleEn;
+              if (
+                isDuplicateSystemPlace(
+                  { name: title, cityName: destination.trim() },
+                  combinedSystemPlaces
+                )
+              ) {
+                return;
+              }
               const notes = isVi ? act.notesVi : act.notesEn;
               extraCandidates.push({
-                name: isVi ? act.titleVi : act.titleEn,
+                name: title,
                 locationName: destination.trim(),
                 category: act.cat,
                 estimatedCost: convertCurrencyApprox(act.costUSD, 'USD', tripCur),
@@ -608,7 +724,13 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                 variation: currentVariation,
                 interests: interestsPayload,
                 travelStyle,
-              })
+              }).filter(
+                (cand) =>
+                  !isDuplicateSystemPlace(
+                    { name: cand.name, address: cand.locationName, cityName: destination.trim() },
+                    combinedSystemPlaces
+                  )
+              )
             );
           }
 
@@ -622,6 +744,7 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
             language: lang,
             savedPlaces,
             extraCandidates,
+            excludedSystemPlaces: combinedSystemPlaces,
           });
 
           generatedDays = merged.days;
@@ -637,19 +760,33 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
         generatedPacking = generateTailoredPacking(destination.trim(), durationDays, currentVariation);
       }
 
-      // 3. Generate Saved Places if selected (only generate new places if allowAutoGenerate is permitted)
+      // 3. Generate Saved Places if selected (strictly exclude places already in the system by name or address)
       let generatedPlaces: SavedPlace[] = [];
       if (selectedTabs.includes('places') && allowAutoGenerate) {
-        const curatedPlaces = generateTailoredSavedPlaces(destination.trim(), tripCur, currentVariation);
+        const curatedPlaces = generateTailoredSavedPlaces(
+          destination.trim(),
+          tripCur,
+          currentVariation,
+          combinedSystemPlaces
+        );
         const itineraryGeneratedPlaces: SavedPlace[] = [];
         for (const d of generatedDays) {
           for (const a of d.activities || []) {
-            if (a.isFromSavedPlaces) continue;
-            const alreadySaved = savedPlaces.some((sp) => areSimilarPlaceNames(sp.name, a.title || ''));
+            if (a.isFromSavedPlaces || !a.title) continue;
+            const candidateInfo = {
+              name: a.title,
+              address: a.locationName || destination.trim(),
+              cityName: destination.trim(),
+            };
+            const alreadyInSystem =
+              savedPlaces.some((sp) => areSimilarPlaceNames(sp.name, a.title || '')) ||
+              isDuplicateSystemPlace(candidateInfo, combinedSystemPlaces);
             const alreadyAdded =
+              isDuplicateSystemPlace(candidateInfo, curatedPlaces) ||
+              isDuplicateSystemPlace(candidateInfo, itineraryGeneratedPlaces) ||
               curatedPlaces.some((cp) => areSimilarPlaceNames(cp.name, a.title || '')) ||
               itineraryGeneratedPlaces.some((ip) => areSimilarPlaceNames(ip.name, a.title || ''));
-            if (!alreadySaved && !alreadyAdded && a.title) {
+            if (!alreadyInSystem && !alreadyAdded) {
               itineraryGeneratedPlaces.push({
                 id: `p-auto-${currentVariation}-${itineraryGeneratedPlaces.length + 1}`,
                 ownerName: 'AI',
@@ -667,9 +804,10 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
             }
           }
         }
-        generatedPlaces = [...itineraryGeneratedPlaces, ...curatedPlaces].sort(
-          (a, b) => (b.rating || 0) - (a.rating || 0)
-        );
+        generatedPlaces = filterOutExistingSystemPlaces(
+          [...itineraryGeneratedPlaces, ...curatedPlaces],
+          combinedSystemPlaces
+        ).sort((a, b) => (b.rating || 0) - (a.rating || 0));
       }
 
       // 4. Generate Travel Documents if selected
@@ -1555,7 +1693,9 @@ export const AIItineraryModal: React.FC<AIItineraryModalProps> = ({
                     </div>
                     {(previewResult.savedPlaces?.length || 0) === 0 ? (
                       <div className="p-4 text-center text-xs text-slate-500 bg-white rounded-xl border border-slate-200/60">
-                        {isVi ? 'Không còn địa điểm nào được chọn.' : 'No saved places left.'}
+                        {isVi
+                          ? 'Không còn địa điểm mới nào (các gợi ý đã có sẵn trong hệ thống).'
+                          : 'No new places left (all suggestions already exist in the system).'}
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto">

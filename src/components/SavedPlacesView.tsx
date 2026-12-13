@@ -5,10 +5,13 @@ import { useTheme } from '../context/ThemeContext';
 import { ThemeEmptyScene } from './ThemeIllustrations';
 import {
   MapPin, Plus, Search, Trash2, CalendarPlus, ExternalLink,
-  Star, Tag, Building2, Coffee, Camera, Utensils, Hotel, Car, ShoppingBag,
-  Sparkles, Filter, X, Check, ChevronDown, Clock, AlertCircle, Link2
+  Star, Tag, Camera, Utensils, Hotel, Car, ShoppingBag,
+  Sparkles, Filter, X, Check, ChevronDown, Clock, AlertCircle, Link2, Loader2
 } from 'lucide-react';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../firebase';
 import { formatMoney } from '../utils/formatCurrency';
+import { findDuplicatePlaceByAddress } from '../utils/savedPlacesPersistence';
 
 interface SavedPlacesViewProps {
   savedPlaces: SavedPlace[];
@@ -85,6 +88,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
   const [schedulingPlace, setSchedulingPlace] = useState<SavedPlace | null>(null);
   const [placeToDelete, setPlaceToDelete] = useState<SavedPlace | null>(null);
   const [placeFormError, setPlaceFormError] = useState<string | null>(null);
+  const [isSavingPlace, setIsSavingPlace] = useState(false);
 
   // Form state for Add/Edit
   const [formName, setFormName] = useState('');
@@ -167,6 +171,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
   // Open add modal
   const handleOpenAdd = () => {
     setPlaceFormError(null);
+    setIsSavingPlace(false);
     setEditingPlace(null);
     setFormName('');
     setFormCity(selectedCity !== 'all' ? selectedCity : (activeTrip.destination || 'Đà Lạt'));
@@ -186,6 +191,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
   // Open edit modal
   const handleOpenEdit = (place: SavedPlace) => {
     setPlaceFormError(null);
+    setIsSavingPlace(false);
     setEditingPlace(place);
     setFormName(place.name);
     setFormCity(place.cityName);
@@ -202,10 +208,12 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
     setIsAddModalOpen(true);
   };
 
-  // Save place (Create or Update)
-  const handleSavePlace = (e: React.FormEvent) => {
+  // Save place (Create or Update) with system-wide duplicate address lookup
+  const handleSavePlace = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingPlace) return;
     setPlaceFormError(null);
+
     if (!formName.trim()) {
       setPlaceFormError(isVi ? 'Vui lòng nhập tên địa điểm.' : 'Please enter a place name.');
       return;
@@ -217,12 +225,77 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
       return;
     }
 
+    const trimmedAddress = formAddress.trim();
+    const excludeId = editingPlace?.id || null;
+
+    if (trimmedAddress) {
+      const tripSavedPlaces = trips.flatMap((tripItem) =>
+        Array.isArray(tripItem.savedPlaces) ? tripItem.savedPlaces : []
+      );
+      const localPool = [...savedPlaces, ...tripSavedPlaces];
+      let duplicate = findDuplicatePlaceByAddress(
+        { address: trimmedAddress, cityName: finalCity },
+        localPool,
+        excludeId
+      );
+
+      if (!duplicate) {
+        setIsSavingPlace(true);
+        try {
+          let deletedIds = new Set<string>();
+          try {
+            const rawDeleted = localStorage.getItem('tripmate_deleted_place_ids');
+            const parsed = rawDeleted ? JSON.parse(rawDeleted) : [];
+            if (Array.isArray(parsed)) {
+              deletedIds = new Set(parsed.filter((x) => typeof x === 'string'));
+            }
+          } catch {}
+
+          const timeoutPromise = new Promise<null>((resolve) => {
+            window.setTimeout(() => resolve(null), 3500);
+          });
+          const snap = await Promise.race([
+            getDocs(collection(db, 'saved_places')),
+            timeoutPromise,
+          ]);
+          if (snap) {
+            const systemPlaces: SavedPlace[] = [];
+            snap.forEach((docSnap) => {
+              if (deletedIds.has(docSnap.id)) return;
+              systemPlaces.push({
+                id: docSnap.id,
+                ...(docSnap.data() as Omit<SavedPlace, 'id'>),
+              });
+            });
+            duplicate = findDuplicatePlaceByAddress(
+              { address: trimmedAddress, cityName: finalCity },
+              systemPlaces,
+              excludeId
+            );
+          }
+        } catch {
+          // Offline or restricted context fallback: rely on local/trip pool check above
+        } finally {
+          setIsSavingPlace(false);
+        }
+      }
+
+      if (duplicate) {
+        setPlaceFormError(
+          isVi
+            ? `Địa điểm tại địa chỉ "${duplicate.address || trimmedAddress}" đã có trong hệ thống (${duplicate.name}${duplicate.cityName ? ` · ${duplicate.cityName}` : ''}). Không thể lưu trùng địa điểm.`
+            : `A place at address "${duplicate.address || trimmedAddress}" already exists in the system (${duplicate.name}${duplicate.cityName ? ` · ${duplicate.cityName}` : ''}). Duplicate places cannot be saved.`
+        );
+        return;
+      }
+    }
+
     if (editingPlace) {
       onEditPlace(editingPlace.id, {
         name: formName.trim(),
         cityName: finalCity,
         category: formCategory,
-        address: formAddress.trim() || undefined,
+        address: trimmedAddress || undefined,
         estimatedCost: formCost ? parseFloat(formCost) : undefined,
         currency: formCurrency,
         rating: formRating,
@@ -236,7 +309,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
         name: formName.trim(),
         cityName: finalCity,
         category: formCategory,
-        address: formAddress.trim() || undefined,
+        address: trimmedAddress || undefined,
         estimatedCost: formCost ? parseFloat(formCost) : undefined,
         currency: formCurrency,
         rating: formRating,
@@ -353,7 +426,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
             })()}
 
             {isFilterPanelOpen && (
-              <div className="fixed inset-x-3 bottom-20 sm:inset-x-auto sm:bottom-auto sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-80 tm-card rounded-2xl shadow-2xl z-40 p-4 space-y-3 animate-in fade-in zoom-in-95 duration-100">
+              <div className="fixed inset-x-3 bottom-24 sm:inset-x-auto sm:bottom-auto sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-80 tm-card rounded-2xl shadow-2xl z-50 p-4 space-y-3 animate-in fade-in zoom-in-95 duration-100">
                 <div className="flex items-center justify-between pb-2 border-b tm-divider">
                   <span className="text-xs font-bold tm-text-ink">
                     {isVi ? 'Lọc địa điểm' : 'Filter Places'}
@@ -725,12 +798,6 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
             {/* Modal Body Form */}
             <form noValidate onSubmit={handleSavePlace} className="flex flex-col flex-1 overflow-hidden min-h-0">
               <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5 overscroll-contain">
-                {placeFormError && (
-                  <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{placeFormError}</span>
-                  </div>
-                )}
                 {/* Name */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -741,7 +808,10 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                     required
                     placeholder={isVi ? 'VD: Tiệm bánh Cối Xay Gió' : 'e.g. Windmill Bakery'}
                     value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
+                    onChange={(e) => {
+                      setFormName(e.target.value);
+                      if (placeFormError) setPlaceFormError(null);
+                    }}
                     className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500 bg-white"
                   />
                 </div>
@@ -813,8 +883,15 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                     type="text"
                     placeholder={isVi ? 'Số nhà, tên đường, phường/xã...' : 'Street address...'}
                     value={formAddress}
-                    onChange={(e) => setFormAddress(e.target.value)}
-                    className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-teal-500 bg-white"
+                    onChange={(e) => {
+                      setFormAddress(e.target.value);
+                      if (placeFormError) setPlaceFormError(null);
+                    }}
+                    className={`w-full text-xs p-2.5 rounded-xl border focus:outline-hidden focus:ring-2 bg-white ${
+                      placeFormError
+                        ? 'border-rose-300 focus:ring-rose-500'
+                        : 'border-slate-200 focus:ring-teal-500'
+                    }`}
                   />
                 </div>
 
@@ -904,20 +981,47 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                 </div>
               </div>
 
+              {/* Validation Error Banner (pinned directly above action footer so always visible) */}
+              {placeFormError && (
+                <div
+                  role="alert"
+                  data-testid="place-form-error"
+                  className="mx-4 sm:mx-6 mb-2 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-start gap-2 shrink-0"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span className="font-medium leading-relaxed">{placeFormError}</span>
+                </div>
+              )}
+
               {/* Form buttons */}
               <div className="flex items-center justify-end gap-2 px-4 sm:px-6 py-3 border-t border-slate-100 shrink-0 bg-slate-50/80">
                 <button
                   type="button"
+                  disabled={isSavingPlace}
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {t('itinerary.cancel')}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold tm-btn-primary transition-colors cursor-pointer"
+                  disabled={isSavingPlace}
+                  className="px-5 py-2 rounded-xl text-xs font-bold tm-btn-primary transition-colors cursor-pointer disabled:opacity-60 inline-flex items-center gap-1.5"
                 >
-                  {editingPlace ? (isVi ? 'Cập nhật' : 'Update') : (isVi ? 'Lưu' : 'Save')}
+                  {isSavingPlace && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>
+                    {isSavingPlace
+                      ? isVi
+                        ? 'Đang kiểm tra...'
+                        : 'Checking...'
+                      : editingPlace
+                      ? isVi
+                        ? 'Cập nhật'
+                        : 'Update'
+                      : isVi
+                      ? 'Lưu'
+                      : 'Save'}
+                  </span>
                 </button>
               </div>
             </form>

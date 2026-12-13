@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, X, Check, MapPin, Calendar, UserCheck, RefreshCw, AlertCircle } from 'lucide-react';
+import { Bell, X, Check, MapPin, RefreshCw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { Trip, TripInvitation } from '../types';
@@ -10,7 +10,7 @@ interface InvitationsModalProps {
   onSelectTrip?: (trip: Trip) => void;
 }
 
-export const InvitationsModal: React.FC<InvitationsModalProps> = ({ isOpen, onClose, onSelectTrip }) => {
+export const InvitationsModal: React.FC<InvitationsModalProps> = ({ isOpen, onClose }) => {
   const { isVi } = useLanguage();
   const { invitations, respondToInvitation } = useAuth();
   const pendingInvitations = invitations.filter((inv) => inv.status === 'pending');

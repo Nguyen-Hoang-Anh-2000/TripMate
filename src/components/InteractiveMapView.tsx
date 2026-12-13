@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import L from 'leaflet';
 import { Trip, ActivityItem } from '../types';
 import {
-  MapPin, Navigation, Calendar, ChevronDown, ChevronUp, ArrowUpDown, LocateFixed
+  MapPin, Navigation, Calendar, ChevronDown, ChevronUp, LocateFixed
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { formatMoney } from '../utils/formatCurrency';

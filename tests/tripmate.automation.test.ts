@@ -3488,7 +3488,328 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
       assert.ok(!content.includes('bg-teal-600 text-white flex items-center justify-between'), `${rel} should not keep hardcoded bg-teal-600 header`);
     });
   });
+
+  test('TC-PLACES-DUPLICATE-ADDRESS-01: Kiểm tra trùng địa chỉ trong hệ thống khi thêm/sửa địa điểm và chặn lưu với thông báo lỗi', async () => {
+    const persistenceMod = await import('../src/utils/savedPlacesPersistence.ts');
+    const { normalizeAddressForDuplicateCheck, findDuplicatePlaceByAddress } = persistenceMod;
+
+    // 1. Address normalization (Vietnamese diacritics, street prefixes, ward abbreviations, punctuation)
+    assert.equal(
+      normalizeAddressForDuplicateCheck('Số 12 Đường Trần Hưng Đạo, P. 3, TP. Đà Lạt'),
+      normalizeAddressForDuplicateCheck('12 Tran Hung Dao, Phuong 3, Da Lat')
+    );
+    assert.equal(normalizeAddressForDuplicateCheck('   '), '');
+
+    const existingPlaces = [
+      {
+        id: 'sp-1',
+        ownerId: 'user-1',
+        cityName: 'Đà Lạt',
+        name: 'Tiệm bánh Cối Xay Gió',
+        category: 'food' as const,
+        address: '1A Hòa Bình, P.1, Đà Lạt',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'sp-2',
+        ownerId: 'user-2',
+        cityName: 'Huế',
+        name: 'Cà phê Muối',
+        category: 'food' as const,
+        address: '10 Nguyễn Lương Bằng',
+        createdAt: '2026-01-02T00:00:00.000Z',
+      },
+    ];
+
+    // 2. Same address in different casing/punctuation/no accents -> blocked as duplicate
+    const dup1 = findDuplicatePlaceByAddress(
+      { address: '1a hoa binh, phuong 1, da lat', cityName: 'Đà Lạt' },
+      existingPlaces
+    );
+    assert.equal(dup1?.id, 'sp-1');
+
+    // 3. Same address without repeating cityName when cityName matches -> blocked as duplicate
+    const dup2 = findDuplicatePlaceByAddress(
+      { address: '1A Hòa Bình, P.1', cityName: 'Đà Lạt' },
+      existingPlaces
+    );
+    assert.equal(dup2?.id, 'sp-1');
+
+    // 4. Same street number+name in a different city -> allowed (no cross-city false positive)
+    const crossCity = findDuplicatePlaceByAddress(
+      { address: '10 Nguyễn Lương Bằng', cityName: 'Đà Nẵng' },
+      existingPlaces
+    );
+    assert.equal(crossCity, null);
+
+    // 5. Editing the same place ID does not self-collide, while colliding with another place is blocked
+    assert.equal(
+      findDuplicatePlaceByAddress(
+        { address: '1A Hòa Bình, P.1, Đà Lạt', cityName: 'Đà Lạt' },
+        existingPlaces,
+        'sp-1'
+      ),
+      null
+    );
+    assert.equal(
+      findDuplicatePlaceByAddress(
+        { address: '1A Hòa Bình, P.1, Đà Lạt', cityName: 'Đà Lạt' },
+        existingPlaces,
+        'sp-2'
+      )?.id,
+      'sp-1'
+    );
+
+    // 6. Empty address does not false-trigger duplicate address check
+    assert.equal(
+      findDuplicatePlaceByAddress({ address: '', cityName: 'Đà Lạt' }, existingPlaces),
+      null
+    );
+
+    // 7. Verify SavedPlacesView.tsx & App.tsx check Firestore saved_places + local places and block saving
+    const placesViewSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SavedPlacesView.tsx'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+
+    assert.ok(placesViewSrc.includes('findDuplicatePlaceByAddress'));
+    assert.ok(placesViewSrc.includes("collection(db, 'saved_places')"));
+    assert.ok(placesViewSrc.includes('data-testid="place-form-error"'));
+    assert.ok(placesViewSrc.includes('isSavingPlace'));
+    assert.ok(appSrc.includes('findDuplicatePlaceByAddress('));
+  });
+
+  test('TC-UX-MOBILE-BOTTOM-NAV-OPAQUE-01: Mobile bottom menu nền đặc không lộ link/nội dung phía dưới trên mobile', () => {
+    const tabBarSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SwipeableTabBar.tsx'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/index.css'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const expSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ExpenseSplitterView.tsx'), 'utf8');
+    const placesSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SavedPlacesView.tsx'), 'utf8');
+
+    // Bottom nav must be edge-to-edge solid opaque without rounded corner cutouts or translucent blur bleed-through
+    assert.ok(tabBarSrc.includes('fixed bottom-0 left-0 right-0 z-40 tm-bottom-nav pb-[env(safe-area-inset-bottom)]'));
+    assert.ok(!tabBarSrc.includes('rounded-t-[26px]'));
+    assert.ok(!tabBarSrc.includes('tm-bottom-nav backdrop-blur-md'));
+    assert.ok(cssSrc.includes('.tm-bottom-nav {\n  background-color: var(--tm-surface);'));
+
+    // Main content, filter popover, and toasts maintain clear vertical/z-index separation above bottom nav on mobile
+    assert.ok(appSrc.includes('pb-[calc(5.25rem+env(safe-area-inset-bottom))]'));
+    assert.ok(!expSrc.includes('fixed bottom-6 left-1/2'));
+    assert.ok(expSrc.includes('fixed bottom-24 sm:bottom-6 left-1/2'));
+    assert.ok(placesSrc.includes('fixed inset-x-3 bottom-24 sm:inset-x-auto sm:bottom-auto sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-80 tm-card rounded-2xl shadow-2xl z-50'));
+  });
+
+  test('TC-AI-NO-EXISTING-PLACES-01: Khi AI tạo địa điểm không được sinh trùng các địa điểm đã có sẵn trong hệ thống', async () => {
+    const persistenceMod = await import('../src/utils/savedPlacesPersistence.ts');
+    const {
+      isDuplicateSystemPlace,
+      filterOutExistingSystemPlaces,
+      hasSpecificStreetAddress,
+    } = persistenceMod;
+
+    const systemPlaces = [
+      {
+        id: 'sys-1',
+        name: 'Quán Lẩu gà lá é Tao Ngộ',
+        cityName: 'Đà Lạt',
+        address: 'Số 5 Đường 3 Tháng 4, Phường 3, Đà Lạt',
+      },
+      {
+        id: 'sys-2',
+        name: 'Đồi Chè Cầu Đất & Tuabin gió',
+        cityName: 'Đà Lạt',
+        address: 'Thôn Cầu Đất, Xã Xuân Trường, Đà Lạt',
+      },
+      {
+        id: 'sys-3',
+        name: 'Cà phê view đẹp ngắm hoàng hôn tại Đà Lạt',
+        cityName: 'Đà Lạt',
+        address: 'Đà Lạt',
+      },
+    ];
+
+    // 1. Generic city-only address must NOT count as a specific street address collision for unrelated places
+    assert.equal(hasSpecificStreetAddress('Đà Lạt', 'Đà Lạt'), false);
+    assert.equal(hasSpecificStreetAddress('Số 5 Đường 3 Tháng 4, Phường 3, Đà Lạt', 'Đà Lạt'), true);
+    assert.equal(
+      isDuplicateSystemPlace(
+        { name: 'Quảng trường Lâm Viên', address: 'Đà Lạt', cityName: 'Đà Lạt' },
+        systemPlaces
+      ),
+      false
+    );
+
+    // 2. Same address with different wording / accents / name -> blocked
+    assert.equal(
+      isDuplicateSystemPlace(
+        { name: 'Nhà hàng Lẩu Gà Đặc Sản', address: '5 Duong 3 Thang 4, P.3, Da Lat', cityName: 'Đà Lạt' },
+        systemPlaces
+      ),
+      true
+    );
+
+    // 3. Same or similar name in compatible city -> blocked
+    assert.equal(
+      isDuplicateSystemPlace(
+        { name: 'Lẩu gà lá é Tao Ngộ', address: 'Đà Lạt', cityName: 'Đà Lạt' },
+        systemPlaces
+      ),
+      true
+    );
+
+    // 4. Batch filtering removes existing system places & internal duplicates while keeping brand-new places
+    const filteredGenerated = filterOutExistingSystemPlaces(
+      [
+        { name: 'Quán Lẩu gà lá é Tao Ngộ', address: '5 Đường 3 Tháng 4, P.3, Đà Lạt', cityName: 'Đà Lạt' },
+        { name: 'Cà phê Túi Mơ To', address: 'Hẻm 31 Sào Nam, Phường 11, Đà Lạt', cityName: 'Đà Lạt' },
+        { name: 'Tiệm cà phê Túi Mơ To', address: '31 Sào Nam, P.11, Đà Lạt', cityName: 'Đà Lạt' },
+        { name: 'Hồ Tuyền Lâm & Thiền Viện Trúc Lâm', address: 'Phường 3, Đà Lạt', cityName: 'Đà Lạt' },
+      ],
+      systemPlaces
+    );
+    assert.equal(filteredGenerated.length, 2);
+    assert.equal(filteredGenerated[0].name, 'Cà phê Túi Mơ To');
+    assert.equal(filteredGenerated[1].name, 'Hồ Tuyền Lâm & Thiền Viện Trúc Lâm');
+
+    // 5. normalizeAndEnforceAiDays excludes system-existing places from auto-generated AI activities
+    const aiDaysWithSystemDupes = [
+      {
+        dayNumber: 1,
+        title: 'Ngày 1: Trung tâm',
+        summary: '',
+        activities: [
+          {
+            time: '08:30 AM',
+            title: 'Quán Lẩu gà lá é Tao Ngộ',
+            locationName: '5 Đường 3 Tháng 4, P.3, Đà Lạt',
+            category: 'food',
+            estimatedCost: 250000,
+            rating: 4.8,
+            notes: 'Trùng địa điểm hệ thống',
+          },
+          {
+            time: '12:00 PM',
+            title: 'Quán ăn địa phương mới',
+            locationName: 'Số 5 Đường 3 Tháng 4, Phường 3, Đà Lạt',
+            category: 'food',
+            estimatedCost: 150000,
+            rating: 4.8,
+            notes: 'Trùng địa chỉ hệ thống',
+          },
+          {
+            time: '03:00 PM',
+            title: 'Hồ Tuyền Lâm & Rừng Thông',
+            locationName: 'Khu du lịch Hồ Tuyền Lâm, Đà Lạt',
+            category: 'sightseeing',
+            estimatedCost: 50000,
+            rating: 4.9,
+            notes: 'Địa điểm mới hoàn toàn',
+          },
+        ],
+      },
+    ];
+    const normalized = normalizeAndEnforceAiDays({
+      aiDays: aiDaysWithSystemDupes,
+      destination: 'Đà Lạt',
+      durationDays: 1,
+      currency: 'VND',
+      budgetAmount: 2000000,
+      language: 'vi',
+      savedPlaces: [],
+      excludedSystemPlaces: systemPlaces,
+    });
+    assert.equal(normalized.days.length, 1);
+    assert.ok(normalized.days[0].activities.length >= 3);
+    for (const act of normalized.days[0].activities) {
+      assert.equal(
+        isDuplicateSystemPlace(
+          { name: act.title, address: act.locationName, cityName: 'Đà Lạt' },
+          systemPlaces
+        ),
+        false,
+        `AI generated activity "${act.title}" (${act.locationName}) must not match existing system place`
+      );
+    }
+
+    // 6. mergeSavedAndGeneratedIntoDays fallback excludes system places from extraCandidates & reserve
+    const pool = buildFullDayCandidatePool({
+      destination: 'Đà Lạt',
+      durationDays: 2,
+      currency: 'VND',
+      language: 'vi',
+    });
+    const mergedFallback = mergeSavedAndGeneratedIntoDays({
+      destination: 'Đà Lạt',
+      durationDays: 2,
+      currency: 'VND',
+      budgetAmount: 3000000,
+      language: 'vi',
+      savedPlaces: [],
+      extraCandidates: pool,
+      excludedSystemPlaces: systemPlaces,
+    });
+    for (const day of mergedFallback.days) {
+      assert.ok(day.activities.length >= 3);
+      for (const act of day.activities) {
+        assert.equal(
+          isDuplicateSystemPlace(
+            { name: act.title, address: act.locationName, cityName: 'Đà Lạt' },
+            systemPlaces
+          ),
+          false,
+          `Fallback activity "${act.title}" must not match existing system place`
+        );
+      }
+    }
+
+    // 7. Wire-up verification across AIItineraryModal.tsx, server.ts, and App.tsx
+    const aiModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/AIItineraryModal.tsx'), 'utf8');
+    const serverSrc = fs.readFileSync(path.join(ROOT_DIR, 'server.ts'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+
+    assert.ok(aiModalSrc.includes("query(collection(db, 'saved_places'), limit(500))"));
+    assert.ok(aiModalSrc.includes('excludedSystemPlaces: combinedSystemPlaces'));
+    assert.ok(aiModalSrc.includes('filterOutExistingSystemPlaces'));
+    assert.ok(serverSrc.includes('MANDATORY SYSTEM EXCLUSION LIST'));
+    assert.ok(serverSrc.includes('excludedSystemPlaces: combinedSystemPlaces'));
+    assert.ok(appSrc.includes('isDuplicateSystemPlace(candidateCheck, effectiveSavedPlacesRef.current)'));
+  });
+
+  test('TC-DB-HARD-DELETE-01: Dữ liệu bị xóa được xóa thẳng trên Firestore (không dùng merge: true giữ field cũ, dọn invitations/places mồ côi & xóa thông báo)', () => {
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const authSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/context/AuthContext.tsx'), 'utf8');
+    const notifSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/NotificationsModal.tsx'), 'utf8');
+
+    // 1. No stale `{ merge: true }` on full-document trip / saved_place overwrites in App.tsx
+    assert.equal(appSrc.includes('{ merge: true }'), false);
+
+    // 2. mirrorSavedPlacesToUserDoc deletes field from users/{uid} when list is empty
+    assert.ok(appSrc.includes('sanitizedList.length > 0 ? sanitizedList : deleteField()'));
+
+    // 3. confirmDeleteActiveTrip deletes orphaned invitations & trip-generated saved_places
+    assert.ok(appSrc.includes("query(collection(db, 'invitations'), where('tripId', '==', targetId), limit(200))"));
+    assert.ok(appSrc.includes("query(collection(db, 'saved_places'), where('tripId', '==', targetId), limit(500))"));
+    assert.ok(appSrc.includes("placeDoc.id.startsWith('place-gen-')"));
+    assert.ok(appSrc.includes('updateDoc(placeDoc.ref, { tripId: deleteField() })'));
+
+    // 4. handleDeleteSavedPlace awaits direct deleteDoc & avoids tombstone bloat on solo trips
+    assert.ok(appSrc.includes("await deleteDoc(doc(db, 'saved_places', id))"));
+    assert.ok(appSrc.includes('deletedPlaceIds: isSharedTrip ? nextDeleted : undefined'));
+
+    // 5. AuthContext & NotificationsModal delete declined invitations, user_notifications, and trip notifications from Firestore
+    assert.ok(authSrc.includes('deleteUserNotifications'));
+    assert.ok(authSrc.includes('deleteInvitations'));
+    assert.ok(authSrc.includes("deleteDoc(doc(db, 'user_notifications', nid))"));
+    assert.ok(authSrc.includes("deleteDoc(doc(db, 'invitations', invId))"));
+    assert.ok(authSrc.includes('await deleteDoc(invRef);'));
+    assert.ok(authSrc.includes('invitationsBySource'));
+    assert.ok(authSrc.includes('notifBySource'));
+    assert.ok(notifSrc.includes('handleDeleteSingleItem'));
+    assert.ok(notifSrc.includes('handleClearReadItems'));
+    assert.ok(notifSrc.includes('deleteUserNotifications'));
+    assert.ok(notifSrc.includes('deleteInvitations'));
+  });
 });
+
+
 
 
 

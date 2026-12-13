@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ActivityItem, Trip, SavedPlace } from '../types';
 import { useLanguage } from '../context/LanguageContext';
-import { CheckCircle2, DollarSign, Star, Users, MapPin, X } from 'lucide-react';
+import { CheckCircle2, Users, MapPin, X } from 'lucide-react';
 import { formatMoney } from '../utils/formatCurrency';
 
 interface CompleteActivityModalProps {

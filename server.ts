@@ -8,9 +8,14 @@ import {
   convertCurrencyApprox,
   computePraiseScore,
   rankSavedPlacesForTrip,
-  areSimilarPlaceNames,
+  doesPlaceMatchDestination,
   type RankedPlaceCandidate,
 } from './src/utils/itineraryPlannerUtils.ts';
+import {
+  buildCompactSystemPlaceList,
+  isDuplicateSystemPlace,
+  type SystemPlaceLike,
+} from './src/utils/savedPlacesPersistence.ts';
 import {
   normalizeChatCacheKey,
   generateSmartFallbackChatReply,
@@ -28,7 +33,7 @@ app.use(express.json({ limit: '4mb' }));
 app.use(express.urlencoded({ extended: true, limit: '4mb' }));
 
 // Handle PayloadTooLarge and SyntaxErrors gracefully as JSON
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (err && (err.type === 'entity.too.large' || err.status === 413)) {
     return res.status(413).json({
       success: false,
@@ -68,7 +73,7 @@ app.use('/api', (req: express.Request, res: express.Response, next: express.Next
 });
 
 // Health Check
-app.get('/api/health', (req, res) => {
+app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
 });
 
@@ -84,12 +89,16 @@ function getAiClient() {
 }
 
 // Helper for timing out slow upstream requests
-function withTimeout<T>(promise: Promise<T>, ms: number = 12000): Promise<T> {
-  let timer: NodeJS.Timeout;
+async function withTimeout<T>(promise: Promise<T>, ms: number = 12000): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(`Upstream request timed out after ${ms}ms`)), ms);
   });
-  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 // --- Gemini Quota Resilience: Model Fallback Chain, 429 Cooldown & TTL Cache ---
@@ -782,12 +791,13 @@ function generateFallbackItinerary(
   durationDays: number = 3,
   travelStyle: string = 'Cultural & Foodie',
   interests: string[] = [],
-  groupType: string = 'Friends',
+  _groupType: string = 'Friends',
   budgetAmount?: number,
   language: string = 'vi',
   currency: string = 'USD',
   savedPlaces: any[] = [],
-  variation: number = 0
+  variation: number = 0,
+  excludedSystemPlaces: SystemPlaceLike[] = []
 ): FallbackItinerary {
   const isVi = language === 'vi';
   const daysCount = Math.max(1, Math.min(14, Number(durationDays) || 3));
@@ -822,6 +832,7 @@ function generateFallbackItinerary(
     language,
     savedPlaces,
     extraCandidates,
+    excludedSystemPlaces,
   });
 
   return {
@@ -848,7 +859,7 @@ function generateFallbackItinerary(
   };
 }
 
-function generateFallbackRecommendations(destination: string, category?: string, language: string = 'vi') {
+function generateFallbackRecommendations(destination: string, _category?: string, language: string = 'vi') {
   const isVi = language === 'vi';
   return {
     recommendations: [
@@ -912,9 +923,9 @@ function generateFallbackRecommendations(destination: string, category?: string,
 }
 
 function generateFallbackPackingList(
-  destination: string,
-  season?: string,
-  activities?: string,
+  _destination: string,
+  _season?: string,
+  _activities?: string,
   durationDays: number = 4,
   language: string = 'vi'
 ) {
@@ -952,6 +963,7 @@ app.post('/api/gemini/generate-itinerary', async (req, res) => {
     budgetAmount,
     currency = 'USD',
     savedPlaces = [],
+    excludedSystemPlaces = [],
     allowAutoGenerate = true,
     language,
     variation = 0,
@@ -971,6 +983,13 @@ app.post('/api/gemini/generate-itinerary', async (req, res) => {
     : [];
   const cleanBudget = budgetAmount ? Math.max(0, Math.min(100000000000, Number(budgetAmount) || 0)) : undefined;
   const cleanSavedPlaces = Array.isArray(savedPlaces) ? savedPlaces.slice(0, 50) : [];
+  const combinedSystemPlaces = buildCompactSystemPlaceList(
+    [
+      ...(Array.isArray(excludedSystemPlaces) ? excludedSystemPlaces.slice(0, 500) : []),
+      ...cleanSavedPlaces,
+    ],
+    500
+  );
   const shouldAutoGenerate = allowAutoGenerate !== false;
 
   const lang = language === 'vi' ? 'vi' : 'en';
@@ -997,6 +1016,7 @@ app.post('/api/gemini/generate-itinerary', async (req, res) => {
       language: lang,
       savedPlaces: cleanSavedPlaces,
       extraCandidates: [],
+      excludedSystemPlaces: combinedSystemPlaces,
     });
     return res.json({
       destinationTitle: cleanDestination,
@@ -1011,7 +1031,18 @@ app.post('/api/gemini/generate-itinerary', async (req, res) => {
     });
   }
 
-  const itineraryCacheKey = `itinerary:${cleanDestination.toLowerCase()}:${cleanDuration}:${cleanTravelStyle}:${cleanGroupType}:${cleanCurrency}:${cleanBudget ?? ''}:${cleanInterests.join(',')}:${rankedSaved.map((s) => s.name).join('|')}:${lang}:${Number(variation) || 0}`;
+  const destinationRelevantSystemPlaces = combinedSystemPlaces.filter(
+    (sp) => !sp.cityName || doesPlaceMatchDestination(sp.cityName, cleanDestination)
+  );
+  const promptExcludedPlaces = (
+    destinationRelevantSystemPlaces.length > 0 ? destinationRelevantSystemPlaces : combinedSystemPlaces
+  ).slice(0, 120);
+  const systemExclusionKey = destinationRelevantSystemPlaces
+    .map((p) => `${p.name.toLowerCase()}|${(p.address || '').toLowerCase()}`)
+    .sort()
+    .join(';');
+
+  const itineraryCacheKey = `itinerary:${cleanDestination.toLowerCase()}:${cleanDuration}:${cleanTravelStyle}:${cleanGroupType}:${cleanCurrency}:${cleanBudget ?? ''}:${cleanInterests.join(',')}:${rankedSaved.map((s) => s.name).join('|')}:${systemExclusionKey}:${lang}:${Number(variation) || 0}`;
   const cachedItinerary = getCachedGeminiResponse<any>(itineraryCacheKey);
   if (cachedItinerary) {
     return res.json(cachedItinerary);
@@ -1033,6 +1064,16 @@ app.post('/api/gemini/generate-itinerary', async (req, res) => {
             .join('\n')
         : 'None';
 
+    const systemExclusionText =
+      promptExcludedPlaces.length > 0
+        ? promptExcludedPlaces
+            .map(
+              (p, i) =>
+                `${i + 1}. "${p.name}"${p.address ? ` (Address: ${p.address})` : ''}${p.cityName ? ` [${p.cityName}]` : ''}`
+            )
+            .join('\n')
+        : 'None';
+
     const prompt = `Design a smart, geographically cohesive, full-day ${cleanDuration}-day travel itinerary for "${cleanDestination}".
 Traveler Profile:
 - Travel Style: ${cleanTravelStyle}
@@ -1045,6 +1086,9 @@ Traveler Profile:
 User's Existing Saved Places for "${cleanDestination}" (already sorted by highest stars & praise):
 ${savedSummaryText}
 
+MANDATORY SYSTEM EXCLUSION LIST (Places ALREADY stored in the system):
+${systemExclusionText}
+
 CRITICAL SMART PLANNING & FULL-DAY COVERAGE RULES:
 1. STRICT MINIMUM ACTIVITIES PER DAY: EVERY SINGLE DAY from Day 1 to Day ${cleanDuration} MUST contain 3 to 4 distinct activities (NEVER fewer than 3 activities on any day!) spanning the FULL DAY:
    - Morning (e.g., 08:00 AM - 10:30 AM): sightseeing, sunrise spot, or local breakfast + coffee
@@ -1053,7 +1097,7 @@ CRITICAL SMART PLANNING & FULL-DAY COVERAGE RULES:
    - Evening (e.g., 06:30 PM - 09:00 PM): sunset dinner, night market, waterfront stroll, or evening experience
 2. SMART GEOGRAPHIC CLUSTERING & PACING: Group nearby spots in the same district/route on the same day to avoid backtracking. Alternate energetic activities with relaxed dining/cafe breaks tailored to "${cleanTravelStyle}" and "${cleanGroupType}". Never repeat the same venue or two heavy meals back-to-back.
 3. SAVED PLACES PRIORITY: First schedule the User's Saved Places above into fitting time slots with isFromSavedPlaces=true.
-4. HIGHEST-RATED AUTO-FILL: Fill remaining slots up to 3–4 activities per day (total ${cleanDuration * 3} to ${cleanDuration * 4} activities) with REAL, authentic, non-duplicate places in "${cleanDestination}" ordered from highest traveler ratings (5.0★ -> 4.9★ -> 4.8★ -> 4.7★).
+4. HIGHEST-RATED AUTO-FILL & NO DUPLICATE SYSTEM PLACES: Fill remaining slots up to 3–4 activities per day (total ${cleanDuration * 3} to ${cleanDuration * 4} activities) with REAL, authentic, non-duplicate places in "${cleanDestination}" ordered from highest traveler ratings (5.0★ -> 4.9★ -> 4.8★ -> 4.7★). CRITICAL: For every NEW place you generate (isFromSavedPlaces=false), you MUST NOT generate or suggest ANY place whose name or street address matches or resembles any item in the MANDATORY SYSTEM EXCLUSION LIST above!
 5. ACTIONABLE INSIDER NOTES & MEANINGFUL DAY TITLES: Give each day a descriptive theme title (e.g. district/theme) and write practical insider tips in "notes" (signature dish to order, ideal arrival time, photo tip, or transport tip).
 6. BUDGET COMPLIANCE: Keep the sum of all estimatedCost across all days within ${cleanBudget ? `${cleanBudget} ${cleanCurrency}` : 'a reasonable budget'} using ${cleanCurrency} numbers.`;
 
@@ -1133,6 +1177,7 @@ CRITICAL SMART PLANNING & FULL-DAY COVERAGE RULES:
         language: lang,
         savedPlaces: cleanSavedPlaces,
         extraCandidates: curatedExtras,
+        excludedSystemPlaces: combinedSystemPlaces,
         variation: Number(variation) || 0,
       });
 
@@ -1167,7 +1212,8 @@ CRITICAL SMART PLANNING & FULL-DAY COVERAGE RULES:
       lang,
       cleanCurrency,
       cleanSavedPlaces,
-      Number(variation) || 0
+      Number(variation) || 0,
+      combinedSystemPlaces
     );
     return res.json({
       ...fallback,
@@ -1179,11 +1225,20 @@ CRITICAL SMART PLANNING & FULL-DAY COVERAGE RULES:
 
 // 2. Local Recommendations & Hidden Gems
 app.post('/api/gemini/recommendations', async (req, res) => {
-  const { destination, category, language } = req.body;
+  const { destination, category, language, excludedSystemPlaces = [] } = req.body;
   const lang = language === 'vi' ? 'vi' : 'en';
   const cleanDest = String(destination || 'Vietnam').slice(0, 100).trim();
   const cleanCat = String(category || 'must-try food & hidden gems').slice(0, 60).trim();
-  const recsCacheKey = `recs:${cleanDest.toLowerCase()}:${cleanCat.toLowerCase()}:${lang}`;
+  const cleanExcluded = buildCompactSystemPlaceList(
+    Array.isArray(excludedSystemPlaces) ? excludedSystemPlaces.slice(0, 500) : [],
+    500
+  );
+  const exclusionSig = cleanExcluded
+    .filter((p) => !p.cityName || doesPlaceMatchDestination(p.cityName, cleanDest))
+    .map((p) => `${p.name.toLowerCase()}|${(p.address || '').toLowerCase()}`)
+    .sort()
+    .join(';');
+  const recsCacheKey = `recs:${cleanDest.toLowerCase()}:${cleanCat.toLowerCase()}:${exclusionSig}:${lang}`;
   const cachedRecs = getCachedGeminiResponse<any>(recsCacheKey);
   if (cachedRecs) {
     return res.json(cachedRecs);
@@ -1192,9 +1247,18 @@ app.post('/api/gemini/recommendations', async (req, res) => {
   try {
     const ai = getAiClient();
     const langInstruction = lang === 'vi' ? 'Provide descriptions and tips in Vietnamese (Tiếng Việt).' : 'Provide in English.';
+    const excludedListText = cleanExcluded
+      .filter((p) => !p.cityName || doesPlaceMatchDestination(p.cityName, cleanDest))
+      .slice(0, 100)
+      .map((p, idx) => `${idx + 1}. "${p.name}"${p.address ? ` (${p.address})` : ''}`)
+      .join('\n');
 
     const prompt = `Give me 5 top-rated, most praised recommendations for ${cleanCat} in "${cleanDest}".
-    Sort from highest star rating downward. Include local insider tips, approximate cost, and why it is special.`;
+    Sort from highest star rating downward. Include local insider tips, approximate cost, and why it is special.${
+      excludedListText
+        ? `\n\nMANDATORY EXCLUSION: Do NOT recommend any place whose name or address already exists in the system below:\n${excludedListText}`
+        : ''
+    }`;
 
     const { response } = await generateWithModelFallback(ai, {
       contents: prompt,
@@ -1228,8 +1292,16 @@ app.post('/api/gemini/recommendations', async (req, res) => {
 
     const result = JSON.parse(response.text || '{}');
     if (result && Array.isArray(result.recommendations) && result.recommendations.length > 0) {
-      setCachedGeminiResponse(recsCacheKey, result);
-      return res.json(result);
+      const filteredRecs = result.recommendations.filter(
+        (rec: any) =>
+          !isDuplicateSystemPlace(
+            { name: rec?.name, address: rec?.address, cityName: cleanDest },
+            cleanExcluded
+          )
+      );
+      const cleanResult = { recommendations: filteredRecs };
+      setCachedGeminiResponse(recsCacheKey, cleanResult);
+      return res.json(cleanResult);
     }
     throw new Error('Empty recommendations response from AI');
   } catch (error: any) {
@@ -1238,8 +1310,18 @@ app.post('/api/gemini/recommendations', async (req, res) => {
       `[Gemini Recommendations] Serving curated fallback for "${cleanDest}" (${isQuota ? 'quota cooldown' : 'upstream unavailable'}).`
     );
     const fallback = generateFallbackRecommendations(cleanDest, category, lang);
-    return res.json({
+    const filteredFallback = {
       ...fallback,
+      recommendations: (fallback.recommendations || []).filter(
+        (rec: any) =>
+          !isDuplicateSystemPlace(
+            { name: rec?.name, cityName: cleanDest },
+            cleanExcluded
+          )
+      ),
+    };
+    return res.json({
+      ...filteredFallback,
       usedFallback: true,
       fallbackReason: isQuota ? 'quota_exceeded' : 'upstream_unavailable',
     });
@@ -1377,7 +1459,7 @@ app.post('/api/gemini/chat', async (req, res) => {
 let fxRatesCache: { rates: Record<string, number>; source: string; updatedAt: string; expiresAt: number } | null = null;
 const FX_CACHE_DURATION_MS = 60 * 60 * 1000;
 
-app.get('/api/exchange-rates', async (req, res) => {
+app.get('/api/exchange-rates', async (_req, res) => {
   const now = Date.now();
   if (fxRatesCache && fxRatesCache.expiresAt > now) {
     return res.json({
@@ -2013,7 +2095,7 @@ async function startServer() {
   } else {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

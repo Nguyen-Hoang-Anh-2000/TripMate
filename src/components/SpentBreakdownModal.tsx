@@ -2,7 +2,7 @@ import React from 'react';
 import { Trip } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { formatMoney } from '../utils/formatCurrency';
-import { X, Users, CheckCircle, Receipt, ArrowRightLeft } from 'lucide-react';
+import { X, Users, CheckCircle, Receipt } from 'lucide-react';
 
 interface SpentBreakdownModalProps {
   isOpen: boolean;

@@ -3,8 +3,8 @@ import {
   Clock, MapPin, Plus, CheckCircle2, Circle, Trash2, 
   Sparkles, Utensils, Hotel, Car, Camera, ShoppingBag, Compass, Tag, X,
   Search, Calendar, Filter, ChevronDown, ChevronUp, Edit3, ExternalLink,
-  Navigation, BookmarkCheck, DollarSign, Users, ArrowRight, Check, CreditCard,
-  RotateCcw, RefreshCw, PiggyBank, AlertCircle, Upload, Image, Receipt, Settings2
+  DollarSign, Users, Check, CreditCard,
+  RotateCcw, RefreshCw, PiggyBank, AlertCircle, Upload, Receipt, Settings2
 } from 'lucide-react';
 import { Trip, ActivityItem, CategoryType, SavedPlace, Expense } from '../types';
 import { useLanguage } from '../context/LanguageContext';
@@ -145,17 +145,14 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
   onEditActivity,
   onToggleActivityCheck,
   onDeleteActivity,
-  onOpenAIModal,
   onAddExpense,
   onSaveActivityExpense,
   onDeleteExpense,
-  onNavigateToExpenses,
   externalQuickAddTrigger,
 }) => {
   const { lang, t } = useLanguage();
   const isVi = lang === 'vi';
   const { themeId } = useTheme();
-  const isClassic = themeId === 'classic';
   const [activeDayTab, setActiveDayTab] = useState<number | 'all'>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -197,12 +194,10 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
   } | null>(null);
   const [paidBySearch, setPaidBySearch] = useState('');
   const [isPaidByDropdownOpen, setIsPaidByDropdownOpen] = useState(false);
-  const [isSplitWithDropdownOpen, setIsSplitWithDropdownOpen] = useState(false);
   const [splitWithSearch, setSplitWithSearch] = useState('');
   const [isCompletedParticipantsExpanded, setIsCompletedParticipantsExpanded] = useState(true);
   const [completedParticipantsFilter, setCompletedParticipantsFilter] = useState<'all' | 'selected'>('all');
   const paidByRef = useRef<HTMLDivElement>(null);
-  const splitWithRef = useRef<HTMLDivElement>(null);
 
   // Activity Receipt Scanning & Viewer states
   const [isScanningActivityReceipt, setIsScanningActivityReceipt] = useState(false);
@@ -394,9 +389,6 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
       if (paidByRef.current && !paidByRef.current.contains(e.target as Node)) {
         setIsPaidByDropdownOpen(false);
       }
-      if (splitWithRef.current && !splitWithRef.current.contains(e.target as Node)) {
-        setIsSplitWithDropdownOpen(false);
-      }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -498,12 +490,10 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
   const [editMemberSplits, setEditMemberSplits] = useState<{ [memberId: string]: string }>({});
   const [isEditPaidByDropdownOpen, setIsEditPaidByDropdownOpen] = useState(false);
   const [editPaidBySearch, setEditPaidBySearch] = useState('');
-  const [isEditSplitWithDropdownOpen, setIsEditSplitWithDropdownOpen] = useState(false);
   const [editSplitWithSearch, setEditSplitWithSearch] = useState('');
   const [isEditParticipantsExpanded, setIsEditParticipantsExpanded] = useState(true);
   const [editParticipantsFilter, setEditParticipantsFilter] = useState<'all' | 'selected'>('all');
   const editPaidByRef = useRef<HTMLDivElement>(null);
-  const editSplitWithRef = useRef<HTMLDivElement>(null);
 
   // Location search droplist in Add Modal
   const [isLocationDropdownOpen, setIsLocationDropdownOpen] = useState(false);
@@ -522,9 +512,6 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
       if (editPaidByRef.current && !editPaidByRef.current.contains(target)) {
         setIsEditPaidByDropdownOpen(false);
       }
-      if (editSplitWithRef.current && !editSplitWithRef.current.contains(target)) {
-        setIsEditSplitWithDropdownOpen(false);
-      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -541,7 +528,6 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
   const [category, setCategory] = useState<CategoryType>('sightseeing');
   const [estimatedCost, setEstimatedCost] = useState('');
   const [notes, setNotes] = useState('');
-  const [selectedSavedPlaceId, setSelectedSavedPlaceId] = useState<string>('');
 
   const categories: { label: string; value: string; icon?: string }[] = useMemo(() => [
     { label: t('cat.all'), value: 'all', icon: '✨' },
@@ -632,7 +618,6 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
     setCategory('sightseeing');
     setEstimatedCost('');
     setNotes('');
-    setSelectedSavedPlaceId('');
     setActivityFormError(null);
     setIsAddModalOpen(true);
   };
@@ -712,7 +697,6 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
     setEditRecordExpense(act.expenseId ? true : (linkedExpense ? true : true));
     setIsEditPaidByDropdownOpen(false);
     setEditPaidBySearch('');
-    setIsEditSplitWithDropdownOpen(false);
     setEditSplitWithSearch('');
     setIsEditParticipantsExpanded(true);
     setEditParticipantsFilter('all');
@@ -826,7 +810,6 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
   };
 
   const handlePickSavedPlace = (savedPlaceId: string) => {
-    setSelectedSavedPlaceId(savedPlaceId);
     const found = savedPlaces.find((p) => p.id === savedPlaceId);
     if (found) {
       setTitle(found.name);
@@ -2155,7 +2138,6 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                         type="button"
                         onClick={() => {
                           setIsPaidByDropdownOpen(!isPaidByDropdownOpen);
-                          setIsSplitWithDropdownOpen(false);
                         }}
                         className="w-full flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 hover:border-slate-300 text-left text-xs transition-colors cursor-pointer"
                       >

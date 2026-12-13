@@ -5,14 +5,10 @@ import {
   X,
   Calendar,
   MapPin,
-  Clock,
-  Users,
   CheckCircle2,
   ShieldCheck,
   Luggage,
-  DollarSign,
-  Compass,
-  FileText
+  Compass
 } from 'lucide-react';
 import { Trip } from '../types';
 import { useLanguage } from '../context/LanguageContext';

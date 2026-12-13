@@ -16,7 +16,9 @@ import {
   where, 
   getDocs, 
   onSnapshot, 
-  updateDoc 
+  updateDoc,
+  deleteDoc,
+  limit
 } from 'firebase/firestore';
 import { auth, db, googleProvider, prewarmGoogleAuthPopup, handleFirestoreError, OperationType } from '../firebase';
 import { UserProfile, TripInvitation, UserTripNotification } from '../types';
@@ -184,6 +186,8 @@ interface AuthContextType {
   respondToInvitation: (invitationId: string, accept: boolean, tripId: string) => Promise<void>;
   userNotifications: UserTripNotification[];
   markUserNotificationsRead: (notificationIds: string[]) => Promise<void>;
+  deleteUserNotifications: (notificationIds: string[]) => Promise<void>;
+  deleteInvitations: (invitationIds: string[]) => Promise<void>;
   searchRegisteredUser: (searchVal: string) => Promise<UserProfile | null>;
   isAuthModalOpen: boolean;
   setIsAuthModalOpen: (open: boolean) => void;
@@ -384,20 +388,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const invRef = collection(db, 'invitations');
       const unsubs: (() => void)[] = [];
-      const invitationsMap = new Map<string, TripInvitation>();
+      const invitationsBySource = new Map<string, Map<string, TripInvitation>>();
 
       const updateList = () => {
-        setInvitations(Array.from(invitationsMap.values()));
+        const merged = new Map<string, TripInvitation>();
+        invitationsBySource.forEach((sourceMap) => {
+          sourceMap.forEach((val, key) => merged.set(key, val));
+        });
+        setInvitations(Array.from(merged.values()));
       };
 
       if (targetUid) {
-        const qUid = query(invRef, where('inviteeUid', '==', targetUid));
+        const qUid = query(invRef, where('inviteeUid', '==', targetUid), limit(100));
         const unsubUid = onSnapshot(
           qUid,
           (snapshot) => {
+            const nextMap = new Map<string, TripInvitation>();
             snapshot.forEach((d) => {
-              invitationsMap.set(d.id, { id: d.id, ...(d.data() as Omit<TripInvitation, 'id'>) });
+              nextMap.set(d.id, { id: d.id, ...(d.data() as Omit<TripInvitation, 'id'>) });
             });
+            invitationsBySource.set('uid', nextMap);
             updateList();
           },
           (err) => console.warn('Error listening to invitations by UID:', err)
@@ -406,13 +416,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (targetEmail) {
-        const qEmail = query(invRef, where('inviteeEmail', '==', targetEmail));
+        const qEmail = query(invRef, where('inviteeEmail', '==', targetEmail), limit(100));
         const unsubEmail = onSnapshot(
           qEmail,
           (snapshot) => {
+            const nextMap = new Map<string, TripInvitation>();
             snapshot.forEach((d) => {
-              invitationsMap.set(d.id, { id: d.id, ...(d.data() as Omit<TripInvitation, 'id'>) });
+              nextMap.set(d.id, { id: d.id, ...(d.data() as Omit<TripInvitation, 'id'>) });
             });
+            invitationsBySource.set('email', nextMap);
             updateList();
           },
           (err) => console.warn('Error listening to invitations by Email:', err)
@@ -442,25 +454,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const notifRef = collection(db, 'user_notifications');
       const unsubs: (() => void)[] = [];
-      const notifMap = new Map<string, UserTripNotification>();
+      const notifBySource = new Map<string, Map<string, UserTripNotification>>();
 
       const syncList = () => {
+        const merged = new Map<string, UserTripNotification>();
+        notifBySource.forEach((sourceMap) => {
+          sourceMap.forEach((val, key) => merged.set(key, val));
+        });
         setUserNotifications(
-          Array.from(notifMap.values()).sort(
+          Array.from(merged.values()).sort(
             (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
           )
         );
       };
 
       if (targetUid) {
-        const qUid = query(notifRef, where('targetUid', '==', targetUid));
+        const qUid = query(notifRef, where('targetUid', '==', targetUid), limit(100));
         unsubs.push(
           onSnapshot(
             qUid,
             (snapshot) => {
+              const nextMap = new Map<string, UserTripNotification>();
               snapshot.forEach((d) => {
-                notifMap.set(d.id, { id: d.id, ...(d.data() as Omit<UserTripNotification, 'id'>) });
+                nextMap.set(d.id, { id: d.id, ...(d.data() as Omit<UserTripNotification, 'id'>) });
               });
+              notifBySource.set('uid', nextMap);
               syncList();
             },
             (err) => console.warn('Error listening to user_notifications by UID:', err)
@@ -469,14 +487,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (targetEmail) {
-        const qEmail = query(notifRef, where('targetEmail', '==', targetEmail));
+        const qEmail = query(notifRef, where('targetEmail', '==', targetEmail), limit(100));
         unsubs.push(
           onSnapshot(
             qEmail,
             (snapshot) => {
+              const nextMap = new Map<string, UserTripNotification>();
               snapshot.forEach((d) => {
-                notifMap.set(d.id, { id: d.id, ...(d.data() as Omit<UserTripNotification, 'id'>) });
+                nextMap.set(d.id, { id: d.id, ...(d.data() as Omit<UserTripNotification, 'id'>) });
               });
+              notifBySource.set('email', nextMap);
               syncList();
             },
             (err) => console.warn('Error listening to user_notifications by Email:', err)
@@ -485,14 +505,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (targetPhone) {
-        const qPhone = query(notifRef, where('targetPhone', '==', targetPhone));
+        const qPhone = query(notifRef, where('targetPhone', '==', targetPhone), limit(100));
         unsubs.push(
           onSnapshot(
             qPhone,
             (snapshot) => {
+              const nextMap = new Map<string, UserTripNotification>();
               snapshot.forEach((d) => {
-                notifMap.set(d.id, { id: d.id, ...(d.data() as Omit<UserTripNotification, 'id'>) });
+                nextMap.set(d.id, { id: d.id, ...(d.data() as Omit<UserTripNotification, 'id'>) });
               });
+              notifBySource.set('phone', nextMap);
               syncList();
             },
             (err) => console.warn('Error listening to user_notifications by Phone:', err)
@@ -1244,6 +1266,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
+      if (!accept) {
+        await deleteDoc(invRef);
+        setInvitations((prev) => prev.filter((i) => i.id !== invitationId));
+      }
+
       // Trigger event or callback for trip synchronization
       window.dispatchEvent(
         new CustomEvent('tripmate_invitation_responded', {
@@ -1279,6 +1306,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
   };
 
+  const deleteUserNotifications = async (notificationIds: string[]) => {
+    const cleanIds = Array.from(new Set(notificationIds.filter(Boolean)));
+    if (cleanIds.length === 0) return;
+    setUserNotifications((prev) => prev.filter((n) => !cleanIds.includes(n.id)));
+    await Promise.all(
+      cleanIds.map((nid) =>
+        deleteDoc(doc(db, 'user_notifications', nid)).catch((err) =>
+          handleFirestoreError(err, OperationType.DELETE, `user_notifications/${nid}`)
+        )
+      )
+    );
+  };
+
+  const deleteInvitations = async (invitationIds: string[]) => {
+    const cleanIds = Array.from(new Set(invitationIds.filter(Boolean)));
+    if (cleanIds.length === 0) return;
+    setInvitations((prev) => prev.filter((i) => !cleanIds.includes(i.id)));
+    await Promise.all(
+      cleanIds.map((invId) =>
+        deleteDoc(doc(db, 'invitations', invId)).catch((err) =>
+          handleFirestoreError(err, OperationType.DELETE, `invitations/${invId}`)
+        )
+      )
+    );
+  };
+
   const unreadInvitationsCount = invitations.filter((i) => i.status === 'pending').length;
 
   return (
@@ -1302,6 +1355,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         respondToInvitation,
         userNotifications,
         markUserNotificationsRead,
+        deleteUserNotifications,
+        deleteInvitations,
         searchRegisteredUser,
         isAuthModalOpen,
         setIsAuthModalOpen,
