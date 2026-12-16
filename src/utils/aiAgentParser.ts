@@ -3,7 +3,7 @@ import type {
   AgentProposedAction,
   StandardCategoryType,
   TravelDocument,
-} from '../types';
+} from '../types.ts';
 
 export interface AgentTripContextInput {
   destination?: string;

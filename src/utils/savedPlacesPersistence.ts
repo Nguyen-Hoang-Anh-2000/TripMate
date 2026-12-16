@@ -1,5 +1,5 @@
-import { SavedPlace, Trip } from '../types';
-import { stripUndefinedDeep } from './firestoreSanitizer';
+import type { SavedPlace, Trip } from '../types.ts';
+import { stripUndefinedDeep } from './firestoreSanitizer.ts';
 
 export const getUserSavedPlacesCacheKey = (userId?: string | null): string | null => {
   const cleanId = (userId || '').trim();
