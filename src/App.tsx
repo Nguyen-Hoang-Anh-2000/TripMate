@@ -2972,7 +2972,7 @@ function AppContent() {
           )}
 
           {activeTab === 'map' && (
-            <InteractiveMapView trip={activeTrip} />
+            <InteractiveMapView trip={activeTrip} savedPlaces={effectiveSavedPlaces} />
           )}
 
           {activeTab === 'places' && (
@@ -3342,9 +3342,22 @@ function AppContent() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="tm-card w-full max-w-md rounded-3xl shadow-2xl p-5 space-y-4 animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto"
+            className="relative tm-card w-full max-w-md rounded-3xl shadow-2xl p-5 space-y-4 animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto"
           >
-            <div className="flex items-start gap-3">
+            <button
+              type="button"
+              disabled={isDeletingTrip}
+              onClick={() => {
+                setIsDeleteTripConfirmOpen(false);
+                setTripPendingDelete(null);
+                setConfirmExpenseSettlementAck(false);
+              }}
+              aria-label={isVi ? 'Đóng' : 'Close'}
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="flex items-start gap-3 pr-7">
               <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>

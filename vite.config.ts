@@ -126,6 +126,7 @@ export default defineConfig({
             if (id.includes('/lucide-react/')) return 'vendor-icons';
             if (id.includes('/firebase/') || id.includes('/@firebase/')) return 'vendor-firebase';
             if (id.includes('/xlsx/')) return 'vendor-xlsx';
+            if (id.includes('/jspdf/') || id.includes('/html2canvas-pro/')) return 'vendor-pdf';
             return 'vendor-misc';
           }
           if (id.includes('/src/components/ExpenseSplitterView') || id.includes('/src/components/TravelVaultView')) {

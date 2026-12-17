@@ -3238,8 +3238,16 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
       {/* 5. Modal: Xác nhận xóa thành viên */}
       {memberToDelete && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4">
-            <div className="flex items-center gap-3">
+          <div className="relative bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4">
+            <button
+              type="button"
+              onClick={() => setMemberToDelete(null)}
+              aria-label={isVi ? 'Đóng' : 'Close'}
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-3 pr-7">
               <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                 <AlertCircle className="w-5 h-5" />
               </div>
@@ -4019,8 +4027,16 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
       {/* 7. Modal: Xác nhận xóa chi tiêu */}
       {expenseToDelete && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4">
-            <div className="flex items-center gap-3">
+          <div className="relative bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4">
+            <button
+              type="button"
+              onClick={() => setExpenseToDelete(null)}
+              aria-label={isVi ? 'Đóng' : 'Close'}
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-3 pr-7">
               <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                 <AlertCircle className="w-5 h-5" />
               </div>
@@ -4112,48 +4128,51 @@ export const ExpenseSplitterView: React.FC<ExpenseSplitterViewProps> = ({
           <div className="bg-white w-full max-w-4xl max-h-[95vh] rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150 my-auto">
             
             {/* Modal Header Controls (Hidden during print) */}
-            <div className="px-5 py-3.5 tm-modal-header flex flex-wrap items-center justify-between gap-3 shrink-0 print:hidden">
-              <div className="flex items-center gap-2 min-w-0">
-                <FileText className="w-5 h-5 shrink-0" />
-                <div>
-                  <h3 className="font-display font-bold text-sm sm:text-base leading-tight">
-                    {isVi ? 'Hóa Đơn & Quyết Toán Chi Tiêu (Bản In A4)' : 'Expense & Settlement Invoice (A4 Print)'}
-                  </h3>
-                  <p className="text-[11px] opacity-85">
-                    {isVi ? 'Xem trước và in ấn hoặc lưu PDF chất lượng cao' : 'Preview and print or save high-resolution PDF'}
-                  </p>
+            <div className="px-5 py-3.5 tm-modal-header flex items-start sm:items-center justify-between gap-2.5 shrink-0 print:hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className="w-5 h-5 shrink-0" />
+                  <div className="min-w-0">
+                    <h3 className="font-display font-bold text-sm sm:text-base leading-tight truncate">
+                      {isVi ? 'Hóa Đơn & Quyết Toán Chi Tiêu (Bản In A4)' : 'Expense & Settlement Invoice (A4 Print)'}
+                    </h3>
+                    <p className="text-[11px] opacity-85 truncate">
+                      {isVi ? 'Xem trước và in ấn hoặc lưu PDF chất lượng cao' : 'Preview and print or save high-resolution PDF'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                  <button
+                    type="button"
+                    onClick={handlePrintPdf}
+                    className="px-3.5 py-1.5 tm-btn-soft active:scale-[0.98] font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                    title={isVi ? 'Mở hộp thoại in của trình duyệt để lưu PDF' : 'Open print dialog to save as PDF'}
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>{isVi ? 'In / Lưu PDF ngay' : 'Print / Save PDF'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadPrintableHtml}
+                    className="px-3 py-1.5 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-current/25 font-semibold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                    title={isVi ? 'Tải tệp HTML độc lập có lệnh in sẵn' : 'Download standalone A4 printable HTML'}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{isVi ? 'Tải file in (.html)' : 'Download HTML'}</span>
+                  </button>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handlePrintPdf}
-                  className="px-3.5 py-1.5 tm-btn-soft active:scale-[0.98] font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-                  title={isVi ? 'Mở hộp thoại in của trình duyệt để lưu PDF' : 'Open print dialog to save as PDF'}
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>{isVi ? 'In / Lưu PDF ngay' : 'Print / Save PDF'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadPrintableHtml}
-                  className="px-3 py-1.5 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-current/25 font-semibold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-                  title={isVi ? 'Tải tệp HTML độc lập có lệnh in sẵn' : 'Download standalone A4 printable HTML'}
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">{isVi ? 'Tải file in (.html)' : 'Download HTML'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsPdfModalOpen(false)}
-                  className="p-1.5 rounded-xl hover:bg-white/15 opacity-85 hover:opacity-100 transition-colors cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsPdfModalOpen(false)}
+                aria-label={isVi ? 'Đóng' : 'Close'}
+                className="p-1.5 rounded-xl hover:bg-white/15 opacity-85 hover:opacity-100 transition-colors cursor-pointer shrink-0 self-start sm:self-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
             {/* Scrollable Document Container */}

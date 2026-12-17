@@ -39,6 +39,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [scannedResult, setScannedResult] = useState<ScannedReceiptData | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [lastInputSource, setLastInputSource] = useState<'camera' | 'file' | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -97,14 +98,19 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
     }
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    source: 'camera' | 'file'
+  ) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+
+    setLastInputSource(source);
 
     const validation = validateImageUploadFile(file);
     if (!validation.valid) {
       setErrorMessage(isVi ? validation.errorVi! : validation.errorEn!);
-      e.target.value = '';
       return;
     }
 
@@ -143,9 +149,18 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
     setImagePreview(null);
     setScannedResult(null);
     setErrorMessage(null);
+    setLastInputSource(null);
     setIsScanning(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (cameraInputRef.current) cameraInputRef.current.value = '';
+  };
+
+  const handleRetrySameSource = () => {
+    if (lastInputSource === 'camera') {
+      cameraInputRef.current?.click();
+    } else {
+      fileInputRef.current?.click();
+    }
   };
 
   return (
@@ -182,7 +197,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
           type="file"
           accept="image/*"
           className="hidden"
-          onChange={handleFileChange}
+          onChange={(e) => handleFileChange(e, 'file')}
         />
         <input
           ref={cameraInputRef}
@@ -190,15 +205,38 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
           accept="image/*"
           capture="environment"
           className="hidden"
-          onChange={handleFileChange}
+          onChange={(e) => handleFileChange(e, 'camera')}
         />
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4 overscroll-contain">
           {errorMessage && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMessage}</span>
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs space-y-2.5">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{errorMessage}</span>
+              </div>
+              {!isScanning && (
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRetrySameSource}
+                    className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    {lastInputSource === 'camera' ? (
+                      <>
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>{isVi ? 'Chụp lại' : 'Retake photo'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{isVi ? 'Upfile lại' : 'Re-upload file'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -349,7 +387,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
             {isVi ? 'Đóng' : 'Close'}
           </button>
 
-          {scannedResult && (
+          {scannedResult ? (
             <button
               type="button"
               onClick={handleApply}
@@ -358,7 +396,25 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
               <Check className="w-3.5 h-3.5" />
               <span>{isVi ? 'Áp dụng vào Form chi tiêu' : 'Apply to Expense Form'}</span>
             </button>
-          )}
+          ) : errorMessage && !isScanning ? (
+            <button
+              type="button"
+              onClick={handleRetrySameSource}
+              className="px-4 py-2 tm-btn-primary text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
+            >
+              {lastInputSource === 'camera' ? (
+                <>
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{isVi ? 'Chụp lại' : 'Retake photo'}</span>
+                </>
+              ) : (
+                <>
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{isVi ? 'Upfile lại' : 'Re-upload file'}</span>
+                </>
+              )}
+            </button>
+          ) : null}
         </div>
 
       </div>

@@ -121,53 +121,56 @@ export const TravelHandbookModal: React.FC<TravelHandbookModalProps> = ({
       <div className="tm-card rounded-2xl sm:rounded-3xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden my-auto">
         
         {/* Top Control Header - Hidden when printing */}
-        <div className="p-4 sm:p-5 tm-modal-header text-white flex flex-wrap items-center justify-between gap-3 shrink-0 print:hidden">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-white/15 text-white flex items-center justify-center shadow-xs">
-              <Compass className="w-5 h-5" />
+        <div className="p-4 sm:p-5 tm-modal-header text-white flex items-start sm:items-center justify-between gap-2.5 shrink-0 print:hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0 flex-1">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-white/15 text-white flex items-center justify-center shadow-xs shrink-0">
+                <Compass className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-semibold text-white text-base sm:text-lg truncate">
+                  {isVi ? 'Cẩm nang du lịch & Xuất bản in' : 'Travel Handbook & Printable Guide'}
+                </h3>
+                <p className="text-xs text-white/85 truncate">
+                  {isVi ? 'Xuất tài liệu du lịch A4 chuẩn quốc tế để in hoặc lưu PDF' : 'Standard A4 travel handbook ready for print or PDF export'}
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-semibold text-white text-base sm:text-lg">
-                {isVi ? 'Cẩm nang du lịch & Xuất bản in' : 'Travel Handbook & Printable Guide'}
-              </h3>
-              <p className="text-xs text-white/85">
-                {isVi ? 'Xuất tài liệu du lịch A4 chuẩn quốc tế để in hoặc lưu PDF' : 'Standard A4 travel handbook ready for print or PDF export'}
-              </p>
+
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              {/* Direct Print Button */}
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="px-3.5 py-2 bg-white/95 hover:bg-white tm-text-primary text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                title={isVi ? 'Mở cửa sổ in của trình duyệt' : 'Open browser print window'}
+              >
+                <Printer className="w-4 h-4" />
+                <span>{isVi ? 'In trực tiếp' : 'Print'}</span>
+              </button>
+
+              {/* Guaranteed Download PDF/HTML Button */}
+              <button
+                type="button"
+                onClick={handleDownloadHandbook}
+                className="px-3.5 py-2 bg-black/20 hover:bg-black/30 border border-white/25 text-white text-xs font-semibold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                title={isVi ? 'Tải file A4 có sẵn lệnh in tự động, không lo bị chặn' : 'Download standalone A4 file ready to print'}
+              >
+                <Download className="w-4 h-4 text-white" />
+                <span>{downloadSuccess ? (isVi ? 'Đã tải xong!' : 'Downloaded!') : (isVi ? 'Tải file in PDF' : 'Download PDF')}</span>
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Direct Print Button */}
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="px-3.5 py-2 bg-white/95 hover:bg-white tm-text-primary text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title={isVi ? 'Mở cửa sổ in của trình duyệt' : 'Open browser print window'}
-            >
-              <Printer className="w-4 h-4" />
-              <span>{isVi ? 'In trực tiếp' : 'Print'}</span>
-            </button>
-
-            {/* Guaranteed Download PDF/HTML Button */}
-            <button
-              type="button"
-              onClick={handleDownloadHandbook}
-              className="px-3.5 py-2 bg-black/20 hover:bg-black/30 border border-white/25 text-white text-xs font-semibold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title={isVi ? 'Tải file A4 có sẵn lệnh in tự động, không lo bị chặn' : 'Download standalone A4 file ready to print'}
-            >
-              <Download className="w-4 h-4 text-white" />
-              <span>{downloadSuccess ? (isVi ? 'Đã tải xong!' : 'Downloaded!') : (isVi ? 'Tải file in PDF' : 'Download PDF')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 text-white/85 hover:text-white hover:bg-white/15 rounded-xl transition-colors cursor-pointer"
-              title={isVi ? 'Đóng' : 'Close'}
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 text-white/85 hover:text-white hover:bg-white/15 rounded-xl transition-colors cursor-pointer shrink-0 self-start sm:self-center"
+            aria-label={isVi ? 'Đóng' : 'Close'}
+            title={isVi ? 'Đóng' : 'Close'}
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
         {/* Print Configuration Controls - Hidden when printing */}

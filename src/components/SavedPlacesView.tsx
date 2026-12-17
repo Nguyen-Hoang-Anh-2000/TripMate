@@ -6,12 +6,13 @@ import { ThemeEmptyScene } from './ThemeIllustrations';
 import {
   MapPin, Plus, Search, Trash2, CalendarPlus, ExternalLink,
   Star, Tag, Camera, Utensils, Hotel, Car, ShoppingBag,
-  Sparkles, Filter, X, Check, ChevronDown, Clock, AlertCircle, Link2, Loader2
+  Sparkles, Filter, X, Check, ChevronDown, Clock, AlertCircle, Link2, Loader2, FileText
 } from 'lucide-react';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { formatMoney } from '../utils/formatCurrency';
 import { findDuplicatePlaceByAddress } from '../utils/savedPlacesPersistence';
+import { SavedPlacesPdfModal } from './SavedPlacesPdfModal';
 
 interface SavedPlacesViewProps {
   savedPlaces: SavedPlace[];
@@ -89,6 +90,7 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
   const [placeToDelete, setPlaceToDelete] = useState<SavedPlace | null>(null);
   const [placeFormError, setPlaceFormError] = useState<string | null>(null);
   const [isSavingPlace, setIsSavingPlace] = useState(false);
+  const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
 
   // Form state for Add/Edit
   const [formName, setFormName] = useState('');
@@ -363,14 +365,31 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
             {filteredPlaces.length} {isVi ? 'địa điểm' : (filteredPlaces.length === 1 ? 'place' : 'places')}
           </span>
 
-          <button
-            type="button"
-            onClick={handleOpenAdd}
-            className="px-3.5 py-2 tm-btn-primary font-semibold text-xs rounded-2xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px] shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{isVi ? 'Thêm địa điểm' : 'Add Place'}</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsPdfModalOpen(true)}
+              disabled={filteredPlaces.length === 0}
+              title={
+                filteredPlaces.length === 0
+                  ? (isVi ? 'Không có địa điểm nào phù hợp để xuất PDF' : 'No matching places to export')
+                  : (isVi ? `Xuất PDF ${filteredPlaces.length} địa điểm đang hiển thị` : `Export ${filteredPlaces.length} visible places to PDF`)
+              }
+              className="px-3 py-2 tm-btn-soft font-semibold text-xs rounded-2xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px] shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <FileText className="w-4 h-4 tm-text-primary" />
+              <span>{isVi ? 'Xuất PDF' : 'Export PDF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenAdd}
+              className="px-3.5 py-2 tm-btn-primary font-semibold text-xs rounded-2xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px] shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isVi ? 'Thêm địa điểm' : 'Add Place'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Compact 1-Row Filter Bar: Search Input + Filters Popover Button */}
@@ -408,14 +427,15 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
-                  className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer min-h-[38px] ${
+                  aria-label={isVi ? 'Bộ lọc' : 'Filters'}
+                  title={isVi ? 'Bộ lọc' : 'Filters'}
+                  className={`px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer min-h-[38px] ${
                     activeFilterCount > 0
                       ? 'tm-btn-primary-soft'
                       : 'tm-btn-soft'
                   }`}
                 >
-                  <Filter className="w-3.5 h-3.5 tm-text-primary" />
-                  <span>{isVi ? 'Bộ lọc' : 'Filters'}</span>
+                  <Filter className="w-4 h-4 tm-text-primary shrink-0" />
                   {activeFilterCount > 0 && (
                     <span className="px-1.5 py-0.2 rounded-full tm-btn-primary text-[10px] font-bold">
                       {activeFilterCount}
@@ -1155,9 +1175,17 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4 animate-in zoom-in-95 duration-150"
+            className="relative bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4 animate-in zoom-in-95 duration-150"
           >
-            <div className="flex items-start gap-3">
+            <button
+              type="button"
+              onClick={() => setPlaceToDelete(null)}
+              aria-label={isVi ? 'Đóng' : 'Close'}
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="flex items-start gap-3 pr-7">
               <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
@@ -1195,6 +1223,20 @@ export const SavedPlacesView: React.FC<SavedPlacesViewProps> = ({
           </div>
         </div>
       )}
+      {/* Pastel High-Density A4 PDF Preview & Export Modal */}
+      <SavedPlacesPdfModal
+        isOpen={isPdfModalOpen}
+        onClose={() => setIsPdfModalOpen(false)}
+        places={filteredPlaces}
+        totalSavedCount={savedPlaces.length}
+        trip={activeTrip}
+        filterInfo={{
+          searchQuery,
+          selectedCity,
+          selectedCategory,
+          selectedRating,
+        }}
+      />
     </div>
   );
 };

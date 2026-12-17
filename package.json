@@ -16,6 +16,8 @@
     "canvas-confetti": "^1.9.4",
     "express": "^4.21.2",
     "firebase": "^13.2.0",
+    "html2canvas-pro": "^2.6.6",
+    "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.475.0",
     "motion": "^12.4.7",

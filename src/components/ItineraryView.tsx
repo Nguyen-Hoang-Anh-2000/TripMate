@@ -202,6 +202,8 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
   // Activity Receipt Scanning & Viewer states
   const [isScanningActivityReceipt, setIsScanningActivityReceipt] = useState(false);
   const [activityScanNotice, setActivityScanNotice] = useState<string | null>(null);
+  const [activityScanError, setActivityScanError] = useState(false);
+  const [activityReceiptSource, setActivityReceiptSource] = useState<'camera' | 'file' | null>(null);
   const [viewingActivityReceiptImage, setViewingActivityReceiptImage] = useState<string | null>(null);
   const [pendingCostOverwrite, setPendingCostOverwrite] = useState<{
     scannedTotal: number;
@@ -211,10 +213,12 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
   const itineraryFileInputRef = useRef<HTMLInputElement>(null);
 
   // Handle receipt image upload & AI OCR total cost extraction
-  const handleItineraryReceiptUpload = (file: File) => {
+  const handleItineraryReceiptUpload = (file: File, source: 'camera' | 'file' = 'file') => {
     if (!completedActivityPrompt) return;
+    setActivityReceiptSource(source);
     const validation = validateImageUploadFile(file);
     if (!validation.valid) {
+      setActivityScanError(true);
       setActivityScanNotice(isVi ? validation.errorVi! : validation.errorEn!);
       return;
     }
@@ -224,6 +228,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
       const base64 = reader.result as string;
       setIsScanningActivityReceipt(true);
       setActivityScanNotice(null);
+      setActivityScanError(false);
       setPendingCostOverwrite(null);
 
       try {
@@ -237,7 +242,25 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
             currency: trip.currency || 'VND',
           }),
         });
-        const json = await res.json();
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.success || !json?.data) {
+          setCompletedActivityPrompt((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  receiptImageUrl: base64,
+                }
+              : null
+          );
+          setActivityScanError(true);
+          setActivityScanNotice(
+            json?.error ||
+              (isVi
+                ? 'Không thể nhận diện hóa đơn tự động. Vui lòng thử lại hoặc nhập thủ công.'
+                : 'Failed to scan receipt automatically. Please try again or enter manually.')
+          );
+          return;
+        }
         const scannedTotal = json?.data?.totalAmount ? Number(json.data.totalAmount) : 0;
 
         const currentCostNum = parseFloat(completedActivityPrompt.amount);
@@ -305,7 +328,12 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
               }
             : null
         );
-        setActivityScanNotice(isVi ? '✓ Đã lưu ảnh hóa đơn vào hoạt động.' : '✓ Receipt image attached.');
+        setActivityScanError(true);
+        setActivityScanNotice(
+          isVi
+            ? 'Không thể nhận diện hóa đơn tự động. Vui lòng thử lại hoặc nhập thủ công.'
+            : 'Failed to scan receipt automatically. Please try again or enter manually.'
+        );
       } finally {
         setIsScanningActivityReceipt(false);
       }
@@ -1950,7 +1978,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                         className="hidden"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
-                          if (file) handleItineraryReceiptUpload(file);
+                          if (file) handleItineraryReceiptUpload(file, 'camera');
                           e.target.value = '';
                         }}
                       />
@@ -1961,7 +1989,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                         className="hidden"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
-                          if (file) handleItineraryReceiptUpload(file);
+                          if (file) handleItineraryReceiptUpload(file, 'file');
                           e.target.value = '';
                         }}
                       />
@@ -2007,6 +2035,8 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                                     receiptImageUrl: undefined,
                                   });
                                   setActivityScanNotice(null);
+                                  setActivityScanError(false);
+                                  setActivityReceiptSource(null);
                                   setPendingCostOverwrite(null);
                                 }}
                                 className="text-[11px] font-semibold text-red-600 hover:text-red-700 cursor-pointer"
@@ -2121,8 +2151,44 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
 
                       {/* Scan feedback notice */}
                       {activityScanNotice && (
-                        <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-lg text-[11px] text-emerald-800 font-medium leading-relaxed">
-                          {activityScanNotice}
+                        <div
+                          className={`p-2.5 rounded-lg text-[11px] font-medium leading-relaxed border ${
+                            activityScanError
+                              ? 'bg-rose-50 border-rose-200 text-rose-800 space-y-2'
+                              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          }`}
+                        >
+                          <div className="flex items-start gap-1.5">
+                            {activityScanError && <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />}
+                            <span>{activityScanNotice}</span>
+                          </div>
+                          {activityScanError && !isScanningActivityReceipt && (
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (activityReceiptSource === 'camera') {
+                                    itineraryCameraInputRef.current?.click();
+                                  } else {
+                                    itineraryFileInputRef.current?.click();
+                                  }
+                                }}
+                                className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer transition-colors"
+                              >
+                                {activityReceiptSource === 'camera' ? (
+                                  <>
+                                    <Camera className="w-3 h-3" />
+                                    <span>{isVi ? 'Chụp lại' : 'Retake photo'}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Upload className="w-3 h-3" />
+                                    <span>{isVi ? 'Upfile lại' : 'Re-upload file'}</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -3214,8 +3280,16 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
       {/* 7. Modal: Xác nhận xóa hoạt động */}
       {activityToDelete && (
         <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4">
-            <div className="flex items-center gap-3">
+          <div className="relative bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4">
+            <button
+              type="button"
+              onClick={() => setActivityToDelete(null)}
+              aria-label={isVi ? 'Đóng' : 'Close'}
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-3 pr-7">
               <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                 <AlertCircle className="w-5 h-5" />
               </div>
@@ -3312,8 +3386,16 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
       {/* Modal: Xác nhận bỏ hoàn thành hoạt động có chi phí liên kết */}
       {uncompleteTarget && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4">
-            <div className="flex items-center gap-3">
+          <div className="relative bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4">
+            <button
+              type="button"
+              onClick={() => setUncompleteTarget(null)}
+              aria-label={isVi ? 'Đóng' : 'Close'}
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-3 pr-7">
               <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
                 <AlertCircle className="w-5 h-5" />
               </div>

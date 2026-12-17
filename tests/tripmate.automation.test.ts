@@ -6,6 +6,11 @@ import { hashStringSHA256 } from '../src/utils/cryptoUtils';
 import { formatMoney } from '../src/utils/formatCurrency';
 import { getLocalDateString, parseLocalDateInput } from '../src/utils/dateUtils';
 import {
+  calculateDistanceKm,
+  formatDistance,
+  buildDistanceComparisonSummary,
+} from '../src/utils/mapDistanceUtils';
+import {
   mergeSavedAndGeneratedIntoDays,
   normalizeAndEnforceAiDays,
   buildFullDayCandidatePool,
@@ -51,6 +56,12 @@ import { validateImageUploadFile, validateAgentDocumentUploadFile } from '../src
 import { normalizeChatCacheKey, generateSmartFallbackChatReply } from '../src/utils/chatFallbackUtils';
 import { sanitizePackingItemName, sanitizeTripLegacyTypos } from '../src/utils/packingSanitizerUtils';
 import { detectAgentActionIntent, parseAgentActionsFallback } from '../src/utils/aiAgentParser';
+import {
+  buildSavedPlacesFilterSummary,
+  buildSavedPlacesPdfFilename,
+  getCategoryPastelStyle,
+  paginateSavedPlacesForPdf,
+} from '../src/utils/savedPlacesPdfUtils';
 import {
   getReferenceRate,
   convertCurrencyWithRate,
@@ -3806,6 +3817,198 @@ describe('QA v2 Release Sign-off & Security Boundary Verification', () => {
     assert.ok(notifSrc.includes('handleClearReadItems'));
     assert.ok(notifSrc.includes('deleteUserNotifications'));
     assert.ok(notifSrc.includes('deleteInvitations'));
+  });
+
+  test('TC-PLACES-PDF-01: Xuất PDF Nhật ký Pastel cô đọng (14-24 địa điểm/trang) đúng danh sách sau filter & xem trước A4', () => {
+    const samplePlaces = Array.from({ length: 24 }, (_, idx) => ({
+      id: idx % 3 === 0 ? `place-gen-${idx + 1}` : `sp-user-${idx + 1}`,
+      ownerId: 'u1',
+      ownerName: idx % 3 === 0 ? 'AI' : 'Minh Anh',
+      cityName: idx % 2 === 0 ? 'Đà Lạt' : 'Nha Trang',
+      name: `Địa điểm du lịch số ${idx + 1}`,
+      category: idx % 2 === 0 ? 'food' : 'sightseeing',
+      address: `${idx + 1} Đường Trần Phú`,
+      estimatedCost: 120000,
+      currency: 'VND',
+      rating: 5,
+      notes: 'Không gian dễ thương, đồ ăn ngon.',
+      createdAt: '2026-12-17T00:00:00.000Z',
+    }));
+
+    // 1. High-density compact mode packs 14-18 items on page 1 (for 24 items -> 2 pages, never 4/page)
+    const compactPages = paginateSavedPlacesForPdf(samplePlaces, {
+      density: 'compact',
+      showNotes: true,
+      showLinks: true,
+    });
+    assert.ok(compactPages.length === 2, `Expected 2 pages for 24 items in compact mode, got ${compactPages.length}`);
+    assert.ok(compactPages[0].length >= 12 && compactPages[0].length <= 16);
+    assert.equal(compactPages.flat().length, 24);
+
+    // 2. Ultra-compact packs >= 20 items on page 1 (for 24 items -> 2 pages, page 1 >= 20)
+    const ultraPages = paginateSavedPlacesForPdf(samplePlaces, {
+      density: 'ultra-compact',
+      showNotes: false,
+      showLinks: false,
+    });
+    assert.ok(ultraPages[0].length >= 20, `Expected >=20 items on page 1 in ultra-compact, got ${ultraPages[0].length}`);
+    assert.equal(ultraPages.flat().length, 24);
+
+    // 3. Filter summary reflects ALL vs filtered state accurately
+    const allSummary = buildSavedPlacesFilterSummary(
+      { searchQuery: '', selectedCity: 'all', selectedCategory: 'all', selectedRating: 'all' },
+      24,
+      24,
+      true
+    );
+    assert.equal(allSummary, 'Tất cả địa điểm (24)');
+
+    const filteredSummary = buildSavedPlacesFilterSummary(
+      { searchQuery: 'lẩu', selectedCity: 'Đà Lạt', selectedCategory: 'food', selectedRating: 5 },
+      3,
+      24,
+      true
+    );
+    assert.ok(filteredSummary.includes('Tìm: "lẩu"'));
+    assert.ok(filteredSummary.includes('Thành phố: Đà Lạt'));
+    assert.ok(filteredSummary.includes('Danh mục: Ăn uống'));
+    assert.ok(filteredSummary.includes('Đánh giá: 5 sao'));
+    assert.ok(filteredSummary.includes('(3/24 địa điểm)'));
+
+    // 4. Soft modern anime pastel styles & clean PDF filename
+    assert.equal(getCategoryPastelStyle('food').bgClass, 'bg-[#FFF3EE]');
+    assert.equal(getCategoryPastelStyle('sightseeing').bgClass, 'bg-[#EDF5FE]');
+    assert.equal(
+      buildSavedPlacesPdfFilename('Đà Lạt', {
+        searchQuery: '',
+        selectedCity: 'Đà Lạt',
+        selectedCategory: 'food',
+        selectedRating: 'all',
+      }),
+      'Nhat_Ky_Dia_Diem_Da_Lat_food.pdf'
+    );
+
+    // 5. SavedPlacesView & SavedPlacesPdfModal wiring (strictly exports filteredPlaces)
+    const placesViewSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SavedPlacesView.tsx'), 'utf8');
+    const pdfModalSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SavedPlacesPdfModal.tsx'), 'utf8');
+
+    assert.ok(placesViewSrc.includes('places={filteredPlaces}'));
+    assert.ok(placesViewSrc.includes('disabled={filteredPlaces.length === 0}'));
+    assert.ok(placesViewSrc.includes("<span>{isVi ? 'Xuất PDF' : 'Export PDF'}</span>"));
+    assert.equal(placesViewSrc.includes("<span>{isVi ? 'Bộ lọc' : 'Filters'}</span>"), false);
+    assert.ok(pdfModalSrc.includes("import('jspdf')"));
+    assert.ok(pdfModalSrc.includes("import('html2canvas-pro')"));
+    assert.ok(pdfModalSrc.includes('`Xuất file "${tabTitle}"`'));
+    assert.ok(pdfModalSrc.includes("density: 'ultra-compact'"));
+    assert.equal(pdfModalSrc.includes('Mật độ trang:'), false);
+    assert.equal(pdfModalSrc.includes('In trang A4'), false);
+    assert.ok(pdfModalSrc.includes("<span>{isVi ? 'Tải PDF' : 'Download PDF'}</span>"));
+    assert.equal(pdfModalSrc.includes('Tải PDF ngay'), false);
+    assert.ok(pdfModalSrc.includes('var(--tm-canvas)'));
+    assert.ok(pdfModalSrc.includes('var(--tm-primary-soft)'));
+  });
+
+  test('TC-RECEIPT-RETRY-01: Quét hóa đơn lỗi hiển thị Chụp lại (nếu chụp ảnh) hoặc Upfile lại (nếu chọn file)', () => {
+    const receiptSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ReceiptScannerModal.tsx'), 'utf8');
+    const itinSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ItineraryView.tsx'), 'utf8');
+
+    assert.ok(receiptSrc.includes("useState<'camera' | 'file' | null>(null)"));
+    assert.ok(receiptSrc.includes("handleFileChange(e, 'file')"));
+    assert.ok(receiptSrc.includes("handleFileChange(e, 'camera')"));
+    assert.ok(receiptSrc.includes('handleRetrySameSource'));
+    assert.ok(receiptSrc.includes("isVi ? 'Chụp lại' : 'Retake photo'"));
+    assert.ok(receiptSrc.includes("isVi ? 'Upfile lại' : 'Re-upload file'"));
+
+    assert.ok(itinSrc.includes('activityScanError'));
+    assert.ok(itinSrc.includes('activityReceiptSource'));
+    assert.ok(itinSrc.includes("handleItineraryReceiptUpload(file, 'camera')"));
+    assert.ok(itinSrc.includes("handleItineraryReceiptUpload(file, 'file')"));
+    assert.ok(itinSrc.includes("isVi ? 'Chụp lại' : 'Retake photo'"));
+    assert.ok(itinSrc.includes("isVi ? 'Upfile lại' : 'Re-upload file'"));
+  });
+
+  test('TC-POPUP-CLOSE-TOP-RIGHT-01: Tất cả popup đều có nút X đóng nằm trên cùng bên phải', () => {
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    const pdfSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SavedPlacesPdfModal.tsx'), 'utf8');
+    const handbookSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/TravelHandbookModal.tsx'), 'utf8');
+    const expenseSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ExpenseSplitterView.tsx'), 'utf8');
+    const itinSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ItineraryView.tsx'), 'utf8');
+    const placesSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/SavedPlacesView.tsx'), 'utf8');
+    const packingSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/PackingListView.tsx'), 'utf8');
+    const vaultSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/TravelVaultView.tsx'), 'utf8');
+
+    // Top-right non-wrapping headers on printable/export modals
+    assert.ok(pdfSrc.includes('tm-modal-header flex items-center justify-between gap-2.5 shrink-0'));
+    assert.equal(pdfSrc.includes('tm-modal-header flex flex-wrap'), false);
+    assert.ok(handbookSrc.includes('tm-modal-header text-white flex items-start sm:items-center justify-between gap-2.5 shrink-0'));
+    assert.ok(expenseSrc.includes('tm-modal-header flex items-start sm:items-center justify-between gap-2.5 shrink-0 print:hidden'));
+
+    // Every confirmation popup includes top-right absolute close button
+    assert.ok(appSrc.includes('onClick={() => {\n                setIsDeleteTripConfirmOpen(false);'));
+    assert.ok(placesSrc.includes('onClick={() => setPlaceToDelete(null)}\n              aria-label={isVi ? \'Đóng\' : \'Close\'}\n              className="absolute top-3.5 right-3.5'));
+    assert.ok(packingSrc.includes('onClick={() => setItemToDelete(null)}\n              aria-label={isVi ? \'Đóng\' : \'Close\'}\n              className="absolute top-3 right-3'));
+    assert.ok(vaultSrc.includes('onClick={() => setDocToDelete(null)}\n              aria-label={isVi ? \'Đóng\' : \'Close\'}\n              className="absolute top-3 right-3'));
+    assert.ok(expenseSrc.includes('onClick={() => setMemberToDelete(null)}\n              aria-label={isVi ? \'Đóng\' : \'Close\'}\n              className="absolute top-3.5 right-3.5'));
+    assert.ok(expenseSrc.includes('onClick={() => setExpenseToDelete(null)}\n              aria-label={isVi ? \'Đóng\' : \'Close\'}\n              className="absolute top-3.5 right-3.5'));
+    assert.ok(itinSrc.includes('onClick={() => setActivityToDelete(null)}\n              aria-label={isVi ? \'Đóng\' : \'Close\'}\n              className="absolute top-3.5 right-3.5'));
+    assert.ok(itinSrc.includes('onClick={() => setUncompleteTarget(null)}\n              aria-label={isVi ? \'Đóng\' : \'Close\'}\n              className="absolute top-3.5 right-3.5'));
+  });
+
+  test('TC-MAP-COMPARE-01: Tab Bản đồ cho chọn bất kỳ số lượng địa điểm, xếp hạng gần → xa từ vị trí hiện tại và chỉ rõ điểm gần nhất (không gán chữ A/B/C)', () => {
+    const origin = { lat: 11.9404, lng: 108.4583 }; // Trung tâm Đà Lạt
+    const selected = [
+      { id: 'p1', title: 'Chợ Đà Lạt', lat: 11.9424, lng: 108.4383 },
+      { id: 'p2', title: 'Quảng trường Lâm Viên', lat: 11.9406, lng: 108.4488 }, // #2 (~1.26km)
+      { id: 'p3', title: 'Hồ Tuyền Lâm', lat: 11.8942, lng: 108.4301 }, // #5 Farthest
+      { id: 'p4', title: 'Ga Đà Lạt', lat: 11.9421, lng: 108.4535 }, // #1 Nearest (~0.68km)
+      { id: 'p5', title: 'Thiền Viện Trúc Lâm', lat: 11.9035, lng: 108.4352 }, // #4
+    ];
+
+    const summary = buildDistanceComparisonSummary(origin, selected);
+    assert.equal(summary.items.length, 5);
+    assert.equal(summary.itemsSortedByNearest.length, 5);
+    assert.deepEqual(
+      summary.itemsSortedByNearest.map((i) => i.title),
+      ['Ga Đà Lạt', 'Quảng trường Lâm Viên', 'Chợ Đà Lạt', 'Thiền Viện Trúc Lâm', 'Hồ Tuyền Lâm']
+    );
+    assert.deepEqual(
+      summary.itemsSortedByNearest.map((i) => i.rankNearest),
+      [1, 2, 3, 4, 5]
+    );
+    assert.equal(summary.nearestItem?.title, 'Ga Đà Lạt');
+    assert.equal(summary.nearestItem?.rankNearest, 1);
+    assert.equal(summary.nearestItem?.deltaFromNearestKm, 0);
+    assert.equal(summary.secondNearestItem?.title, 'Quảng trường Lâm Viên');
+    assert.ok((summary.secondNearestItem?.deltaFromNearestKm ?? 0) > 0);
+    assert.equal(summary.farthestItem?.title, 'Hồ Tuyền Lâm');
+    assert.equal(summary.farthestItem?.percentOfMax, 100);
+    assert.equal(summary.legs.length, 4);
+    assert.equal(summary.legs[0].fromTitle, 'Ga Đà Lạt');
+    assert.equal(summary.legs[0].toTitle, 'Quảng trường Lâm Viên');
+    assert.equal(summary.legs[0].fromRank, 1);
+    assert.equal(summary.legs[0].toRank, 2);
+    assert.ok(summary.legsChainKm > 0);
+    assert.ok(formatDistance(calculateDistanceKm(origin.lat, origin.lng, selected[3].lat, selected[3].lng)).endsWith('m'));
+
+    const mapSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/InteractiveMapView.tsx'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+    assert.ok(mapSrc.includes("sortMode === 'compare'"));
+    assert.ok(mapSrc.includes('buildDistanceComparisonSummary'));
+    assert.ok(mapSrc.includes('comparableCatalog'));
+    assert.ok(mapSrc.includes('filteredCompareCatalog'));
+    assert.ok(mapSrc.includes('compareSearchQuery'));
+    assert.ok(mapSrc.includes('isComparePickerOpen'));
+    assert.ok(mapSrc.includes('Vị trí hiện tại của thiết bị (GPS)'));
+    assert.ok(mapSrc.includes('Gần vị trí bạn nhất'));
+    assert.ok(mapSrc.includes("isVi ? 'So sánh' : 'Compare'"));
+    assert.ok(mapSrc.includes('toggleComparePlace'));
+    assert.equal(mapSrc.includes('getComparisonLetter'), false);
+    assert.equal(mapSrc.includes('So sánh A·B·C'), false);
+    assert.equal(
+      mapSrc.includes('Tích chọn các địa điểm bên dưới (hoặc chạm ghim trên bản đồ) để so sánh khoảng cách và tìm điểm gần vị trí của bạn nhất.'),
+      false
+    );
+    assert.ok(appSrc.includes('<InteractiveMapView trip={activeTrip} savedPlaces={effectiveSavedPlaces} />'));
   });
 });
 
